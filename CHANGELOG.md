@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2.0 (release candidate; notes for the final release)
+## Unreleased
+
+## 0.2.0 (2026-11-28)
 
 0.1.0 was the cleanup engine on its own. 0.2.0 turns Curatarr into the household's librarian: it decides what goes when space runs short, with everyone's say, and makes every file nicer to watch on every device. The release candidates below say what changed, week by week; this is the whole of it.
 
@@ -20,25 +22,26 @@
 **Every file nicer to watch** (local Whisper and Ollama, nothing leaves the machine)
 - **Chapters** named from what's said, for files that have none or only useless ones.
 - **Subtitles** for files with no English ones, transcribed by Whisper large-v3-turbo with every line kept, each line timed from its words, at a chosen reading speed; downloaded subtitles that are out of sync are re-timed.
-- **Skip markers:** "previously on" and "next time on" get Jellyfin's skip button; Intro Skipper's intros are widened to the footage the season shares, end credits start where the lettering does, and plainly wrong guesses are hidden, each undoable.
+- **Skip markers:** "previously on" and "next time on" get Jellyfin's skip button; Intro Skipper's intros are widened to the footage the season shares, end credits start where the lettering does, and plainly wrong guesses are hidden, each undoable. Curatarr keeps every marker itself and the plugin gives them to Jellyfin, so they carry on once Intro Skipper is uninstalled.
 - **Search by what was said**, and **Fun facts** ranking the library by what's said in it.
 
 **Bad downloads, caught and fixed**
 - **File problems:** burned-in subtitles, files cut short or cut off, decoding errors, with Replace that only deletes once a better copy is confirmed.
 - **The wrong show**, **misfiled episodes**, **failed imports** and **English dubs** that aren't English, each fixed automatically when Curatarr can be sure (Settings → Automatic), or listed for you.
-- **No English to be found:** a film an import list added with no English audio, and none anywhere, goes Leaving Soon and stays off the lists.
+- **No English to be found:** a film an import list added with no English audio, and none anywhere, is deleted through Radarr and stays off the lists.
+- **Playback trouble:** a file a device keeps giving up on a few minutes in is listed with what's likely wrong, and gets a TV-friendly audio track when the audio is the cause.
 
 **Plays smoothly everywhere**
 - Each device gets the copy and audio track it plays as it is; stereo AAC for browsers and AC3 for TVs that need it; the film's own soundtrack and English first; files Roku can't seek in rebuilt; unwanted subtitle tracks removed. Nothing is ever re-encoded.
 - Curatarr measures CPU, GPU and who's watching, and backs off when someone starts a stream.
 
 **Pictures**
-- **Custom posters** and the rest of a title's pictures, for everyone or for chosen accounts; **favourite ribbons** with who favourited; **posters in your language**; pictures **made with an AI**, locally through ComfyUI or with Codex, with your review before anything changes.
+- **Custom posters** and the rest of a title's pictures, for everyone or for chosen accounts; **favourite ribbons** with who favourited; **posters in your language**; pictures **made with an AI**, locally through ComfyUI or with Codex, with your review before anything changes; a **Gallery** sets each original beside every version made for it, to compare full screen.
 
 **For administrators**
-- Household accounts that can Keep, Snooze or Never Purge; History of everything done and why; one progress bar for all background work, with honest time estimates; **Pause all work**; a read-only API and webhook endpoints (docs/API.md).
+- Household accounts that can Keep, Snooze or Never Purge; History of everything done and why; one progress bar for all background work, with honest time estimates; **Pause all work**; **Browse titles** with filters; **ignored libraries** for ones Curatarr doesn't manage; a read-only API and webhook endpoints (docs/API.md).
 
-## Unreleased
+### Since 0.2.0rc143
 
 - Fix: making the Gallery's smaller copies ahead of time asked Jellyfin, on every pass, for each title's original banner, wide tile and background, and most titles have no banner: over half a million failed requests a day. A title found to have none of a type is now asked again a day later.
 - Fix: checking an episode for a "previously on" recap kept the database locked while the series' other transcripts were read (half a minute on a long series), so other jobs waited or failed meanwhile.

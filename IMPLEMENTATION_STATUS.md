@@ -1,9 +1,10 @@
 # Curatarr Implementation Status
 
 ## Current Phase
-Phase 9 — Playback on every device and household polish, running live; preparing v0.2.0
+v0.2.0 released (2026-11-28); running live
 
 ## Completed
+- v0.2.0 (2026-11-28): release. Since rc143: Gallery compare views and keyboard shortcuts, gallery copies made ahead (originals re-asked daily when Jellyfin has none), origin.sweep skips gone titles (origin_gone, retried daily), browse filters and endless scroll, ignored libraries, segment store without Intro Skipper, forced subtitles for partial dubs, playback_trouble, no-English films deleted outright; database held less (no_autoflush reads, SegmentStore commit before credit pictures, nested-savepoint state_for).
 - v0.2.0rc143 (2026-11-19): MediaIdentity.origin (origin.record/sweep); playlist_keep (in_playlist skips eligible()); CollapseBoxSetItems=false for titles_with_posters and unplayed_movies; poster_language RULE 2; MediaSegment store + /api/v1/jellyfin/segments (plugin 0.11.0.0 serves them).
 - v0.2.0rc142 (2026-11-18): recaps quote untranscribed episodes from subtitles (throttled), transcripts in the track's tagged language, RECAP_RULE 4; poster language matches Jellyfin's 1000x1426 crops and all offers; Picks playlists replaced entry by entry (Jellyfin 12.4); forms 16px on touch, no corrections on identifiers; remake_subtitles skips file-less episodes; INTRO_RULE 10 (RUN_ON_PLACES 15).
 - v0.2.0rc141 (2026-11-18): pages without Bootstrap (own ui.css, popovers, self-starting elements, small gallery copies, manifest, security headers); intro rules 6-9 (edges at cuts, run-on through the titles' pictures, stopping at dark frames and studio sets); title page About/Watching/activity; poster language for the whole library, rechecked on change; Codex dated usage-limit resets.
@@ -198,7 +199,7 @@ Phase 9 — Playback on every device and household polish, running live; prepari
 
 ## Next
 - Compare chapter throughput at 2 and 3 concurrent jobs now that transcription is serialized; settle the default.
-- Cleanup checklist confirmed on the owner's server: Leaving Soon poster badge and restore, Sonarr trims (37 shows) and a Radarr film deletion. TV played-state restoration is still unexercised (no watched episode has been deleted yet); films keep their played state in Jellyfin by provider id. Then release v0.2.0.
+- Cleanup checklist confirmed on the owner's server: Leaving Soon poster badge and restore, Sonarr trims (37 shows) and a Radarr film deletion. TV played-state restoration is still unexercised (no watched episode has been deleted yet); films keep their played state in Jellyfin by provider id.
 - Lower priority: validate leases across hosts on a shared PostgreSQL (not needed for single-host installs). Leases compare each worker's own clock, so hosts need synchronized clocks.
 
 ## Known Issues

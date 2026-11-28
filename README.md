@@ -166,7 +166,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [Misfiled episodes](docs/FEATURES.md#episodes-filed-under-the-wrong-episode) | An episode Sonarr filed in another's slot is moved back, when what's said in it agrees with its download's name. | **On** (asks first) |
 | [Failed imports](docs/FEATURES.md#problems-burned-in-subtitles-and-broken-files) | Completed downloads stuck in Sonarr or Radarr can be blocklisted and retried from Problems. | **On** (manual action) |
 | [English dubs](docs/FEATURES.md#english-dubs) | Listens to films sold as English dubs: relabels wrong tracks, makes real English the default, replaces ones with none. | **On** (asks first) |
-| [No English to be found](docs/FEATURES.md#films-with-no-english-audio-that-cant-be-put-right) | A film an import list added with no English audio, and no English copy anywhere, goes Leaving Soon and stays off Radarr's lists. | Off |
+| [No English to be found](docs/FEATURES.md#films-with-no-english-audio-that-cant-be-put-right) | A film an import list added with no English audio, and no English copy anywhere, is deleted through Radarr and kept off its lists. | Off |
 | [Wrong episodes](docs/FEATURES.md#recaps-previews-and-skip-markers) | Flags an episode whose dialogue fits another episode's summary. Experimental. | Off |
 | [Automatic fixes](docs/FEATURES.md#automatic-fixes) | The fixes above happen by themselves when Curatarr can be confident, each switchable. Until then, each problem waits on Problems with a button to fix it. | Off |
 | [Replace checks first](docs/FEATURES.md#replace-checks-first) | A file is only deleted once a better copy is confirmed to exist. | Always |
@@ -177,8 +177,8 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 |---|---|---|
 | [Chapters](docs/FEATURES.md#chapters-and-subtitles) | Chapters for files that have none, named from what's said (local Whisper and Ollama) or spaced at scene changes. | Off until you choose |
 | [Subtitles](docs/FEATURES.md#chapters-and-subtitles) | English subtitles from the soundtrack (Whisper large-v3-turbo, every line kept), for files with none, or with only picture subtitles a Roku can't draw; each line timed from its words, at the reading speed you choose. | Off until you choose |
-| [Recaps and previews](docs/FEATURES.md#recaps-previews-and-skip-markers) | "Previously on…" and "Next time on…" get Jellyfin's Skip button. | With Intro Skipper |
-| [Better skip markers](docs/FEATURES.md#recaps-previews-and-skip-markers) | Intros widened to the footage the season shares, end credits starting where the lettering does, recaps running to the intro or the fade after them; plainly wrong guesses hidden. Each change undoable; films have none. | With Intro Skipper |
+| [Recaps and previews](docs/FEATURES.md#recaps-previews-and-skip-markers) | "Previously on…" and "Next time on…" get Jellyfin's Skip button. | With Intro Skipper or the plugin |
+| [Better skip markers](docs/FEATURES.md#recaps-previews-and-skip-markers) | Intros widened to the footage the season shares, end credits starting where the lettering does, recaps running to the intro or the fade after them; plainly wrong guesses hidden. Each change undoable; films have none. | With Intro Skipper or the plugin |
 | [The film's own soundtrack first](docs/FEATURES.md#playing-smoothly-on-every-device) | A commentary or audio description set as the default track gives way to the film's soundtrack. | **On** (asks first) |
 | [English first](docs/FEATURES.md#playing-smoothly-on-every-device) | A track heard to be English becomes first and default over another language's |
 | [Custom posters](docs/FEATURES.md#custom-posters) | Your own poster for any title, and its wide tile, background, logo and banner, uploaded or picked up from a folder (or made by an AI from prompts Curatarr writes), with the originals kept to restore. | One click |
@@ -213,6 +213,8 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | Feature | What it does | Default |
 |---|---|---|
 | [Jellyfin sign-in](docs/FEATURES.md#signing-in-and-who-sees-what) | Everyone signs in with their own Jellyfin account; household members can browse, search and say Keep, only administrators approve deletions. | **On** |
+| [Browse titles](docs/FEATURES.md#browse-titles) | Every show and film in Jellyfin, filtered by recently watched, favourites, never watched, recently added or custom posters, for anyone or one person. | **On** |
+| [Ignored libraries](docs/FEATURES.md#ignored-libraries) | A Jellyfin library Curatarr doesn't manage (home videos, a private library) is left alone entirely. | Per library |
 | Phone-friendly | Every page works on a phone, in light or dark. | **On** |
 | [API and metrics](docs/API.md) | Status and counts for home dashboards, a read-only API key, and metrics. | **On** |
 
@@ -229,7 +231,7 @@ Curatarr was built on a real 8,000-file library and is careful by design:
 - **Everything is undoable or recorded.** Markers it hid can be restored, chapters it wrote can be removed (your originals are kept), and every action is in History with the reason.
 - **It steps aside for viewers.** It measures CPU, GPU and who's watching, and backs off when someone starts a stream.
 
-It's still a release candidate: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) lists the known gaps.
+Known limits are listed in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#known-issues).
 
 ## Install
 
@@ -245,7 +247,7 @@ Quick start on Linux:
 ```bash
 git clone https://github.com/Copas/Curatarr.git curatarr-release
 cd curatarr-release
-git checkout v0.2.0rc143
+git checkout v0.2.0
 sudo EXTRAS=chapters-gpu ./scripts/install.sh   # or leave EXTRAS out for library management only
 ```
 
