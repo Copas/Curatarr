@@ -4461,9 +4461,10 @@ def _check_markers(ep: _Episode) -> str:
     return f"markers: {', '.join(changed)}" if changed else "markers: ok"
 
 
-CREDITS_RULE = 3  # how credits starts are placed; raising it checks episodes again
+CREDITS_RULE = 4  # how credits starts are placed; raising it checks episodes again
 # 3: name cards on black count as credit lettering (credits.py), and recaps
 #    Intro Skipper guessed again after Curatarr hid them are hidden again
+# 4: credits in parts (a logo on black between them) start at the first part
 CREDITS_FROM = 0.6  # end credits start in the last 40% of the runtime
 CREDITS_MOVE = 1.0  # a start this close to Intro Skipper's is left alone
 CREDITS_MAX_MOVE = 180.0  # never moved earlier than this

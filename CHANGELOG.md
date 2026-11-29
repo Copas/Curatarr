@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Credits skips start where the credits do on shows with dubbing credits. Credits in parts (the show's own credits, then a streaming service's logo on black, then cards for each dub) were taken to start at the dubbing cards, a minute or more late, so Skip Credits came up long after the credits had begun. Parts a short spell of black apart now count as one. Episodes are checked again for this.
 - Recaps on competition shows get a skip button. A narrated recap ("a parish councillor took on a builder…") splices in only a few words from each contestant, too few to tell where it ends, so the episode got no recap skip. When it runs into a teaser of the episode before the titles (its last lines are said again later on, which a drama's cold open isn't), the skip now runs from "Previously on" to the titles, teaser included. Episodes are checked again for this.
 
 ## 0.2.0 (2026-11-28)

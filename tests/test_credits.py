@@ -30,6 +30,22 @@ def test_the_credits_are_the_last_stretch_of_lettering_to_the_end():
     assert credits.last_run([900] * 30 + [0] * 100, start, start + 130) is None
 
 
+def test_credits_in_parts_join_across_a_short_dark_spell():
+    # the original credits, a logo on black for 8 s, then the dubbing credits
+    scores = [0] * 60 + [900] * 80 + [0] * 8 + [900] * 90
+    start = 1000.0
+    duration = start + len(scores)
+    assert credits.last_run(scores, start, duration) == start + 148  # no brightness
+    dark = [120.0] * 60 + [3.0] * 80 + [1, 1, 50, 2, 0, 1, 1, 2] + [3.0] * 90
+    assert credits.last_run(scores, start, duration, dark) == start + 60
+    # …but not across a scene from the show, nor a long spell of black
+    scene = dark[:140] + [90.0] * 8 + dark[148:]
+    assert credits.last_run(scores, start, duration, scene) == start + 148
+    scores = [0] * 60 + [900] * 80 + [0] * 20 + [900] * 90
+    dark = [3.0] * len(scores)
+    assert credits.last_run(scores, start, start + len(scores), dark) == start + 160
+
+
 def test_a_start_moves_back_to_the_fade_before_it():
     found = [(96.0, "cut"), (97.4, "black"), (99.5, "cut")]
     assert credits.snap(100.0, found) == (97.4, "black")

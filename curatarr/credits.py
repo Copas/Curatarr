@@ -15,6 +15,11 @@ within 3 seconds (Intro Skipper: 9) and 11 of 16 unseen ones (Intro Skipper:
 4), never early: a late start only shows a little of the credits, an early
 one would skip the end of the show.
 
+Credits in parts (the original credits, a streaming service's logo, then the
+dubbing credits) are one stretch when what's between them is a short spell
+of black: the logo breaks the lettering for longer than GAP, and the last
+part alone would start the skip a minute or more late.
+
 A card of a name or two on black counts too, though its few small letters
 fall short of TEXT: a frame almost entirely black is no scene from the show.
 
@@ -35,6 +40,8 @@ CARD_TEXT = 100  # …or, on a frame that's black around it, this few (a name ca
 CARD_DARK = 12  # a black ground: nine pixels in ten at most this bright
 GAP = 6  # seconds without, inside the credits (logo cards, a last shot)
 MIN_RUN = 10  # seconds of lettering, at least
+JOIN_GAP = 15  # parts of the credits this far apart are joined…
+JOIN_DARK = 16  # …when the seconds between are mostly this dark (mean brightness)
 END_SLACK = 40.0  # the lettering may stop this short of the end (logos)
 BACK = 8.0  # a start moves back to a break at most this far…
 AHEAD = 0.5  # …or forward this far (further, it can land on a fade between
@@ -120,9 +127,10 @@ def credit_score(pic) -> int:
     return score
 
 
-def last_run(scores, offset, duration) -> float | None:
+def last_run(scores, offset, duration, brightness=None) -> float | None:
     """The start of the last stretch of lettering (one score a second from
-    ``offset``) that runs to within END_SLACK of the end."""
+    ``offset``) that runs to within END_SLACK of the end. With each second's
+    ``brightness``, an earlier stretch joins it across a short dark spell."""
     runs = []
     for i, score in enumerate(scores):
         if score < TEXT:
@@ -134,13 +142,24 @@ def last_run(scores, offset, duration) -> float | None:
     runs = [r for r in runs if r[1] - r[0] + 1 >= MIN_RUN]
     if not runs or offset + runs[-1][1] < duration - END_SLACK:
         return None
-    return offset + runs[-1][0]
+    last = len(runs) - 1
+    while brightness is not None and last > 0:
+        between = sorted(brightness[runs[last - 1][1] + 1 : runs[last][0]])
+        if len(between) > JOIN_GAP or between[len(between) // 2] > JOIN_DARK:
+            break
+        last -= 1
+    return offset + runs[last][0]
 
 
 def lettering_start(path, duration) -> float | None:
     start = max(duration - TAIL, 0.0)
     pics = frames(path, start, duration - start, 1, TEXT_W, TEXT_H)
-    return last_run([credit_score(p) for p in pics], start, duration)
+    return last_run(
+        [credit_score(p) for p in pics],
+        start,
+        duration,
+        [float(p.mean()) for p in pics],
+    )
 
 
 def find_breaks(pics, start) -> list[tuple[float, str]]:
