@@ -382,3 +382,82 @@ def test_studio_logos_before_previously_on_are_skipped_with_it():
     cold = Segment(5.0, 8.0, "Morning, did you sleep at all last night?")
     found = recaps.find_recap([cold, opener, *clips], earlier=grams)
     assert found and found.start == 16.5
+
+
+# --- A narrated recap running into a teaser, skipped up to the titles ----------
+
+KILN_EARLIER = lines(
+    (300.0, 304.0, "Right, this is where the panic kicks in for me."),
+    (900.0, 905.0, "The glaze cracked all the way down the side again."),
+)
+
+
+def kiln_wars(teaser_repeated=2, titles=94.0):
+    """A pottery contest: "Previously on", a narrated recap with one contestant's
+    line spliced in, a teaser of this week, the titles, then the episode, in
+    which the teaser's lines are said again (as many as ``teaser_repeated``)."""
+    teaser = (
+        "you are not going to get it in the kiln tonight",
+        "nice and delicate there Jane well done first time",
+    )
+    later = teaser[len(teaser) - teaser_repeated :] if teaser_repeated else ()
+    return lines(
+        (1.0, 3.0, "Welcome back to Kiln Wars, week two."),
+        (19.8, 22.0, "Previously on Kiln Wars..."),
+        (23.0, 25.0, "A baker took on a builder..."),
+        (25.0, 27.0, "This is where the panic kicks in for me."),
+        (27.0, 40.0, "a teacher, a vet and a singer all took a turn at the wheel"),
+        (40.0, 60.0, "and now the judges have set three more challenges this week"),
+        (60.0, 70.0, teaser[0]),
+        (70.0, 80.0, teaser[1]),
+        (titles + 40, titles + 45, "Morning, potters, your first challenge is a bowl."),
+        *((600.0 + 300 * i, 605.0 + 300 * i, text) for i, text in enumerate(later)),
+    )
+
+
+def test_a_narrated_recap_into_a_teaser_is_skipped_to_the_titles():
+    """Too few of its lines are quotes to place the recap's end, but the lines
+    before the titles come again later: a teaser, skipped with the recap."""
+    earlier = recaps.earlier_grams([KILN_EARLIER])
+    episode = kiln_wars()
+    assert recaps.find_recap(episode, earlier=earlier) is None
+    found = recaps.recap_to_titles(episode, 94.0, earlier)
+    assert found == recaps.Recap(19.3, 94.0, "to the titles")
+
+
+def test_a_cold_open_before_the_titles_is_not_skipped():
+    """A drama's cold open between its recap and titles is new story: its lines
+    aren't said again later. One line that is (FROM S3E10) isn't enough."""
+    earlier = recaps.earlier_grams([KILN_EARLIER])
+    assert recaps.recap_to_titles(kiln_wars(teaser_repeated=0), 94.0, earlier) is None
+    assert recaps.recap_to_titles(kiln_wars(teaser_repeated=1), 94.0, earlier) is None
+
+
+def test_skipping_to_the_titles_needs_a_recap_and_titles_soon_after():
+    earlier = recaps.earlier_grams([KILN_EARLIER])
+    nothing_quoted = recaps.earlier_grams(
+        [lines((300.0, 304.0, "An entirely different line said once before."))]
+    )
+    assert recaps.recap_to_titles(kiln_wars(), 94.0, nothing_quoted) is None
+    assert recaps.recap_to_titles(kiln_wars(titles=260.0), 260.0, earlier) is None
+    assert recaps.recap_to_titles(kiln_wars(), None, earlier) is None
+
+
+def test_an_unplaced_recap_is_skipped_to_the_titles_from_the_saved_transcript(
+    monkeypatch,
+):
+    from types import SimpleNamespace
+
+    from curatarr import enrichment
+
+    episode = kiln_wars()
+    monkeypatch.setattr(enrichment, "_intro_start", lambda part, media: 94.0)
+    monkeypatch.setattr(
+        enrichment, "_sibling_transcripts", lambda state, part: ([], [KILN_EARLIER])
+    )
+    ep = SimpleNamespace(full=lambda: episode, part=None, media=None, state=None)
+    assert enrichment._recap_to_titles(ep) == recaps.Recap(19.3, 94.0, "to the titles")
+    # Without the whole transcript saved, nothing (a check never transcribes it).
+    ep.full = lambda: None
+    assert enrichment._recap_to_titles(ep) is None
+    assert "to the titles" in enrichment.RECAP_FOUND

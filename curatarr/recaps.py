@@ -21,6 +21,14 @@ Recaps often run on past their last line with wordless clips. When the intro
 starts soon after, the recap runs up to it; otherwise it ends on the longest
 fade to black in the half minute after (settled_end).
 
+A narrated recap (a competition show's "a parish councillor took on a
+builder…") splices in only a few words from each contestant, which speech
+recognition runs into the narration, so too few lines count as quotes to find
+its end. When the episode goes on, before its titles, to a teaser of its own
+("…and a throw down that no one saw coming"), recap_to_titles skips to the
+titles: the last lines before them are said again later in the episode, which
+a drama's cold open isn't.
+
 Some recaps are announced by nobody: a montage of clips straight away, as on
 Channel Zero (find_montage). Without an opener, a recap is marked only when the
 episode opens with a dense run of lines each quoted from exactly one earlier
@@ -80,6 +88,12 @@ MONTAGE_CLIPS = 3
 MONTAGE_DENSITY = 0.6
 MONTAGE_EARLIER = 6
 MONTAGE_SKIP_OPENING = 120.0
+# A recap that runs into a teaser of the episode (recap_to_titles): titles
+# this soon after the opener, the last TEASER_LINES lines before them said
+# again later in the episode. One such line wasn't enough: FROM S3E10's cold
+# open ends on a line said again later.
+TITLES_WITHIN = 180.0
+TEASER_LINES = 2
 # Clips from one earlier episode, in order, spanning no more of it than this
 # times as long as they take here, plus this, are one scene shown again.
 ONE_SCENE_STRETCH, ONE_SCENE_SLACK = 2.0, 30.0
@@ -89,7 +103,7 @@ ONE_SCENE_STRETCH, ONE_SCENE_SLACK = 2.0, 30.0
 class Recap:
     start: float
     end: float
-    source: str  # "closing line" | "earlier episodes" | "model" | "montage"
+    source: str  # "closing line" | "earlier episodes" | "model" | "montage" | "to the titles"
 
     def as_dict(self):
         return {"start": self.start, "end": self.end, "source": self.source}
@@ -247,18 +261,7 @@ def find_recap(
     lines = opening_lines(segments)
     if not lines:
         return None
-    first = opener(segments)
-    # Studio logos before "Previously on" go with it: nothing said before
-    # it, early on, the skip starts at the beginning (FROM S4E6's started
-    # after 15 s of logos). A cold open someone speaks in is kept.
-    said_before = any(
-        s.start < first.start and words(s.text) for s in segments if s is not first
-    )
-    start = (
-        0.0
-        if first.start <= 10 or (first.start <= LOGOS_WITHIN and not said_before)
-        else max(first.start - 0.5, 0.0)
-    )
+    start = recap_start(segments, opener(segments))
     found = _find_end(
         start, lines, series_openings, earlier, choose_last_line, scenes, settle
     )
@@ -269,6 +272,50 @@ def find_recap(
         return found
     span = [s for s in segments if found.start <= s.start < found.end]
     return found if confirm(span) is True else None
+
+
+def recap_start(segments, first) -> float:
+    """Where a recap announced by ``first`` starts. Studio logos before
+    "Previously on" go with it: nothing said before it, early on, the skip
+    starts at the beginning (FROM S4E6's started after 15 s of logos). A cold
+    open someone speaks in is kept."""
+    said_before = any(
+        s.start < first.start and words(s.text) for s in segments if s is not first
+    )
+    if first.start <= 10 or (first.start <= LOGOS_WITHIN and not said_before):
+        return 0.0
+    return max(first.start - 0.5, 0.0)
+
+
+def recap_to_titles(segments, intro, earlier=frozenset()) -> Recap | None:
+    """A recap whose end find_recap couldn't place, skipped up to the titles
+    when it runs into a teaser of this episode; None otherwise.
+
+    ``segments`` is the whole transcript (the teaser is told by its lines
+    being said again later), ``intro`` where the titles start, ``earlier``
+    earlier_grams of the episodes before. Needs a line quoted from them before
+    the titles (it is a recap), and the last TEASER_LINES lines before the
+    titles said again after them (a teaser, not new story).
+    """
+    first = opener(segments)
+    if first is None or intro is None:
+        return None
+    if not first.start < intro <= first.start + TITLES_WITHIN:
+        return None
+    lines = [
+        s
+        for s in segments
+        if first.start < s.start < intro and len(words(s.text)) >= MIN_QUOTE_WORDS
+    ]
+    if len(lines) < TEASER_LINES or not any(quoted(s, earlier) for s in lines):
+        return None
+    later = said_in([[s for s in segments if s.start >= intro]])
+    if not all(quoted(s, later) for s in lines[-TEASER_LINES:]):
+        return None
+    start = recap_start(segments, first)
+    if not MIN_RECAP <= intro - start <= MAX_RECAP:
+        return None
+    return Recap(round(start, 3), round(intro, 3), "to the titles")
 
 
 def montage_sources(transcripts: list[list]) -> tuple[list, list]:

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recaps on competition shows get a skip button. A narrated recap ("a parish councillor took on a builder…") splices in only a few words from each contestant, too few to tell where it ends, so the episode got no recap skip. When it runs into a teaser of the episode before the titles (its last lines are said again later on, which a drama's cold open isn't), the skip now runs from "Previously on" to the titles, teaser included. Episodes are checked again for this.
+
 ## 0.2.0 (2026-11-28)
 
 0.1.0 was the cleanup engine on its own. 0.2.0 turns Curatarr into the household's librarian: it decides what goes when space runs short, with everyone's say, and makes every file nicer to watch on every device. The release candidates below say what changed, week by week; this is the whole of it.

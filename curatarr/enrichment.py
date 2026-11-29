@@ -3656,7 +3656,9 @@ RECAP_FROM_SUBTITLES = 6  # earlier episodes without a transcript read from subt
 #   5: wordless studio logos before "Previously on" are skipped with it
 #   6: the fade that ends a recap is looked for 35 s after its last quoted line
 #      (25 s missed FROM's cliffhanger endings)
-RECAP_RULE = 6
+#   7: a recap whose end can't be placed, running into a teaser of the episode
+#      before its titles, is skipped up to the titles (recaps.recap_to_titles)
+RECAP_RULE = 7
 RECAP_SKIP_AFTER = 4  # a series whose first episodes never say "previously on"
 
 
@@ -3833,7 +3835,7 @@ def _record_recap(state, part, media, recap: dict | None, *, no_opener=False):
 
 
 SEGMENT_FIELDS = {"Recap": "recap", "Preview": "preview"}
-RECAP_FOUND = ("closing line", "earlier episodes", "model", "montage")
+RECAP_FOUND = ("closing line", "earlier episodes", "model", "montage", "to the titles")
 RECAP_NONE = ("no opener", "none", "rechecked")
 
 
@@ -4229,6 +4231,8 @@ def _check_recap(ep: _Episode, fields) -> str:
         return "recap: none"
     if found is None:
         found = finder(segments, ep.scenes(), ep.model())
+    if found is None:
+        found = _recap_to_titles(ep)
     state.recap_rule = RECAP_RULE
     previously = state.recap_source
     _record_recap(state, ep.part, ep.media, found.as_dict() if found else None)
@@ -4244,6 +4248,21 @@ def _check_recap(ep: _Episode, fields) -> str:
     if found and found.source == "closing line" and previously is None:
         _recheck_siblings(state)
     return f"recap until {found.end:.0f}s" if found else "recap: unclear"
+
+
+def _recap_to_titles(ep: _Episode):
+    """recaps.recap_to_titles for an episode whose recap end couldn't be
+    placed: needs its whole transcript saved and the intro's start."""
+    from . import recaps
+
+    full = ep.full()
+    if full is None:
+        return None
+    intro = _intro_start(ep.part, ep.media)
+    if intro is None:
+        return None
+    _openings, earlier = _sibling_transcripts(ep.state, ep.part)
+    return recaps.recap_to_titles(full, intro, recaps.earlier_grams(earlier))
 
 
 def _check_preview(ep: _Episode) -> str:
