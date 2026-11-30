@@ -8,7 +8,7 @@ from math import isfinite
 from sqlalchemy import func, update
 from sqlalchemy.exc import OperationalError
 
-from . import curation, db
+from . import curation, db, leftover_folders
 from .integrations import IntegrationError
 from .models import (
     AcquisitionState,
@@ -1486,8 +1486,9 @@ def _playback_preempts_delete(candidate, action, *, deleted_any=False):
 def execute_action(action_id):
     started = time.monotonic()
     result = _execute_action(action_id)
-    if result != "skipped":
-        action = db.session.get(LifecycleAction, action_id)
+    action = db.session.get(LifecycleAction, action_id)
+    # A check that found nothing to do removes its own row.
+    if result != "skipped" and action is not None:
         log_operation(
             action.action_type,
             result,
@@ -1517,6 +1518,8 @@ def _execute_action(action_id):
         return "skipped"
     action = db.session.get(LifecycleAction, action_id)
     media = db.session.get(MediaIdentity, action.media_identity_id)
+    if action.action_type == leftover_folders.ACTION:
+        return leftover_folders.check(action, media)
     if action.action_type == "sonarr_season_search":
         try:
             arr = client("sonarr")
@@ -1718,6 +1721,9 @@ def _execute_action(action_id):
                         movie = arr.movie(media.radarr_id)
                     except IntegrationError:
                         pass
+                action.payload_json = action.payload_json | leftover_folders.note(
+                    arr, media
+                )
                 if _on_import_list(arr, media):
                     # Else the list's next sync adds it back and downloads it.
                     arr.delete_movie(media.radarr_id, exclude=True)
@@ -1777,6 +1783,8 @@ def _execute_action(action_id):
             return "unknown"
         candidate.state = "COMPLETED"
         candidate.completed_at = utcnow()
+        if media.media_type == "movie":
+            leftover_folders.schedule(action, media)
     action.state = "SUCCEEDED"
     action.completed_at = utcnow()
     action.attempts += 1
@@ -1910,6 +1918,8 @@ def reconcile_unknown_actions():
             candidate.completed_at = utcnow()
             action.state = "SUCCEEDED"
             action.completed_at = utcnow()
+            if media.media_type == "movie":
+                leftover_folders.schedule(action, media)
             reason = "External state confirms deletion completed after an uncertain response."
         else:
             candidate.state = "BLOCKED"
