@@ -96,10 +96,12 @@ class FakePlugin:
         self.restored.append(segment_id)
 
 
-def _ep(duration=2600.0, rule=None):
+def _ep(duration=2600.0, rule=None, speech=()):
     return SimpleNamespace(
         info=SimpleNamespace(duration=duration, path="file"),
         state=SimpleNamespace(id="state", credits_rule=rule),
+        span=lambda a, b: [s for s in speech if a <= s.start < b],
+        others=list,
     )
 
 
@@ -409,7 +411,11 @@ def test_credits_pictures_are_not_read_again_for_an_intro_recheck(app, monkeypat
             intro_rule=1,
         )
         return SimpleNamespace(
-            state=state, part=None, media=None, info=SimpleNamespace(duration=2600.0)
+            state=state,
+            part=None,
+            media=None,
+            info=SimpleNamespace(duration=2600.0),
+            span=lambda a, b: [],
         )
 
     # only the intro rules changed: the credits' half minute of pictures is
@@ -587,3 +593,46 @@ def test_credits_hidden_for_talking_are_put_back_to_check_again():
     ]
     assert plugin.hidden == ["ours-1"] and plugin.restored == ["theirs"]
     assert state.markers_hidden == [intro]  # the intro's change stays
+
+
+def _line(t, seconds=3.0, text="a line long enough to count as talking here"):
+    return SimpleNamespace(start=t, end=t + seconds, text=text)
+
+
+def test_a_scene_after_the_credits_is_found():
+    from curatarr import markers
+
+    lettered = [(2500.0, 2560.0)]
+    stinger = [_line(2565.0), _line(2570.0)]
+    assert markers.scene_after(stinger, lettered, 2600.0) == 2560.0
+    # one word over a logo card isn't a scene; nor is a song over the credits
+    assert markers.scene_after([_line(2565.0, 1.0)], lettered, 2600.0) is None
+    song = [_line(2500.0 + 6 * i) for i in range(10)]
+    assert markers.scene_after(song, lettered, 2600.0) is None
+    fragments = [_line(2565.0, 3.0, "missing moon"), _line(2570.0, 3.0, "missing you")]
+    assert markers.scene_after(fragments, lettered, 2600.0) is None
+    # a scene between two stretches of credits
+    between = [(2500.0, 2530.0), (2550.0, 2590.0)]
+    middle = [_line(2535.0), _line(2540.0)]
+    assert markers.scene_after(middle, between, 2600.0) == 2530.0
+
+
+def test_credits_stop_before_a_scene_after_them(monkeypatch):
+    from curatarr import enrichment
+
+    monkeypatch.setattr(
+        credits,
+        "credits_start",
+        lambda _p, _d, guess: credits.Found(guess, "Intro Skipper's"),
+    )
+    monkeypatch.setattr(
+        enrichment, "_lettered_spans", lambda _ep, _seg: [(2498.0, 2562.0)]
+    )
+    ep = _ep(speech=[_line(2566.0), _line(2572.0)])
+    plugin, hidden = FakePlugin(), []
+    segment = {"Id": "theirs", "Start": 2500.0, "End": 2600.0, "Source": "Chromaprint"}
+    assert _place_credits(ep, plugin, "item", [segment], hidden) == "credits cut short"
+    assert plugin.added == [("Credits", 2500.0, 2562.0)]
+    assert hidden[0]["new_end"] == 2562.0 and "scene after" in hidden[0]["reason"]
+    # no scene: Intro Skipper's marker is left as it is
+    assert _place_credits(_ep(), FakePlugin(), "item", [segment], []) is None

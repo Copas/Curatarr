@@ -28,6 +28,7 @@ from .recaps import (
     last_of_run,
     quoted,
     spoken_end,
+    words,
 )
 
 # Reliable in a sample of 1,095 transcripts; bare "next time", "next week" or
@@ -240,6 +241,32 @@ def talk_in_credits(
                 (c, talk_ends, f"dialogue continues to {_clock(talk_ends - TALK_PAD)}")
             )
     return found
+
+
+SCENE_LINES = 2  # lines of talking once the credit lettering has gone…
+SCENE_TALK = 4.0  # …this many seconds of it: a scene after (or between) the credits
+SCENE_WORDS = 3  # a line this short ("missing you") may be a song's last words
+
+
+def scene_after(lines, lettered, end, other_grams=None) -> float | None:
+    """Where the lettering stops before a scene: talking heard after a
+    stretch of credit lettering (``lettered``, (start, end) spans) and before
+    the next one, or the end. Skip Credits then stops there, so the scene
+    after the credits (or between them) is seen. Lines quoted from other
+    episodes (theme lyrics) don't count."""
+    spoken = [
+        s
+        for s in lines
+        if len(words(s.text)) >= SCENE_WORDS
+        and not (other_grams and quoted(s, other_grams))
+        and not any(a <= s.start < b for a, b in lettered)
+    ]
+    for (_a, b), after in zip(lettered, [*[a for a, _ in lettered[1:]], end]):
+        talk = [s for s in spoken if b <= s.start < after]
+        seconds = sum(min(s.end, after) - s.start for s in talk)
+        if len(talk) >= SCENE_LINES and seconds >= SCENE_TALK:
+            return b
+    return None
 
 
 def _clock(seconds: float) -> str:

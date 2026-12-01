@@ -4371,19 +4371,27 @@ def _check_markers(ep: _Episode) -> str:
         [c for c in credits if id(c) not in flagged], speech_after, other_grams, preview
     ):
         # Lines heard while credits are on screen are a song over them: only
-        # the talking outside the lettering counts.
+        # the talking outside the lettering counts, and talking after it is a
+        # scene the credits stop before.
         sung = _lettered_spans(ep, segment)
+        cut = None
         if sung:
+            heard = speech_after(segment["Start"], segment["End"]) or []
+            cut = markers.scene_after(heard, sung, segment["End"], other_grams)
+            shown = segment | {"End": cut} if cut is not None else segment
             again = markers.talk_in_credits(
-                [segment], speech_after, other_grams, preview + sung
+                [shown], speech_after, other_grams, preview + sung
             )
-            if not again:
+            if again:
+                _shown, new_start, reason = again[0]
+            elif cut is None:
                 continue
-            _segment, new_start, reason = again[0]
+            else:
+                new_start, reason = segment["Start"], "a scene after the credits"
         if new_start is None:
             bad.append((segment, reason))
         else:
-            trims.append((segment, new_start, reason))
+            trims.append((segment, new_start, reason, cut))
     if checked and other_grams:
         lines = []
         for intro in checked:
@@ -4418,9 +4426,14 @@ def _check_markers(ep: _Episode) -> str:
             end=segment["End"],
             reason=reason,
         )
-    for segment, new_start, reason in trims:
+    for segment, new_start, reason, cut in trims:
+        end = cut if cut is not None else segment["End"]
+        if new_start != segment["Start"]:
+            reason += "; credits now start there"
+        if cut is not None:
+            reason += f"; they end at {markers._clock(cut)}, before a scene after them"
         try:
-            ours = plugin.add(item_id, "Credits", new_start, segment["End"])
+            ours = plugin.add(item_id, "Credits", new_start, end)
         except IntegrationError as exc:
             _log("marker_trim_failed", state_id=state.id, error=str(exc))
             continue
@@ -4437,14 +4450,15 @@ def _check_markers(ep: _Episode) -> str:
                 "start": round(segment["Start"], 1),
                 "end": round(segment["End"], 1),
                 "source": segment.get("Source"),
-                "reason": f"{reason}; credits now start there",
+                "reason": reason,
                 "replaced_by": ours,
                 "new_start": round(new_start, 1),
                 "at": utcnow().isoformat(),
             }
+            | ({"new_end": round(cut, 1)} if cut is not None else {})
         )
         _log("marker_trimmed", state_id=state.id, segment=segment["Id"])
-    trimmed = {id(segment) for segment, _start, _reason in trims}
+    trimmed = {id(trim[0]) for trim in trims}
     left = [c for c in credits if id(c) not in flagged and id(c) not in trimmed]
     # Reading the credits' pictures takes half a minute an episode: skipped
     # when only the intro rules changed. A new copy of the file, or a check
@@ -4480,13 +4494,18 @@ def _check_markers(ep: _Episode) -> str:
 # 3: name cards on black count as credit lettering (credits.py), and recaps
 #    Intro Skipper guessed again after Curatarr hid them are hidden again
 # 4: credits in parts (a logo on black between them) start at the first part
-# 5: lines heard while credits are on screen aren't talking; credits
-#    hidden or trimmed for talking are put back and checked again
+# 5: lines heard while credits are on screen aren't talking, and credits end
+#    before a scene after them; credits hidden or trimmed for talking are
+#    put back and checked again
 CREDITS_RULE = 5
 CREDITS_FROM = 0.6  # end credits start in the last 40% of the runtime
 CREDITS_MOVE = 1.0  # a start this close to Intro Skipper's is left alone
 CREDITS_MAX_MOVE = 180.0  # never moved earlier than this
-TALK_REASONS = ("dialogue runs to the end", "dialogue continues to")
+TALK_REASONS = (
+    "dialogue runs to the end",
+    "dialogue continues to",
+    "a scene after the credits",
+)
 
 
 def _lettered_spans(ep, segment) -> list[tuple[float, float]]:
@@ -4503,6 +4522,32 @@ def _lettered_spans(ep, segment) -> list[tuple[float, float]]:
     except (ImportError, MediaToolError) as exc:
         _log("credits_unread", state_id=ep.state.id, error=str(exc))
         return []
+
+
+def _scene_after(ep, start, end, begin=None, other_grams=None) -> float | None:
+    """Where a scene after (or between) the credits starts, so Skip Credits
+    stops before it: talking heard from ``begin`` once the credit lettering
+    has gone (markers.scene_after). Lines are heard from ``start``."""
+    from . import markers
+
+    try:
+        lines = ep.span(start, end)
+    except (MediaToolError, RuntimeError):
+        return None
+    begin = start if begin is None else begin
+    lines = [s for s in lines or [] if s.start >= begin]
+    if not lines:
+        return None
+    sung = _lettered_spans(ep, {"Start": begin, "End": end})
+    cut = markers.scene_after(lines, sung, end, other_grams)
+    if cut is not None and other_grams is None:
+        # The end credits' song, heard in other episodes too, isn't a scene.
+        from . import recaps
+
+        others = ep.others()
+        if others:
+            cut = markers.scene_after(lines, sung, end, recaps.said_in(others))
+    return cut
 
 
 def _talk_hidden(hidden) -> bool:
@@ -4610,40 +4655,57 @@ def _place_credits(ep, plugin, item_id, credits, hidden) -> str | None:
     except (ImportError, MediaToolError) as exc:
         _log("credits_unread", state_id=ep.state.id, error=str(exc))
         return None
-    if found is None or found.start < duration * CREDITS_FROM:
-        return None
-    end = current["End"] if current else duration
-    if current is not None and (
-        abs(found.start - current["Start"]) < CREDITS_MOVE
-        or current["Start"] - found.start > CREDITS_MAX_MOVE
+    start, how = None, ""
+    if (
+        found is not None
+        and found.start >= duration * CREDITS_FROM
+        and (
+            current is None
+            or (
+                abs(found.start - current["Start"]) >= CREDITS_MOVE
+                and current["Start"] - found.start <= CREDITS_MAX_MOVE
+            )
+        )
     ):
+        start, how = found.start, found.how
+    if current is None and start is None:
         return None
-    if end - found.start < MIN_ADDED_CREDITS:
+    begin = start if start is not None else current["Start"]
+    end = current["End"] if current else duration
+    # Heard over the whole of Intro Skipper's marker, as the talking check did.
+    cut = _scene_after(ep, current["Start"] if current else begin, end, begin)
+    if start is None and cut is None:
+        return None
+    end = cut if cut is not None else end
+    if end - begin < MIN_ADDED_CREDITS:
         return None
     try:
-        ours = plugin.add(item_id, "Credits", found.start, end)
+        ours = plugin.add(item_id, "Credits", begin, end)
     except IntegrationError as exc:
         _log("credits_add_failed", state_id=ep.state.id, error=str(exc))
         return None
+    scene = (
+        f"; they end at {_clock(cut)}, where a scene after them starts" if cut else ""
+    )
     record = {
         "type": "Credits",
         "placed": True,
-        "new_start": round(found.start, 1),
+        "new_start": round(begin, 1),
         "at": utcnow().isoformat(),
-    }
+    } | ({"new_end": round(cut, 1)} if cut is not None else {})
     if current is None:
         hidden.append(
             record
             | {
                 "id": ours,
                 "added": True,
-                "start": round(found.start, 1),
+                "start": round(begin, 1),
                 "end": round(end, 1),
                 "source": "Curatarr",
-                "reason": f"Added credits from {_clock(found.start)} ({found.how})",
+                "reason": f"Added credits from {_clock(begin)} ({how}){scene}",
             }
         )
-        _log("credits_added", state_id=ep.state.id, start=found.start, how=found.how)
+        _log("credits_added", state_id=ep.state.id, start=begin, how=how, end=end)
         return "credits added"
     try:
         plugin.hide(item_id, current["Id"])
@@ -4651,6 +4713,11 @@ def _place_credits(ep, plugin, item_id, credits, hidden) -> str | None:
         plugin.hide(item_id, ours)  # don't leave two credits markers
         _log("marker_hide_failed", state_id=ep.state.id, error=str(exc))
         return None
+    moved = (
+        f"Credits start at {_clock(begin)}, not {_clock(current['Start'])} ({how})"
+        if start is not None
+        else f"Credits end at {_clock(cut)}, where a scene after them starts"
+    )
     hidden.append(
         record
         | {
@@ -4659,18 +4726,18 @@ def _place_credits(ep, plugin, item_id, credits, hidden) -> str | None:
             "start": round(current["Start"], 1),
             "end": round(current["End"], 1),
             "source": current.get("Source"),
-            "reason": f"Credits start at {_clock(found.start)}, "
-            f"not {_clock(current['Start'])} ({found.how})",
+            "reason": moved + (scene if start is not None else ""),
         }
     )
     _log(
         "credits_moved",
         state_id=ep.state.id,
         start=current["Start"],
-        new_start=found.start,
-        how=found.how,
+        new_start=begin,
+        end=end,
+        how=how,
     )
-    return "credits moved"
+    return "credits moved" if start is not None else "credits cut short"
 
 
 MIN_ADDED_CREDITS = 8.0
