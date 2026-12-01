@@ -532,3 +532,58 @@ def test_redoing_credits_frees_the_database_before_reading_the_pictures(
     assert free == [True]
     db.session.commit()
     assert db.session.get(MediaSegment, "ours-1").hidden
+
+
+def test_stretches_of_credits_on_screen_are_found():
+    # credits beside the show's pictures: lettering, 8 s without, lettering;
+    # then a scene of 30 s and a last card
+    scores = [900] * 10 + [0] * 8 + [900] * 10 + [0] * 30 + [900] * 5
+    assert credits.spans(scores, 100.0) == [(98.0, 130.0), (156.0, 165.0)]
+
+
+def test_talking_heard_while_credits_are_on_screen_is_a_song():
+    from curatarr import markers
+
+    def line(t, text="a line long enough to count as talking here"):
+        return SimpleNamespace(start=t, end=t + 5.0, text=text)
+
+    segment = {"Id": "theirs", "Start": 1418.0, "End": 1595.0}
+    lyrics = [line(1420.0 + 6 * i) for i in range(29)]  # sung to the end
+    speech = lambda a, b: [s for s in lyrics if a <= s.start < b]
+    hide = markers.talk_in_credits([segment], speech)
+    assert hide and hide[0][1] is None  # heard as talking to the end
+    on_screen = [(1416.0, 1597.0)]
+    assert markers.talk_in_credits([segment], speech, None, on_screen) == []
+    # a scene before the credits text still moves the start past it
+    scene = [line(1420.0 + 6 * i) for i in range(6)] + lyrics[8:]
+    speech = lambda a, b: [s for s in scene if a <= s.start < b]
+    found = markers.talk_in_credits([segment], speech, None, [(1466.0, 1597.0)])
+    assert found and found[0][1] == 1456.0  # the last line spoken, and a second
+
+
+def test_credits_hidden_for_talking_are_put_back_to_check_again():
+    from curatarr.enrichment import _reset_credits, _talk_hidden
+
+    talk = {
+        "id": "theirs",
+        "type": "Credits",
+        "start": 1418.5,
+        "end": 1594.8,
+        "reason": "dialogue runs to the end, so there are no credits",
+    }
+    intro = {"id": "intro", "type": "Introduction", "placed": True}
+    added = {"id": "ours-1", "type": "Credits", "added": True, "placed": True}
+    state = SimpleNamespace(markers_hidden=[talk, intro, added])
+    assert _talk_hidden(state.markers_hidden)
+    assert not _talk_hidden([intro, added])
+
+    class Plugin(FakePlugin):
+        def segments(self, _item_id):
+            return [{"Id": "theirs", "Type": "Credits"}]
+
+    plugin = Plugin()
+    assert _reset_credits(state, plugin, "item") == [
+        {"Id": "theirs", "Type": "Credits"}
+    ]
+    assert plugin.hidden == ["ours-1"] and plugin.restored == ["theirs"]
+    assert state.markers_hidden == [intro]  # the intro's change stays

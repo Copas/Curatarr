@@ -42,6 +42,8 @@ GAP = 6  # seconds without, inside the credits (logo cards, a last shot)
 MIN_RUN = 10  # seconds of lettering, at least
 JOIN_GAP = 15  # parts of the credits this far apart are joined…
 JOIN_DARK = 16  # …when the seconds between are mostly this dark (mean brightness)
+SPAN_JOIN = 10  # lettering this far apart is one stretch of credits on screen…
+SPAN_PAD = 2  # …taken to start and end this much sooner and later
 END_SLACK = 40.0  # the lettering may stop this short of the end (logos)
 BACK = 8.0  # a start moves back to a break at most this far…
 AHEAD = 0.5  # …or forward this far (further, it can land on a fade between
@@ -149,6 +151,27 @@ def last_run(scores, offset, duration, brightness=None) -> float | None:
             break
         last -= 1
     return offset + runs[last][0]
+
+
+def spans(scores, offset, join=SPAN_JOIN, pad=SPAN_PAD) -> list[tuple[float, float]]:
+    """(start, end) of each stretch of lettering (one score a second from
+    ``offset``), stretches up to ``join`` seconds apart taken as one (credits
+    shown beside the show's pictures), each widened by ``pad``."""
+    found = []
+    for i, score in enumerate(scores):
+        if score < TEXT:
+            continue
+        if found and i - found[-1][1] <= join:
+            found[-1][1] = i
+        else:
+            found.append([i, i])
+    return [(offset + a - pad, offset + b + 1 + pad) for a, b in found]
+
+
+def lettered_spans(path, start, end) -> list[tuple[float, float]]:
+    """The stretches from ``start`` to ``end`` with credit lettering on screen."""
+    pics = frames(path, start, max(end - start, 0.0), 1, TEXT_W, TEXT_H)
+    return spans([credit_score(p) for p in pics], start)
 
 
 def lettering_start(path, duration) -> float | None:

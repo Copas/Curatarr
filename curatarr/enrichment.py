@@ -4326,6 +4326,11 @@ def _check_markers(ep: _Episode) -> str:
         return f"markers: {exc}"
     if segments is None:
         return "markers: Intro Skipper not installed"
+    if (state.credits_rule or 0) < CREDITS_RULE and _talk_hidden(state.markers_hidden):
+        try:
+            segments = _reset_credits(state, plugin, item_id)
+        except IntegrationError as exc:
+            return f"markers: {exc}"
     # Jellyfin can go on listing a segment Curatarr hid until the episode is
     # next refreshed; checked again, it was "replaced" a second time.
     gone = {h.get("id") for h in state.markers_hidden or [] if not h.get("added")}
@@ -4365,6 +4370,16 @@ def _check_markers(ep: _Episode) -> str:
     for segment, new_start, reason in markers.talk_in_credits(
         [c for c in credits if id(c) not in flagged], speech_after, other_grams, preview
     ):
+        # Lines heard while credits are on screen are a song over them: only
+        # the talking outside the lettering counts.
+        sung = _lettered_spans(ep, segment)
+        if sung:
+            again = markers.talk_in_credits(
+                [segment], speech_after, other_grams, preview + sung
+            )
+            if not again:
+                continue
+            _segment, new_start, reason = again[0]
         if new_start is None:
             bad.append((segment, reason))
         else:
@@ -4461,13 +4476,65 @@ def _check_markers(ep: _Episode) -> str:
     return f"markers: {', '.join(changed)}" if changed else "markers: ok"
 
 
-CREDITS_RULE = 4  # how credits starts are placed; raising it checks episodes again
+# How credits starts are placed; raising it checks episodes again.
 # 3: name cards on black count as credit lettering (credits.py), and recaps
 #    Intro Skipper guessed again after Curatarr hid them are hidden again
 # 4: credits in parts (a logo on black between them) start at the first part
+# 5: lines heard while credits are on screen aren't talking; credits
+#    hidden or trimmed for talking are put back and checked again
+CREDITS_RULE = 5
 CREDITS_FROM = 0.6  # end credits start in the last 40% of the runtime
 CREDITS_MOVE = 1.0  # a start this close to Intro Skipper's is left alone
 CREDITS_MAX_MOVE = 180.0  # never moved earlier than this
+TALK_REASONS = ("dialogue runs to the end", "dialogue continues to")
+
+
+def _lettered_spans(ep, segment) -> list[tuple[float, float]]:
+    """The stretches of a credits marker with credit lettering on screen.
+    The talking check hid or cut short hundreds of sung end credits (anime,
+    Adventure Time): their lyrics only count as a theme when other episodes'
+    transcripts have them, and those usually stop before the credits."""
+    from . import credits as credit_pictures
+
+    try:
+        return credit_pictures.lettered_spans(
+            ep.info.path, segment["Start"], segment["End"]
+        )
+    except (ImportError, MediaToolError) as exc:
+        _log("credits_unread", state_id=ep.state.id, error=str(exc))
+        return []
+
+
+def _talk_hidden(hidden) -> bool:
+    return any(
+        h.get("type") == "Credits" and str(h.get("reason", "")).startswith(TALK_REASONS)
+        for h in hidden or []
+    )
+
+
+def _reset_credits(state, plugin, item_id):
+    """Put the episode's credits back as Intro Skipper had them, every change
+    undone, so they're checked again from the start; returns the segments
+    then. An original Intro Skipper no longer has is left out."""
+    for h in reversed([h for h in state.markers_hidden or [] if _is_credits(h)]):
+        if h.get("added"):
+            plugin.hide(item_id, h["id"])
+            continue
+        if h.get("replaced_by"):
+            plugin.hide(item_id, h["replaced_by"])
+        try:
+            plugin.restore(item_id, h["id"])
+        except IntegrationError as exc:
+            if exc.status_code is None:
+                raise
+    state.markers_hidden = [
+        h for h in state.markers_hidden or [] if not _is_credits(h)
+    ] or None
+    return plugin.segments(item_id) or []
+
+
+def _is_credits(h) -> bool:
+    return h.get("type", "Credits") == "Credits"
 
 
 def _settle_recap_guesses(ep) -> str | None:
