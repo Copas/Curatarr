@@ -82,7 +82,7 @@
   {{ switch('playlist_keeps', 'Keep titles in playlists from automatic cleanup', options.playlist_keeps) }}
 {% endcall %}
 {% call card('posters', 'library', 'Posters in your language', 'Foreign posters swapped once a day' if options.poster_language else 'Posters left as Jellyfin chose them', options.poster_language, toggles='poster_language') %}
-  <p class="text-secondary">A new release often has only foreign posters at first, and Jellyfin keeps the one it took. Each title's poster is checked, and checked again when Jellyfin changes it; one in another language is swapped for one in Jellyfin's metadata language when TMDB has one. Posters chosen by hand are left alone.</p>
+  <p class="text-secondary">A new release often has only foreign posters at first, and Jellyfin keeps the one it took. Each title's poster is checked, and checked again when Jellyfin changes it; one in another language is swapped for one in Jellyfin's metadata language when TMDB has one. Wide tiles and logos too: a wide tile in another language with none in yours gets a background without lettering instead. Posters chosen by hand are left alone.</p>
   {{ switch('poster_language', 'Swap posters in another language', options.poster_language) }}
 {% endcall %}
 </div>

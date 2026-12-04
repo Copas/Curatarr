@@ -1,5 +1,8 @@
 """Swap posters in another language for ones in Jellyfin's metadata language.
 
+The same goes for a title's wide tile (Jellyfin's Thumb, the landscape card
+in home rows) and its logo, which carry the title as lettering too.
+
 Jellyfin takes a title's poster when the title arrives, preferring one in the
 metadata language. A new release often has only foreign posters on TMDB at
 first (a Chinese one, a Persian one); Jellyfin takes one of those and keeps
@@ -15,6 +18,13 @@ them (one chosen by hand, or from another source) is left alone, as are
 posters with a Leaving Soon badge. A title without a poster in the metadata
 language yet is looked at again every few days (every month once it's over
 a year old).
+
+TMDB often has a wide tile only in the language of the country that made the
+film (a Spanish one, a Brazilian one) and never gets one in ours. So a wide
+tile in another language with none in ours offered is swapped for a picture
+without lettering: one of the title's backgrounds, or failing that its poster
+in our language on a blurred copy of itself. A logo in another language is
+swapped for one without a language when there is one.
 """
 
 import time
@@ -24,7 +34,7 @@ from io import BytesIO
 import requests
 from PIL import Image
 
-from . import db, ignored
+from . import artwork, db, ignored
 from .integrations import IntegrationError
 from .models import MediaIdentity, PosterSnapshot, utcnow
 
@@ -44,6 +54,8 @@ CANDIDATES = 15  # of the provider's posters, the first (most liked) this many
 MORE = 200  # …and when it's none of those, the rest (a show can have 100+)
 SAME = 2.5  # mean grey-level difference below which two posters are one
 SIZE = (24, 36)
+KINDS = ("Primary", "Thumb", "Logo")  # the pictures with lettering on
+NAMES = {"Primary": "poster", "Thumb": "wide tile", "Logo": "logo"}
 STEPS = 20  # positions tried when one poster is a crop of the other's shape
 
 
@@ -96,11 +108,11 @@ def _small(url: str) -> str:
     return url.replace("/t/p/original/", "/t/p/w185/")
 
 
-def _fetch(url: str) -> bytes | None:
+def _fetch(url: str, small=True) -> bytes | None:
     if not url.startswith("https://"):
         return None
     try:
-        response = requests.get(_small(url), timeout=(5, 15))
+        response = requests.get(_small(url) if small else url, timeout=(5, 30))
         response.raise_for_status()
         return response.content
     except requests.RequestException:
@@ -123,13 +135,13 @@ def which(current: bytes, offered: list[dict], fetch=_fetch) -> dict | None:
     return best
 
 
-def check(jellyfin, item_id: str, language: str, fetch=_fetch) -> str:
-    """Look at one title's poster: "kept", "replaced" or "waiting" (it's in
-    another language and there's none in ours yet)."""
-    offered = jellyfin.remote_images(item_id)
+def check(jellyfin, item_id: str, language: str, fetch=_fetch, kind="Primary") -> str:
+    """Look at one title's poster (or wide tile, or logo): "kept", "replaced"
+    or "waiting" (it's in another language and there's none in ours yet)."""
+    offered = jellyfin.remote_images(item_id, kind)
     if not offered:
         return "kept"
-    match = which(jellyfin.image(item_id), offered, fetch)
+    match = which(jellyfin.image(item_id, kind), offered, fetch)
     if match is None or match.get("Language") in (language, "", None):
         return "kept"
     # The same artwork is sometimes offered under several languages.
@@ -140,10 +152,37 @@ def check(jellyfin, item_id: str, language: str, fetch=_fetch) -> str:
     ):
         return "kept"
     ours = [image for image in offered if image.get("Language") == language]
-    if not ours:
-        return "waiting"
-    jellyfin.download_remote_image(item_id, ours[0])
-    return "replaced"
+    if not ours and kind == "Logo":
+        ours = [image for image in offered if image.get("Language") in ("", None)]
+    if ours:
+        jellyfin.download_remote_image(item_id, ours[0], kind)
+        return "replaced"
+    if kind == "Thumb" and _plain_thumb(jellyfin, item_id, language, fetch):
+        return "replaced"
+    return "waiting"
+
+
+def _plain_thumb(jellyfin, item_id: str, language: str, fetch) -> bool:
+    """A wide tile without lettering in another language: a background
+    (pictures without lettering, which apps already show when there's no
+    wide tile), or else the poster in our language on a blurred copy of
+    itself. False when there's neither yet."""
+    backdrops = [
+        image
+        for image in jellyfin.remote_images(item_id, "Backdrop")
+        if image.get("Language") in ("", None, language)
+    ]
+    if backdrops:
+        jellyfin.download_remote_image(item_id, backdrops[0], "Thumb")
+        return True
+    for poster in jellyfin.remote_images(item_id, "Primary"):
+        if poster.get("Language") != language:
+            continue
+        data = fetch(poster.get("Url") or "", small=False)
+        if data:
+            jellyfin.put_image(item_id, artwork.widen(data), "Thumb")
+            return True
+    return False
 
 
 def _language(jellyfin) -> str:
@@ -155,7 +194,8 @@ def _language(jellyfin) -> str:
 
 
 def _titles(jellyfin) -> dict[str, dict]:
-    """{item: {"name", "tag" (its poster's, None without one), "premiered"}}."""
+    """{item: {"name", "tags" ({kind: tag} of the pictures it has),
+    "premiered"}}."""
     titles, start = {}, 0
     while True:
         page = jellyfin.titles_with_posters(start=start) or {}
@@ -163,7 +203,11 @@ def _titles(jellyfin) -> dict[str, dict]:
         for item in ignored.drop(items, jellyfin):
             titles[_norm(item["Id"])] = {
                 "name": item.get("Name") or "",
-                "tag": (item.get("ImageTags") or {}).get("Primary"),
+                "tags": {
+                    kind: tag
+                    for kind, tag in (item.get("ImageTags") or {}).items()
+                    if kind in KINDS and tag
+                },
                 "premiered": (item.get("PremiereDate") or "")[:10],
             }
         start += len(items)
@@ -178,6 +222,12 @@ def _due(waiting_since, premiered: str, now) -> bool:
         return True
     recent = premiered >= (now - WINDOW).date().isoformat()
     return now - waiting_since >= (RECHECK if recent else RECHECK_OLDER)
+
+
+def _key(item: str, kind: str) -> str:
+    # A poster is remembered under the title alone, as before wide tiles
+    # and logos were looked at.
+    return item if kind == "Primary" else f"{item}:{kind}"
 
 
 def _badged() -> set[str]:
@@ -198,6 +248,10 @@ def sweep(now=None, fetch=_fetch) -> int:
     state = dict(setting(KEY, {}) or {})
     if state.get("rule") != RULE:
         state = {"waiting": state.get("waiting") or {}, "rule": RULE}
+    if state.get("kinds") != list(KINDS):
+        # Pictures not looked at before: the next pass is due now.
+        state.pop("finished_at", None)
+        state["kinds"] = list(KINDS)
     finished = _as_datetime(state.get("finished_at"))
     if finished and now - finished < EVERY:
         return 0
@@ -208,33 +262,39 @@ def sweep(now=None, fetch=_fetch) -> int:
         titles = _titles(jellyfin)
     except IntegrationError:
         return 0
+
     # kept: {item: the tag of the poster found fine}; a new poster (another
     # tag) is looked at again. (Before tags, it held a time: looked at again.)
-    kept = {i: tag for i, tag in (state.get("kept") or {}).items() if i in titles}
-    waiting = {i: at for i, at in (state.get("waiting") or {}).items() if i in titles}
+    def known(key):
+        return key.split(":")[0] in titles
+
+    kept = {i: tag for i, tag in (state.get("kept") or {}).items() if known(i)}
+    waiting = {i: at for i, at in (state.get("waiting") or {}).items() if known(i)}
     badged = _badged()
     replaced = 0
     todo = [
-        item
+        (item, kind)
+        for kind in KINDS
         for item, info in sorted(titles.items())
-        if info["tag"]
-        and kept.get(item) != info["tag"]
+        if info["tags"].get(kind)
+        and kept.get(_key(item, kind)) != info["tags"][kind]
         and item not in badged
-        and _due(_as_datetime(waiting.get(item)), info["premiered"], now)
+        and _due(_as_datetime(waiting.get(_key(item, kind))), info["premiered"], now)
     ]
-    for item in todo:
+    for item, kind in todo:
         if time.monotonic() - started > RUN_SECONDS:
             break
+        key = _key(item, kind)
         try:
-            outcome = check(jellyfin, item, language, fetch)
+            outcome = check(jellyfin, item, language, fetch, kind)
         except (IntegrationError, OSError, ValueError):
             continue  # unreachable, or an unreadable picture: next pass
         if outcome == "waiting":
-            waiting[item] = now.isoformat()
+            waiting[key] = now.isoformat()
             continue
-        waiting.pop(item, None)
-        # A replaced poster has a new tag: the next pass confirms it.
-        kept[item] = titles[item]["tag"] if outcome == "kept" else None
+        waiting.pop(key, None)
+        # A replaced picture has a new tag: the next pass confirms it.
+        kept[key] = titles[item]["tags"][kind] if outcome == "kept" else None
         if outcome == "replaced":
             replaced += 1
             media = (
@@ -245,16 +305,19 @@ def sweep(now=None, fetch=_fetch) -> int:
             audit(
                 "poster_language",
                 media,
-                f"The poster of {titles[item]['name']} was in another language; "
-                "it now has one in the metadata language.",
-                f"poster-language:{item}:{now.date().isoformat()}",
+                f"The {NAMES[kind]} of {titles[item]['name']} was in another "
+                "language; it now has one in the metadata language"
+                + (" or without lettering." if kind != "Primary" else "."),
+                f"poster-language:{key}:{now.date().isoformat()}",
             )
     else:
         state["finished_at"] = now.isoformat()
     state["kept"], state["waiting"] = kept, waiting
     # What Jellyfin listed, for checking the pass sees the whole library.
     state["titles"] = len(titles)
-    state["with_poster"] = sum(1 for info in titles.values() if info["tag"])
+    state["with_poster"] = sum(
+        1 for info in titles.values() if "Primary" in info["tags"]
+    )
     set_setting(KEY, state)
     db.session.commit()
     return replaced

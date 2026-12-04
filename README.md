@@ -101,7 +101,7 @@ Each problem is listed with a button to fix it, and once you trust a kind of fix
 - **The film's own soundtrack first**: when a release makes the director's commentary or the audio description the default track, the film's soundtrack becomes the default instead.
 - **English first**: when a release makes another language the default track and the file also has English, Curatarr listens to confirm it, then makes English the first and default track, with nothing re-encoded, for players that only follow the first.
 - **Seeking that works on Roku**: files whose seek index sits where Roku players don't look are rebuilt (nothing re-encoded), so skipping ahead doesn't start the episode over.
-- **Posters in your language**: a new release that arrived with only a foreign poster gets one in your language once TMDB has it.
+- **Posters in your language**: a new release that arrived with only a foreign poster gets one in your language once TMDB has it, and a wide tile or logo in another language is swapped too.
 
 The picture is never re-encoded; the only thing ever encoded is an extra audio track, with the original kept beside it. Chapters and subtitles wait until you switch them on. The checks run from the start, but anything that would change a file waits for your OK until you make that fix automatic.
 

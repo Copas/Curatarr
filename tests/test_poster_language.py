@@ -27,7 +27,7 @@ ART = {
 }
 
 
-def fetch(url):
+def fetch(url, small=True):
     return ART.get(url)
 
 
@@ -237,3 +237,184 @@ def test_titles_kept_under_older_matching_are_looked_at_again_at_once(app, monke
         assert poster_language.sweep(now=now + timedelta(hours=1), fetch=fetch) == 1
         assert jellyfin.posters[item] == "https://img/en.jpg"
         assert setting(poster_language.KEY)["rule"] == poster_language.RULE
+
+
+def _wide(colour, text=None):
+    image = Image.new("RGB", (320, 180), colour)
+    if text:
+        ImageDraw.Draw(image).rectangle((40, 110, 280, 150), fill=text)
+    return _jpeg(image)
+
+
+ART["https://img/wide-en.jpg"] = _wide("#553311", "#ffffff")
+ART["https://img/wide-es.jpg"] = _wide("#553311", "#cc0000")
+ART["https://img/backdrop.jpg"] = _wide("#114455")
+ART["https://img/logo-es.png"] = _wide("#000000", "#cc0000")
+ART["https://img/logo-plain.png"] = _wide("#000000", "#ffffff")
+
+
+class Pictures(Jellyfin):
+    """Every kind of picture: pictures[(item, kind)] is the url (or the
+    bytes uploaded), offered[item][kind] what TMDB offers."""
+
+    def __init__(self, pictures, offered):
+        super().__init__({}, offered)
+        self.pictures = pictures
+        self.uploaded = {}
+
+    def titles_with_posters(self, start=0, limit=200):
+        items = sorted({item for item, _kind in self.pictures})
+        page = [
+            {
+                "Id": i,
+                "Name": f"Film {i}",
+                "ImageTags": {
+                    kind: str(hash(url))
+                    for (item, kind), url in self.pictures.items()
+                    if item == i
+                },
+                "PremiereDate": self.premiered,
+            }
+            for i in items[start : start + limit]
+        ]
+        return {"Items": page, "TotalRecordCount": len(items)}
+
+    def remote_images(self, item_id, kind="Primary"):
+        self.remote_calls += 1
+        return [dict(i) for i in self.offered[item_id].get(kind, [])]
+
+    def image(self, item_id, kind="Primary"):
+        picture = self.pictures[(item_id, kind)]
+        return picture if isinstance(picture, bytes) else ART[picture]
+
+    def download_remote_image(self, item_id, chosen, kind="Primary"):
+        self.pictures[(item_id, kind)] = chosen["Url"]
+
+    def put_image(self, item_id, data, kind="Primary"):
+        self.pictures[(item_id, kind)] = data
+
+
+def _pictures(monkeypatch, pictures, offered):
+    jellyfin = Pictures(pictures, offered)
+    monkeypatch.setattr("curatarr.services.client", lambda _kind: jellyfin)
+    return jellyfin
+
+
+ITEM = "a" * 32
+EN_POSTER = [image("https://img/en.jpg", "en")]
+
+
+def test_a_foreign_wide_tile_is_swapped_for_one_in_our_language(app, monkeypatch):
+    with app.app_context():
+        jellyfin = _pictures(
+            monkeypatch,
+            {(ITEM, "Thumb"): "https://img/wide-es.jpg"},
+            {
+                ITEM: {
+                    "Thumb": [
+                        image("https://img/wide-es.jpg", "es"),
+                        image("https://img/wide-en.jpg", "en"),
+                    ]
+                }
+            },
+        )
+        assert poster_language.sweep(fetch=fetch) == 1
+        assert jellyfin.pictures[(ITEM, "Thumb")] == "https://img/wide-en.jpg"
+
+
+def test_a_foreign_wide_tile_with_none_in_our_language_gets_a_background(
+    app, monkeypatch
+):
+    """TMDB had a wide tile for a Spanish film only in Spanish, and never
+    gets one in English: a background, without lettering, takes its place."""
+    with app.app_context():
+        jellyfin = _pictures(
+            monkeypatch,
+            {(ITEM, "Thumb"): "https://img/wide-es.jpg"},
+            {
+                ITEM: {
+                    "Thumb": [image("https://img/wide-es.jpg", "es")],
+                    "Backdrop": [image("https://img/backdrop.jpg", "")],
+                    "Primary": EN_POSTER,
+                }
+            },
+        )
+        assert poster_language.sweep(fetch=fetch) == 1
+        assert jellyfin.pictures[(ITEM, "Thumb")] == "https://img/backdrop.jpg"
+
+
+def test_without_a_background_the_wide_tile_is_made_from_our_poster(app, monkeypatch):
+    with app.app_context():
+        jellyfin = _pictures(
+            monkeypatch,
+            {(ITEM, "Thumb"): "https://img/wide-es.jpg"},
+            {
+                ITEM: {
+                    "Thumb": [image("https://img/wide-es.jpg", "es")],
+                    "Primary": [image("https://img/zh.jpg", "zh"), *EN_POSTER],
+                }
+            },
+        )
+        assert poster_language.sweep(fetch=fetch) == 1
+        made = Image.open(BytesIO(jellyfin.pictures[(ITEM, "Thumb")]))
+        assert made.width > made.height
+        # Made by Curatarr, it matches nothing offered: kept from then on.
+        state = setting(poster_language.KEY)
+        set_setting(poster_language.KEY, {**state, "finished_at": None})
+        db.session.commit()
+        assert poster_language.sweep(fetch=fetch) == 0
+        assert setting(poster_language.KEY)["kept"][f"{ITEM}:Thumb"]
+
+
+def test_a_foreign_wide_tile_with_nothing_to_use_waits(app, monkeypatch):
+    with app.app_context():
+        jellyfin = _pictures(
+            monkeypatch,
+            {(ITEM, "Thumb"): "https://img/wide-es.jpg"},
+            {ITEM: {"Thumb": [image("https://img/wide-es.jpg", "es")]}},
+        )
+        assert poster_language.sweep(fetch=fetch) == 0
+        assert jellyfin.pictures[(ITEM, "Thumb")] == "https://img/wide-es.jpg"
+        assert f"{ITEM}:Thumb" in setting(poster_language.KEY)["waiting"]
+
+
+def test_a_foreign_logo_is_swapped_for_one_without_a_language(app, monkeypatch):
+    with app.app_context():
+        jellyfin = _pictures(
+            monkeypatch,
+            {(ITEM, "Logo"): "https://img/logo-es.png"},
+            {
+                ITEM: {
+                    "Logo": [
+                        image("https://img/logo-es.png", "es"),
+                        image("https://img/logo-plain.png", ""),
+                    ]
+                }
+            },
+        )
+        assert poster_language.sweep(fetch=fetch) == 1
+        assert jellyfin.pictures[(ITEM, "Logo")] == "https://img/logo-plain.png"
+
+
+def test_wide_tiles_and_logos_are_looked_at_without_waiting_a_day(app, monkeypatch):
+    """The day's pass had finished before wide tiles and logos were looked
+    at: the next one runs straight away."""
+    with app.app_context():
+        jellyfin = _pictures(
+            monkeypatch,
+            {(ITEM, "Thumb"): "https://img/wide-es.jpg"},
+            {
+                ITEM: {
+                    "Thumb": [image("https://img/wide-es.jpg", "es")],
+                    "Backdrop": [image("https://img/backdrop.jpg", "")],
+                }
+            },
+        )
+        now = utcnow()
+        set_setting(
+            poster_language.KEY,
+            {"rule": poster_language.RULE, "finished_at": now.isoformat()},
+        )
+        db.session.commit()
+        assert poster_language.sweep(now=now + timedelta(hours=1), fetch=fetch) == 1
+        assert jellyfin.pictures[(ITEM, "Thumb")] == "https://img/backdrop.jpg"

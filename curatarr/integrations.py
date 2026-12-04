@@ -321,8 +321,8 @@ class JellyfinClient(Client):
         return self.request("GET", "/System/Configuration")
 
     def titles_with_posters(self, start=0, limit=200):
-        """Every film and show, with ImageTags (a poster's tag changes when
-        the poster does) and PremiereDate.
+        """Every film and show, with ImageTags (a picture's tag changes when
+        the picture does: the poster, wide tile and logo) and PremiereDate.
 
         CollapseBoxSetItems=false: asked for everything, Jellyfin otherwise
         folds the films in a collection into the collection; it listed 851
@@ -335,7 +335,7 @@ class JellyfinClient(Client):
                 "CollapseBoxSetItems": "false",
                 "IncludeItemTypes": "Movie,Series",
                 "Fields": "PremiereDate",
-                "EnableImageTypes": "Primary",
+                "EnableImageTypes": "Primary,Thumb,Logo",
                 "StartIndex": start,
                 "Limit": limit,
             },
