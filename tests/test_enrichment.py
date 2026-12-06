@@ -3069,3 +3069,73 @@ def test_two_jobs_meeting_a_new_file_share_its_state(app, monkeypatch):
     assert state.id == "made-by-the-other-job"
     db.session.commit()
     assert db.session.query(ChapterState).count() == 1
+
+
+def test_jobs_pause_when_the_media_share_reads_too_slowly(
+    app, client, media_env, monkeypatch
+):
+    """Direct play hardly uses the processor, so the playback pause never
+    stepped in for it, though jobs read from the same share as the stream."""
+    from curatarr import adaptive, leases, share_speed, throttle
+    from curatarr.models import LifecycleAction
+
+    files, arr = media_env
+    library, _media, part = _movie()
+    files.add(part.file_path)
+    _navigation(library)
+    state = enrichment.request(part, "generate")
+    state.job_state = "running"
+    db.session.commit()
+    assert leases.acquire(f"chapters:{state.id}", 600)
+    arr.sessions_list = [
+        {
+            "NowPlayingItem": {"Id": "jf-film", "Name": "Film", "Bitrate": 40_000_000},
+            "PlayState": {"PlayMethod": "DirectPlay"},
+        }
+    ]
+    monkeypatch.setattr(adaptive, "cpu_use", lambda: 0.1)  # the processor is idle
+    monkeypatch.setattr(
+        share_speed, "playing_file", lambda _s: ("/mnt/media/Film.mkv", "Film")
+    )
+    speed = {"mbps": 12.0}  # 40 Mbit/s needs 5 MB/s: 12 is under 4 times that
+    monkeypatch.setattr(share_speed, "probe", lambda _path: speed["mbps"])
+    monkeypatch.setattr(adaptive.time, "monotonic", lambda: 1000.0)
+    enrichment.dispatch(synchronous=True)
+    monkeypatch.setattr(adaptive.time, "monotonic", lambda: 1040.0)
+    assert enrichment.dispatch(synchronous=True) == 0
+    assert throttle.paused()
+    page = client.get("/chapters").get_data(as_text=True)
+    assert "media share reading 12 MB/s, too slow (streams need 5.0 MB/s)" in page
+    assert "reading at 12.0 MB/s while Film plays" in page
+    history = db.session.query(LifecycleAction).filter_by(action_type="share_slow")
+    assert "media share read at 12.0 MB/s while Film was playing" in (
+        history.one().reason_text
+    )
+    # Back to 30 MB/s: above 4 times, but not the 8 times needed to resume.
+    speed["mbps"] = 30.0
+    monkeypatch.setattr(adaptive.time, "monotonic", lambda: 1200.0)
+    enrichment.dispatch(synchronous=True)
+    assert throttle.paused()
+    speed["mbps"] = 150.0
+    enrichment.dispatch(synchronous=True)
+    assert not throttle.paused()
+    summary = client.get("/chapters").get_data(as_text=True)
+    assert "Slowest this week: 12.0 MB/s" in summary
+
+
+def test_the_share_is_watched_even_with_nothing_queued(app, media_env, monkeypatch):
+    from curatarr import share_speed
+
+    _files, arr = media_env
+    arr.sessions_list = [
+        {"NowPlayingItem": {"Id": "jf-film", "Name": "Film", "Bitrate": 8_000_000}}
+    ]
+    monkeypatch.setattr(
+        share_speed, "playing_file", lambda _s: ("/mnt/media/Film.mkv", "Film")
+    )
+    monkeypatch.setattr(share_speed, "probe", lambda _path: 150.0)
+    assert enrichment.dispatch(synchronous=True) == 0
+    from curatarr.services import setting
+
+    last = setting(share_speed.KEY)["last"]
+    assert last["mbps"] == 150.0 and last["need"] == 1.0 and not last["slow"]

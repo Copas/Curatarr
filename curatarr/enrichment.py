@@ -2717,6 +2717,53 @@ def playback_sessions() -> list[dict]:
         return []  # cannot tell; don't hold work back indefinitely
 
 
+def _share_reading(sessions, *, paused) -> tuple[float | None, float, bool]:
+    from . import share_speed
+
+    try:
+        return share_speed.measure(sessions, paused)
+    except OperationalError:
+        db.session.rollback()  # a busy moment: measured next time
+        return None, 0.0, False
+
+
+def _note_slow_share(share, need):
+    """History: work paused because the media share read too slowly."""
+    from . import share_speed
+
+    last = (setting(share_speed.KEY, {}) or {}).get("last") or {}
+    now = utcnow()
+    audit(
+        "share_slow",
+        None,
+        f"Paused Curatarr's work: the media share read at {share:.1f} MB/s while "
+        f"{last.get('title') or 'something'} was playing, and the streams need "
+        f"{need:.1f} MB/s (it should read at least {share_speed.HEADROOM} times "
+        "that).",
+        f"share-slow:{now.isoformat(timespec='minutes')}",
+        payload={"mbps": round(share, 1), "need": round(need, 2)},
+    )
+
+
+def _share_summary() -> dict | None:
+    """The media share's latest reading (``now``, when taken in the last two
+    minutes) and the week's slowest, for the activity card."""
+    from . import share_speed
+
+    state = setting(share_speed.KEY, {}) or {}
+    if not state.get("last"):
+        return None
+    last = dict(state["last"])
+    taken = _as_datetime(last.get("at"))
+    slowest = dict(state.get("slowest") or last)
+    slowest["at"] = _as_datetime(slowest.get("at"))
+    return {
+        "now": last if taken and utcnow() - taken < timedelta(minutes=2) else None,
+        "slowest": slowest,
+        "headroom": share_speed.HEADROOM,
+    }
+
+
 def _record_limit(limit: int, reason: str):
     """Keep the current job limit for the Activity card (written only on change)."""
     current = {"limit": limit, "reason": reason}
@@ -2743,10 +2790,15 @@ def dispatch(*, synchronous=False, llm=None) -> int:
         .first()
         is not None
     )
+    sessions = playback_sessions()
+    # The media share is watched whenever someone plays something, work or
+    # not, so Overview can say how it's keeping up.
+    share, need, share_slow = _share_reading(
+        sessions, paused=adaptive.controller.paused_until is not None
+    )
     if not has_work:
         _set_paused(False)
         return 0
-    sessions = playback_sessions()
     playing, transcoding = adaptive.viewers(sessions)
     from . import viewers
 
@@ -2756,6 +2808,7 @@ def dispatch(*, synchronous=False, llm=None) -> int:
         db.session.rollback()  # a busy moment: noted next time
     if not opts["pause_during_playback"]:
         playing = transcoding = 0  # "make room for people watching" is off
+        share_slow = False
     reading = adaptive.Reading(
         adaptive.cpu_use(),
         adaptive.gpu_use(),
@@ -2763,6 +2816,9 @@ def dispatch(*, synchronous=False, llm=None) -> int:
         transcoding,
         adaptive.last_decoder,
         adaptive.last_own_gpu,
+        share=share,
+        need=need,
+        share_slow=share_slow,
     )
     adaptive.leave_decoder = bool(transcoding)
     busy = (
@@ -2777,6 +2833,8 @@ def dispatch(*, synchronous=False, llm=None) -> int:
         reading, most=opts["concurrency"], running=busy, waiting=True
     )
     _record_limit(decision.limit, decision.reason)
+    if decision.suspend and share_slow and not throttle.paused():
+        _note_slow_share(share, need)
     _set_paused(decision.suspend)
     if decision.suspend:
         return 0
@@ -3224,6 +3282,7 @@ def job_activity(recent=10) -> dict:
     return {
         "paused_since": _as_datetime(setting("chapters_paused_since")),
         "job_limit": setting("chapter_job_limit"),
+        "share": _share_summary(),
         "running": running,
         "recently_active": recently_active,
         "recap_active": last_recap

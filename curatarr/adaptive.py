@@ -8,6 +8,12 @@ it adds a job (one at a time, a minute apart, so each new job's load shows up
 before the next); above it, it starts nothing new and running jobs finish in a
 few minutes; far above it while someone watches, it suspends running jobs until
 there's room again.
+
+The media share counts too (share_speed.py): direct play hardly touches the
+processor, but it reads from the same disks as Curatarr's jobs. While someone
+watches, the share's read speed is measured; when it's too slow to leave
+headroom for the streams, nothing new starts, and if that lasts, running jobs
+are suspended.
 """
 
 import os
@@ -34,6 +40,9 @@ class Reading:
     transcodes: int
     decoder: float | None = None  # 0-1, its video decoder: shown, not counted
     own_gpu: float | None = None  # 0-1, Curatarr's own share: shown, not counted
+    share: float | None = None  # MB/s the media share read, while someone watches
+    need: float = 0.0  # MB/s everyone's streams read from it
+    share_slow: bool = False  # too slow to leave room for jobs (share_speed.slow)
 
     @property
     def load(self) -> float:
@@ -83,13 +92,16 @@ class Controller:
         if self.paused_until is not None:
             # While paused, the load is everything but Curatarr: resume once
             # there's real room, or the moment nobody is watching.
-            if watching and (now < self.paused_until or load > target - SLACK):
+            if watching and (
+                now < self.paused_until or load > target - SLACK or reading.share_slow
+            ):
                 return Decision(
                     0, True, target, f"{what}: paused to keep playback smooth"
                 )
             self.paused_until, self.limit, self.last_change = None, 1, now
             return Decision(1, False, target, f"{what}: resuming")
-        if watching and load > target + OVERLOAD and running:
+        share_slow = watching and reading.share_slow
+        if watching and (load > target + OVERLOAD or share_slow) and running:
             self.over_since = self.over_since if self.over_since is not None else now
             if now - self.over_since >= OVERLOAD_SECONDS:
                 self.over_since, self.limit, self.last_change = None, 0, now
@@ -99,7 +111,7 @@ class Controller:
                 )
         else:
             self.over_since = None
-        if load > target:
+        if load > target or share_slow:
             # Over target: start nothing new; running jobs finish on their own.
             self.limit = min(self.limit, running)
             if self.limit < running:
@@ -136,6 +148,12 @@ def _describe(reading: Reading, load: float, target: float) -> str:
         parts.append(f"GPU {reading.gpu:.0%}{counted}")
     if reading.decoder is not None and reading.transcodes:
         parts.append(f"video decoder {reading.decoder:.0%} (Jellyfin's)")
+    if reading.share is not None:
+        slow = ", too slow" if reading.share_slow else ""
+        parts.append(
+            f"media share reading {_mbps(reading.share)}{slow} "
+            f"(streams need {_mbps(reading.need)})"
+        )
     if reading.viewers:
         who = f"{reading.viewers} watching"
         if reading.transcodes:
@@ -144,6 +162,10 @@ def _describe(reading: Reading, load: float, target: float) -> str:
     else:
         parts.append("nobody watching")
     return ", ".join(parts) + f" (aiming under {target:.0%})"
+
+
+def _mbps(value: float) -> str:
+    return f"{value:.0f} MB/s" if value >= 10 else f"{value:.1f} MB/s"
 
 
 # --- Sensors -------------------------------------------------------------------
