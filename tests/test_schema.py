@@ -50,6 +50,33 @@ def test_settings_from_a_newer_version_are_refused(tmp_path):
     assert response.json["error"] == "Settings were saved by a newer Curatarr version"
 
 
+def _old_state(**values) -> str:
+    """Add a ChapterState to a database at an older revision; its id.
+
+    Only the columns given (and those with defaults) are written: the model's
+    columns added since aren't in that database yet."""
+    from curatarr import db
+    from curatarr.models import ChapterState
+
+    table = ChapterState.__table__
+    return db.session.execute(
+        table.insert().values(**values).returning(table.c.id)
+    ).scalar_one()
+
+
+def _intro_rules(ids) -> list:
+    from curatarr import db
+    from curatarr.models import ChapterState
+
+    table = ChapterState.__table__
+    rows = dict(
+        db.session.execute(
+            db.select(table.c.id, table.c.intro_rule).where(table.c.id.in_(ids))
+        ).all()
+    )
+    return [rows[i] for i in ids]
+
+
 def _app(tmp_path, name):
     return create_app(
         {
@@ -184,7 +211,7 @@ def test_only_episodes_with_an_added_intro_are_checked_again_for_rule_7(tmp_path
     from flask_migrate import upgrade
 
     from curatarr import db
-    from curatarr.models import ChapterState, Library, MediaIdentity, MediaPart
+    from curatarr.models import Library, MediaIdentity, MediaPart
 
     with _app(tmp_path, "old.db").app_context():
         upgrade(revision="a8c4e2f7b519")
@@ -219,19 +246,18 @@ def test_only_episodes_with_an_added_intro_are_checked_again_for_rule_7(tmp_path
             )
             db.session.add(part)
             db.session.flush()
-            state = ChapterState(
-                media_part_id=part.id,
-                media_identity_id=show.id,
-                intro_rule=6,
-                markers_hidden=markers,
+            ids.append(
+                _old_state(
+                    media_part_id=part.id,
+                    media_identity_id=show.id,
+                    intro_rule=6,
+                    markers_hidden=markers,
+                )
             )
-            db.session.add(state)
-            db.session.flush()
-            ids.append(state.id)
         db.session.commit()
         upgrade(revision="b6d3f8a1c427")  # rule 7's own
         db.session.expire_all()
-        rules = [db.session.get(ChapterState, i).intro_rule for i in ids]
+        rules = _intro_rules(ids)
         assert rules == [6, 7, 7, 7]  # only the one with an added intro waits
 
 
@@ -239,7 +265,7 @@ def test_only_episodes_with_an_intro_are_checked_again_for_rule_8(tmp_path):
     from flask_migrate import upgrade
 
     from curatarr import db
-    from curatarr.models import ChapterState, Library, MediaIdentity, MediaPart
+    from curatarr.models import Library, MediaIdentity, MediaPart
 
     with _app(tmp_path, "old.db").app_context():
         upgrade(revision="b6d3f8a1c427")
@@ -269,20 +295,19 @@ def test_only_episodes_with_an_intro_are_checked_again_for_rule_8(tmp_path):
             )
             db.session.add(part)
             db.session.flush()
-            state = ChapterState(
-                media_part_id=part.id,
-                media_identity_id=show.id,
-                intro_rule=7,
-                intro_found=found,
-                markers_hidden=hidden,
+            ids.append(
+                _old_state(
+                    media_part_id=part.id,
+                    media_identity_id=show.id,
+                    intro_rule=7,
+                    intro_found=found,
+                    markers_hidden=hidden,
+                )
             )
-            db.session.add(state)
-            db.session.flush()
-            ids.append(state.id)
         db.session.commit()
         upgrade(revision="c8e2a6d4f913")  # rule 8's own
         db.session.expire_all()
-        rules = [db.session.get(ChapterState, i).intro_rule for i in ids]
+        rules = _intro_rules(ids)
         assert rules == [7, 7, 8, 8]  # only those with an intro wait
 
 
@@ -290,7 +315,7 @@ def test_rule_9_checks_again_what_rule_8_ran_on(tmp_path):
     from flask_migrate import upgrade
 
     from curatarr import db
-    from curatarr.models import ChapterState, Library, MediaIdentity, MediaPart
+    from curatarr.models import Library, MediaIdentity, MediaPart
 
     with _app(tmp_path, "old.db").app_context():
         upgrade(revision="c8e2a6d4f913")
@@ -316,19 +341,18 @@ def test_rule_9_checks_again_what_rule_8_ran_on(tmp_path):
             )
             db.session.add(part)
             db.session.flush()
-            state = ChapterState(
-                media_part_id=part.id,
-                media_identity_id=show.id,
-                intro_rule=rule,
-                intro_found=found,
+            ids.append(
+                _old_state(
+                    media_part_id=part.id,
+                    media_identity_id=show.id,
+                    intro_rule=rule,
+                    intro_found=found,
+                )
             )
-            db.session.add(state)
-            db.session.flush()
-            ids.append(state.id)
         db.session.commit()
         upgrade(revision="d4a9e1c7b235")  # rule 9's own
         db.session.expire_all()
-        rules = [db.session.get(ChapterState, i).intro_rule for i in ids]
+        rules = _intro_rules(ids)
         assert rules == [8, 7, 9]
 
 
@@ -336,7 +360,7 @@ def test_rule_10_checks_again_episodes_with_an_intro(tmp_path):
     from flask_migrate import upgrade
 
     from curatarr import db
-    from curatarr.models import ChapterState, Library, MediaIdentity, MediaPart
+    from curatarr.models import Library, MediaIdentity, MediaPart
 
     with _app(tmp_path, "old.db").app_context():
         upgrade(revision="d4a9e1c7b235")
@@ -359,26 +383,25 @@ def test_rule_10_checks_again_episodes_with_an_intro(tmp_path):
             )
             db.session.add(part)
             db.session.flush()
-            state = ChapterState(
-                media_part_id=part.id,
-                media_identity_id=show.id,
-                intro_rule=9,
-                intro_found=found,
+            ids.append(
+                _old_state(
+                    media_part_id=part.id,
+                    media_identity_id=show.id,
+                    intro_rule=9,
+                    intro_found=found,
+                )
             )
-            db.session.add(state)
-            db.session.flush()
-            ids.append(state.id)
         db.session.commit()
         upgrade(revision="e7b2c4f9a618")  # rule 10's own
         db.session.expire_all()
-        assert [db.session.get(ChapterState, i).intro_rule for i in ids] == [9, 10]
+        assert _intro_rules(ids) == [9, 10]
 
 
 def test_rule_11_checks_again_episodes_with_an_intro(tmp_path):
     from flask_migrate import upgrade
 
     from curatarr import db
-    from curatarr.models import ChapterState, Library, MediaIdentity, MediaPart
+    from curatarr.models import Library, MediaIdentity, MediaPart
 
     with _app(tmp_path, "old.db").app_context():
         upgrade(revision="a1c5e9f2b704")
@@ -401,16 +424,15 @@ def test_rule_11_checks_again_episodes_with_an_intro(tmp_path):
             )
             db.session.add(part)
             db.session.flush()
-            state = ChapterState(
-                media_part_id=part.id,
-                media_identity_id=show.id,
-                intro_rule=10,
-                intro_found=found,
+            ids.append(
+                _old_state(
+                    media_part_id=part.id,
+                    media_identity_id=show.id,
+                    intro_rule=10,
+                    intro_found=found,
+                )
             )
-            db.session.add(state)
-            db.session.flush()
-            ids.append(state.id)
         db.session.commit()
         upgrade()
         db.session.expire_all()
-        assert [db.session.get(ChapterState, i).intro_rule for i in ids] == [10, 11]
+        assert _intro_rules(ids) == [10, 11]

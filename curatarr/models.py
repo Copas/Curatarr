@@ -502,6 +502,7 @@ class ChapterState(db.Model, Timed):
     preview_end = db.Column(db.Float)
     preview_source = db.Column(db.String(30))
     preview_segment_id = db.Column(db.String(40))
+    preview_rule = db.Column(db.Integer)  # enrichment.PREVIEW_RULE it was checked by
     # Intro Skipper markers Curatarr hid as plainly wrong, with the reasons.
     markers_checked_at = db.Column(db.DateTime(timezone=True))
     markers_hidden = db.Column(db.JSON)

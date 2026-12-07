@@ -1857,8 +1857,9 @@ def remake_subtitles(now=None) -> int:
 
 
 def recheck_credits(now=None) -> int:
-    """Worker cycle: check again the credits, intros and recaps of episodes
-    checked under older rules (CREDITS_RULE, INTRO_RULE, RECAP_RULE).
+    """Worker cycle: check again the credits, intros, recaps and previews of
+    episodes checked under older rules (CREDITS_RULE, INTRO_RULE, RECAP_RULE,
+    PREVIEW_RULE).
     Episodes someone will watch next go straight away; the rest a few at a
     time, kept queued for the skip-marker checks' own job slot (chapter work
     waiting doesn't hold them back). Returns how many were queued."""
@@ -1884,6 +1885,15 @@ def recheck_credits(now=None) -> int:
         ),
         or_(ChapterState.recap_rule.is_(None), ChapterState.recap_rule < RECAP_RULE),
     )
+    # None found: again only from a saved transcript, so it never transcribes.
+    preview_old = and_(
+        ChapterState.preview_source.in_(PREVIEW_NONE),
+        ChapterState.transcript_key.isnot(None),
+        or_(
+            ChapterState.preview_rule.is_(None),
+            ChapterState.preview_rule < PREVIEW_RULE,
+        ),
+    )
     rows = (
         db.session.query(ChapterState)
         .join(MediaPart, ChapterState.media_part_id == MediaPart.id)
@@ -1892,7 +1902,7 @@ def recheck_credits(now=None) -> int:
             MediaPart.has_file.is_(True),
             ChapterState.markers_checked_at.isnot(None),
             ChapterState.job_state == "idle",
-            or_(credits_old, intro_old, recap_old),
+            or_(credits_old, intro_old, recap_old, preview_old),
         )
     )
 
@@ -1950,6 +1960,12 @@ def recheck_credits(now=None) -> int:
             or (state.recap_source in RECAP_NONE and state.transcript_key)
         ):
             state.recap_checked_at = None
+        if (
+            (state.preview_rule or 1) < PREVIEW_RULE
+            and state.preview_source in PREVIEW_NONE
+            and state.transcript_key
+        ):
+            state.preview_checked_at = None
         state.job_state = "queued"
         state.requested_action = "recap"
         state.requested_at = now
@@ -3718,6 +3734,9 @@ RECAP_FROM_SUBTITLES = 6  # earlier episodes without a transcript read from subt
 #   7: a recap whose end can't be placed, running into a teaser of the episode
 #      before its titles, is skipped up to the titles (recaps.recap_to_titles)
 RECAP_RULE = 7
+# 2: a bare "Next time…" near the end counts (markers.bare_opener). Episodes
+# where none was found are looked at again from their saved transcripts.
+PREVIEW_RULE = 2
 RECAP_SKIP_AFTER = 4  # a series whose first episodes never say "previously on"
 
 
@@ -3896,6 +3915,7 @@ def _record_recap(state, part, media, recap: dict | None, *, no_opener=False):
 SEGMENT_FIELDS = {"Recap": "recap", "Preview": "preview"}
 RECAP_FOUND = ("closing line", "earlier episodes", "model", "montage", "to the titles")
 RECAP_NONE = ("no opener", "none", "rechecked")
+PREVIEW_NONE = ("no opener",)  # "none": an opener was there before too
 
 
 def _mark_segment(state, part, media, kind, *, clear_guesses=False):
@@ -4330,6 +4350,7 @@ def _check_preview(ep: _Episode) -> str:
 
     state = ep.state
     state.preview_checked_at = utcnow()
+    state.preview_rule = PREVIEW_RULE
     if ep.full() is None and _series_without(state, "preview"):
         state.preview_source = "no opener"
         return "preview: series has none"
@@ -5403,6 +5424,7 @@ def run_recap(state, part, media, info, config, opts, fields, *, llm=None):
     results = []
     if part.kind != "episode":
         state.recap_checked_at = state.preview_checked_at = utcnow()
+        state.preview_rule = PREVIEW_RULE
         state.recap_source = state.preview_source = "no opener"
         state.markers_checked_at = utcnow()
         if opts["movie_credits_only"]:
@@ -5414,6 +5436,7 @@ def run_recap(state, part, media, info, config, opts, fields, *, llm=None):
             results.append("movie: left alone")
     elif not _smart(state):
         state.recap_checked_at = state.preview_checked_at = utcnow()
+        state.preview_rule = PREVIEW_RULE
         state.markers_checked_at = utcnow()
         state.recap_source = state.preview_source = "no opener"
         results.append("not applicable")

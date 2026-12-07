@@ -79,6 +79,76 @@ def test_preview_that_runs_into_the_end_of_the_file():
     assert found.end == 2560.0 and found.source == "runs to the end"
 
 
+POTTERY = 3576.0
+
+
+def pottery_ending(
+    opener="I made the judge cry. That's good enough for me. Next time,",
+):
+    """A competition show's narrated preview: a bare "Next time", run on by
+    speech recognition from the line before it."""
+    return lines(
+        (3500.0, 3504.0, "When everything came out of the kiln I just knew."),
+        (3512.0, 3524.0, f"{opener} the potters face sustained physical exercise"),
+        (3525.0, 3532.0, "Make bath one of my kids in that for the smallest room."),
+        (3532.0, 3534.0, "A spot test that's nine times as hard."),
+        (3540.0, 3542.0, "But who'll be the next top potter?"),
+    )
+
+
+def pottery_next():
+    return recaps.earlier_grams(
+        [
+            lines(
+                (
+                    400.0,
+                    405.0,
+                    "Make bath one of my kids in that for the smallest room.",
+                ),
+                (900.0, 905.0, "Filler line about the clay drying on the wheel today."),
+            )
+        ]
+    )
+
+
+def test_bare_next_time_preview_needs_a_clip_from_the_next_episode():
+    found = markers.find_preview(pottery_ending(), POTTERY, later=pottery_next())
+    assert found.source == "next episode" and found.end == 3532.0
+    # Starts at "Next time", not at the end of the sentence before it
+    assert 3517.0 < found.start < 3520.0
+    assert markers.find_preview(pottery_ending(), POTTERY) is None  # nothing quoted
+
+
+def test_bare_next_time_preview_asks_the_model_when_there_is_one():
+    ending, later = pottery_ending(), pottery_next()
+    no = markers.find_preview(ending, POTTERY, later=later, confirm=lambda _: False)
+    yes = markers.find_preview(ending, POTTERY, later=later, confirm=lambda _: True)
+    assert no is None and yes is not None
+
+
+def test_everyday_next_time_and_sign_offs_arent_previews():
+    for said in (
+        "Maybe next time we'll catch a fish.",
+        "We'll see you next week.",
+        "Join us again next week for our final episode.",
+        "Next time, I'll let you do the hike.",
+        "Next time I see you, you'll need to pay up.",
+        "Better luck next time, chef.",
+        "We'll be back next week.",
+        "Next week, okay?",
+    ):
+        assert markers.bare_opener(said) is None, said
+    for said in (
+        "Next time...",
+        "Next time, the five remaining bakers",
+        "next time it's garden week",
+        "I'd be happy to have it on my gravestone next week is the semi-final",
+    ):
+        assert markers.bare_opener(said) is not None, said
+    early = lines((3400.0, 3410.0, "Next time, the potters face a spot test"))
+    assert markers.preview_opener(early, POTTERY) is None  # over two minutes out
+
+
 def credits(start, end, source="Chromaprint", segment_id=None):
     return {
         "Id": segment_id or f"c{start}",

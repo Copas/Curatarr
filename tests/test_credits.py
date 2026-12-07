@@ -244,6 +244,21 @@ def test_episodes_checked_under_older_rules_are_checked_again(app, monkeypatch):
     assert enrichment.recheck_credits() == 1
     assert states[1].recap_checked_at is None
     assert states[1].markers_checked_at is not None
+    # No preview found by older rules: a bare "Next time…" may be there
+    # (markers.bare_opener). Only with a saved transcript, and only the preview.
+    for state in states:
+        state.job_state, state.recap_rule = "idle", enrichment.RECAP_RULE
+        state.recap_checked_at = state.preview_checked_at = utcnow()
+        state.preview_source, state.requested_at = "no opener", None
+    db.session.commit()
+    assert enrichment.recheck_credits() == 1
+    assert states[1].preview_checked_at is None
+    assert states[1].recap_checked_at is not None
+    assert states[0].preview_checked_at is not None  # nothing saved to look in
+    states[1].job_state, states[1].requested_at = "idle", None
+    states[1].preview_rule = enrichment.PREVIEW_RULE
+    db.session.commit()
+    assert enrichment.recheck_credits() == 0
 
 
 def test_a_marker_already_gone_counts_as_hidden():

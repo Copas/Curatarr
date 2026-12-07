@@ -4,6 +4,13 @@ Previews mirror recaps (recaps.py): announced by a line near the end ("Stay
 tuned for scenes from our next episode", "Next time on…"), made of clips from
 the next episode, so the last line quoted in the next episode anchors the end.
 
+Competition shows narrate theirs with a bare "Next time…" ("Next time, the
+five remaining bakers…"), which on its own is everyday dialogue too ("maybe
+next time", "see you next week", "Next time, I'll let you do the hike"). So a
+bare one counts only in the last two minutes, starting what's said rather than
+ending a sign-off, with a clip after it said in the next episode (and, when
+the local model is there, the model agreeing it's a preview).
+
 Marker checks hide Intro Skipper segments that are plainly wrong:
 
 - credits shorter than 45 s ending over a minute before another credits marker
@@ -35,9 +42,22 @@ from .recaps import (
 # "coming up" are mostly dialogue ("Maybe next time") or sign-offs.
 PREVIEW_OPENER = re.compile(
     r"\b(scenes from (our|the) next episode|next time,?\s+on|next week,?\s+on|"
-    r"coming up next,?\s+on|on the next episode of|next episode[,:])",
+    r"coming up next,?\s+on|on the next episode of|next episode[,:]|"
+    r"sneak peek (at|of) next week)",
     re.IGNORECASE,
 )
+# A bare "next time"/"next week" (see the module's notes): not in "see you
+# next time", "maybe next time", "better luck next time", "join us again next
+# week"…, nor followed by someone doing something ("Next time I see you").
+BARE_OPENER = re.compile(
+    r"(?<!\byou )(?<!\bmaybe )(?<!\buntil )(?<!\bluck )(?<!\bthe )(?<!\bno )"
+    r"(?<!\bin )(?<!\bfor )(?<!\bthat )(?<!\bby )(?<!\bat )(?<!\bof )"
+    r"(?<!\bthan )(?<!\bbe )(?<!\ball )(?<!\bagain )(?<!\bus )"
+    r"\bnext (time|week)\b(?!')"
+    r"(?!,?\s+(i|i'll|i'm|i'd|you|you'll|you're|we|we'll|we're|he|she|they)\b)",
+    re.IGNORECASE,
+)
+BARE_SEARCH = 120.0  # a bare opener must be this close to the end
 PREVIEW_SEARCH = 360.0  # the opener must be this close to the end
 PREVIEW_LENGTH = 120.0  # previews are looked for this far after the opener
 PREVIEW_TO_END = 20.0  # a preview within this of the end runs to the end
@@ -58,6 +78,8 @@ OUTRO_TRANSCRIBE = DIALOGUE_AFTER  # seconds transcribed after a suspect outro
 
 
 def preview_opener(segments, duration):
+    """The line announcing a preview, or None: a "Next time on…" near the end,
+    else a bare "Next time…" (bare_opener) closer to it."""
     return next(
         (
             s
@@ -65,7 +87,39 @@ def preview_opener(segments, duration):
             if s.start >= duration - PREVIEW_SEARCH and PREVIEW_OPENER.search(s.text)
         ),
         None,
+    ) or next(
+        (
+            s
+            for s in segments
+            if s.start >= duration - BARE_SEARCH and bare_opener(s.text) is not None
+        ),
+        None,
     )
+
+
+def bare_opener(text: str) -> int | None:
+    """Where a bare "Next time…" starts in a line, or None. It has to begin
+    what's said ("Next time, the five remaining bakers", "Next time..."), not
+    end a sentence ("We'll be back next week.")."""
+    for match in BARE_OPENER.finditer(text):
+        rest = text[match.end() :]
+        if re.match(r"\s*(\.\.\.|…)", rest):
+            return match.start()
+        sentence = re.split(r"(?<!\.)[.?!](?!\.)", rest)[0]
+        if len(re.findall(r"[\w']+", sentence)) >= 2:
+            return match.start()
+    return None
+
+
+def _opener_at(line) -> float:
+    """When the sentence announcing the preview starts: speech recognition
+    often runs it on from the line before ("…good enough for me. Next time…"),
+    so from where it falls in its line."""
+    match = PREVIEW_OPENER.search(line.text)
+    at = match.start() if match else bare_opener(line.text) or 0
+    stops = [m.end() for m in re.finditer(r"[.?!]+\s+", line.text[:at])]
+    at = stops[-1] if stops else 0
+    return line.start + (line.end - line.start) * at / max(len(line.text), 1)
 
 
 def find_preview(
@@ -87,20 +141,28 @@ def find_preview(
     first = preview_opener(segments, duration)
     if first is None:
         return None
+    bare = PREVIEW_OPENER.search(first.text) is None
     lines = [s for s in tail if first.start <= s.start <= first.start + PREVIEW_LENGTH]
-    start = max(first.start - 0.5, 0.0)
-    found = _find_end(start, lines, duration, later, choose_last_line, scenes)
-    if found is None or found.source != "model" or confirm is None:
+    start = max(_opener_at(first) - 0.5, 0.0)
+    found = _find_end(
+        start, lines, duration, later, choose_last_line, scenes, need_anchor=bare
+    )
+    if found is None or confirm is None or not (bare or found.source == "model"):
         return found
     span = [s for s in segments if found.start <= s.start < found.end]
     return found if confirm(span) is True else None
 
 
-def _find_end(start, lines, duration, later, choose_last_line, scenes):
+def _find_end(
+    start, lines, duration, later, choose_last_line, scenes, need_anchor=False
+):
     """Where the preview stops: the model's pick (around the last clip quoted in
     the next episode, when known); without the model, that clip, or the end of
-    the file when the preview runs into it."""
+    the file when the preview runs into it. With ``need_anchor`` (a bare
+    opener), None unless a clip is quoted in the next episode."""
     anchor = last_of_run(lines[1:], later) if len(lines) > 1 else None
+    if need_anchor and anchor is None:
+        return None
     candidates = (
         [s for s in lines if anchor.start <= s.start <= anchor.end + 30]
         if anchor
