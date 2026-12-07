@@ -126,6 +126,27 @@ def test_bare_next_time_preview_asks_the_model_when_there_is_one():
     assert no is None and yes is not None
 
 
+def test_a_narrated_next_time_needs_only_the_models_yes():
+    """The narrator talks over the clips, so none is quoted word for word."""
+    ending = pottery_ending()
+    pick_spot_test = lambda candidates: 2
+
+    def asked(answer, opener=None):
+        return markers.find_preview(
+            pottery_ending(opener) if opener else ending,
+            POTTERY,
+            choose_last_line=pick_spot_test,
+            confirm=lambda _: answer,
+        )
+
+    found = asked(True)
+    assert found.source == "model" and found.end == 3534.0
+    assert asked(False) is None
+    # "next week" is mostly a host's sign-off: it still needs a quoted clip
+    assert asked(True, "That's all from us. Next week,") is None
+    assert markers.find_preview(ending, POTTERY) is None  # no model, no clip
+
+
 def test_everyday_next_time_and_sign_offs_arent_previews():
     for said in (
         "Maybe next time we'll catch a fish.",
@@ -136,6 +157,7 @@ def test_everyday_next_time_and_sign_offs_arent_previews():
         "Better luck next time, chef.",
         "We'll be back next week.",
         "Next week, okay?",
+        "I suggest next time maybe you ask first.",
     ):
         assert markers.bare_opener(said) is None, said
     for said in (

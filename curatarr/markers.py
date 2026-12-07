@@ -8,8 +8,11 @@ Competition shows narrate theirs with a bare "Next time…" ("Next time, the
 five remaining bakers…"), which on its own is everyday dialogue too ("maybe
 next time", "see you next week", "Next time, I'll let you do the hike"). So a
 bare one counts only in the last two minutes, starting what's said rather than
-ending a sign-off, with a clip after it said in the next episode (and, when
-the local model is there, the model agreeing it's a preview).
+ending a sign-off, with a clip after it said in the next episode and the
+local model, when there is one, agreeing it's a preview. A narrated preview
+quotes nobody word for word (the narrator talks over its clips), so for
+"Next time…" the model's yes is enough; "next week…" is mostly a host's
+sign-off ("We'll be back next week when…"), so it always needs the clip.
 
 Marker checks hide Intro Skipper segments that are plainly wrong:
 
@@ -54,7 +57,7 @@ BARE_OPENER = re.compile(
     r"(?<!\bin )(?<!\bfor )(?<!\bthat )(?<!\bby )(?<!\bat )(?<!\bof )"
     r"(?<!\bthan )(?<!\bbe )(?<!\ball )(?<!\bagain )(?<!\bus )"
     r"\bnext (time|week)\b(?!')"
-    r"(?!,?\s+(i|i'll|i'm|i'd|you|you'll|you're|we|we'll|we're|he|she|they)\b)",
+    r"(?!,?\s+(i|i'll|i'm|i'd|you|you'll|you're|we|we'll|we're|he|she|they|maybe)\b)",
     re.IGNORECASE,
 )
 BARE_SEARCH = 120.0  # a bare opener must be this close to the end
@@ -142,10 +145,26 @@ def find_preview(
     if first is None:
         return None
     bare = PREVIEW_OPENER.search(first.text) is None
+    # A narrated "Next time…" quotes nobody word for word (the narrator talks
+    # over the clips), so the model's yes can stand in for a quoted clip;
+    # a bare "next week" is mostly a host's sign-off, so it can't.
+    narrated = (
+        bare
+        and confirm is not None
+        and choose_last_line is not None
+        and re.match(r"next time", first.text[bare_opener(first.text) :], re.IGNORECASE)
+        is not None
+    )
     lines = [s for s in tail if first.start <= s.start <= first.start + PREVIEW_LENGTH]
     start = max(_opener_at(first) - 0.5, 0.0)
     found = _find_end(
-        start, lines, duration, later, choose_last_line, scenes, need_anchor=bare
+        start,
+        lines,
+        duration,
+        later,
+        choose_last_line,
+        scenes,
+        need_anchor=bare and not narrated,
     )
     if found is None or confirm is None or not (bare or found.source == "model"):
         return found
