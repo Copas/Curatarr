@@ -3,7 +3,8 @@
 A sweep runs in its own background thread from the worker cycle, a few files
 at a time, and stands aside while playback has priority (it reads from the
 same disks people are watching from). Films are checked first. A file is
-checked again only when it's replaced. Files checked before blank stretches
+checked again when it's replaced, and a film the subtitle test was unsure of
+when that test changes (filecheck.SUBTITLE_RULE). Files checked before blank stretches
 were looked for (BLANK_SCAN) are read for them afterwards, a few at a time,
 what's about to be watched first. What's found is listed on Enhance →
 Problems, where a file can be replaced through Radarr or Sonarr (its release
@@ -187,6 +188,7 @@ def start(app=None):
     with _lock:
         if _thread and _thread.is_alive():
             return False
+        _recheck_unsure_subtitles()
         if not _due().first() and not _blank_due(1):
             return False
         app = app or current_app._get_current_object()
@@ -307,8 +309,33 @@ def _recheck_short_episodes():
     db.session.commit()
 
 
+SUBTITLE_RULE_KEY = "file_subtitle_rule"
+
+
+def _recheck_unsure_subtitles():
+    """When the subtitle test changes, films it was unsure of are checked
+    again (two-line subtitles once counted as too tall to be subtitles)."""
+    if (setting(SUBTITLE_RULE_KEY) or 1) >= filecheck.SUBTITLE_RULE:
+        return
+    from .services import set_setting
+
+    rows = (
+        db.session.query(ChapterState)
+        .join(MediaPart, ChapterState.media_part_id == MediaPart.id)
+        .filter(MediaPart.kind == "movie_file", ChapterState.file_check.isnot(None))
+        .all()
+    )
+    for state in rows:
+        check = state.file_check or {}
+        if (check.get("subtitles") or {}).get("verdict") == "unsure":
+            state.file_checked_at = None
+    set_setting(SUBTITLE_RULE_KEY, filecheck.SUBTITLE_RULE)
+    db.session.commit()
+
+
 def sweep(limit=PER_RUN) -> int:
     _recheck_short_episodes()
+    _recheck_unsure_subtitles()
     # Look further than `limit`: files that can't be reached are skipped.
     parts = _due().limit(limit * 10).all()
     if not parts:

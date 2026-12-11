@@ -69,6 +69,31 @@ def test_text_on_screen_regardless_of_speech_is_not_subtitles(monkeypatch):
     assert result["verdict"] != "burned"  # on during the silences too
 
 
+def two_lines(*lines, size=22):
+    """A frame with a two-line subtitle in letters as tall as Korean ones."""
+    image = Image.new("L", (640, 360), 40)
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=size)
+    for i, text in enumerate(lines):
+        width = draw.textlength(text, font=font)
+        y = 290 + (i - 1) * (size + 6)
+        draw.text(
+            ((640 - width) / 2, y),
+            text,
+            fill=255,
+            font=font,
+            stroke_width=2,
+            stroke_fill=0,
+        )
+    return image
+
+
+def test_a_two_line_subtitle_reads_as_subtitles():
+    assert filecheck.subtitled(
+        two_lines("Call the President", "right now, both of you.")
+    )
+
+
 def test_without_a_transcript_frames_are_spread_evenly(monkeypatch):
     monkeypatch.setattr(filecheck, "grab", lambda path, t, width=640: frame())
     result = filecheck.burned_subtitles("film.mkv", 3600, [])
@@ -624,6 +649,32 @@ def test_episodes_flagged_short_by_the_show_runtime_are_checked_again(check_env)
     filecheck_jobs._recheck_short_episodes()
     assert not state.file_problem and state.file_checked_at is None
     assert "replace_requested" not in state.file_check
+
+
+def test_films_the_subtitle_test_was_unsure_of_are_checked_again(client, check_env):
+    _library, media, part = _movie(PATH)
+    unsure = enrichment.state_for(part)
+    unsure.file_checked_at = utcnow()
+    unsure.file_check = {"issues": [], "subtitles": {"verdict": "unsure"}}
+    other = MediaPart(
+        media_identity_id=media.id,
+        kind="movie_file",
+        has_file=True,
+        file_path="/movies/Other.mkv",
+    )
+    db.session.add(other)
+    db.session.flush()
+    clean = enrichment.state_for(other)
+    clean.file_checked_at = utcnow()
+    clean.file_check = {"issues": [], "subtitles": {"verdict": "clean"}}
+    db.session.commit()
+    filecheck_jobs._recheck_unsure_subtitles()
+    assert unsure.file_checked_at is None and clean.file_checked_at is not None
+    assert setting(filecheck_jobs.SUBTITLE_RULE_KEY) == filecheck.SUBTITLE_RULE
+    unsure.file_checked_at = utcnow()
+    db.session.commit()
+    filecheck_jobs._recheck_unsure_subtitles()  # once per rule
+    assert unsure.file_checked_at is not None
 
 
 def test_subtitles_running_past_the_picture_mean_the_ending_is_missing(monkeypatch):

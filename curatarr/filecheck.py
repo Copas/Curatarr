@@ -33,10 +33,14 @@ from PIL import Image, ImageChops, ImageFilter
 from .mediafile import required_tool
 
 # A frame looks subtitled when this share of the bottom band is bright text
-# with a dark outline, in a line no taller than LINE_HEIGHT of the band and
-# centred within CENTRE of the middle.
+# with a dark outline, in lines no taller than LINE_HEIGHT of the band and
+# centred within CENTRE of the middle. Two lines of subtitles measure up to
+# about 0.3 (Korean and other scripts with tall, dense letters the most).
 TEXT_SCORE = 0.0025
-LINE_HEIGHT = 0.26
+LINE_HEIGHT = 0.32
+# Raised whenever the subtitle test changes: films it was unsure of are
+# checked again under the new one.
+SUBTITLE_RULE = 2
 CENTRE = 0.2
 SPEECH_SAMPLES = 14
 EVEN_SAMPLES = 24

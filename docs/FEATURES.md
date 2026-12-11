@@ -256,7 +256,7 @@ On by default; settings in Settings → Enhance → File problems. A background 
 
 | Looks for | How |
 |---|---|
-| **Subtitles burned into the picture** (films) | Frames from moments of speech and of silence, chosen from the saved transcript (or evenly spaced without one). Subtitles are a line or two of bright, dark-outlined text centred near the bottom, on most speech frames and few silent ones. Title cards, signs and corner captions are too tall, off-centre or don't follow the talking. |
+| **Subtitles burned into the picture** (films) | Frames from moments of speech and of silence, chosen from the saved transcript (or evenly spaced without one). Subtitles are a line or two of bright, dark-outlined text centred near the bottom (in any script), on most speech frames and few silent ones; films the check is unsure of are checked again whenever the check improves. Title cards, signs and corner captions are too tall, off-centre or don't follow the talking. |
 | **Shorter than listed** | The file runs under three quarters of the runtime Radarr or Sonarr gives. |
 | **Subtitles run longer** | An English .srt beside the file has lines more than two minutes past the end of the picture, within the film's listed length and not by PAL's 4% speed-up: the ending may have been cut off. Listed to look at; never replaced automatically. |
 | **Cut off** | The picture is there halfway through but missing at 80% and 90% of the file's length: an incomplete download. A soundtrack or subtitle track running a little past the picture doesn't count. |
