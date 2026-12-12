@@ -326,6 +326,9 @@ def replace(media) -> str:
     for episode_id in episode_ids:
         grabs = sonarr.episode_grabs(episode_id)
         if grabs and grabs[0].get("downloadId") not in blocklisted:
+            sonarr.ignore_replaced(
+                media.sonarr_id, grabs[0].get("sourceTitle"), media.title
+            )
             sonarr.mark_failed(grabs[0]["id"])
             blocklisted.add(grabs[0].get("downloadId"))
     for file_id in sorted(file_ids):

@@ -575,6 +575,7 @@ def replace(state) -> str:
     # A retry (after a slow delete) mustn't blocklist again: by then the
     # latest grab is the new copy.
     if grab and not blocklisted:
+        radarr.ignore_replaced(media.radarr_id, grab.get("sourceTitle"), media.title)
         radarr.mark_failed(grab["id"])
         blocklisted = grab.get("sourceTitle") or True
         state.dub_result = {**(state.dub_result or {}), "blocklisting": blocklisted}

@@ -96,6 +96,9 @@ class FakeRadarr:
     def releases(self, _movie_id):
         return self.available
 
+    def ignore_replaced(self, item_id, title, media_title):
+        self.calls.append(("ignore_replaced", item_id, title))
+
     def mark_failed(self, history_id):
         self.calls.append(("failed", history_id))
 
@@ -190,6 +193,7 @@ def test_a_fake_english_dub_is_relabelled_listed_and_replaced(app, client, dub_e
     client.post(f"/chapters/dubs/{state.id}/replace")
     better_copy.sweep()  # a copy Radarr would take exists
     assert radarr.calls == [
+        ("ignore_replaced", 7, "Film.2020.1080p.WEB-DL"),
         ("failed", 300),
         ("monitored", 7, True),  # so a failed download is tried again
         ("delete", 55),

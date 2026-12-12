@@ -96,6 +96,9 @@ class FakeSonarr:
     def episode_grabs(self, episode_id):
         return [{"id": 900 + episode_id, "downloadId": "pack"}]
 
+    def ignore_replaced(self, item_id, title, media_title):
+        self.calls.append(("ignore_replaced", item_id, title))
+
     def mark_failed(self, history_id):
         self.calls.append(("blocklist", history_id))
 

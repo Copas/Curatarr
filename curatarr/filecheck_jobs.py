@@ -559,6 +559,9 @@ def replace(state) -> str:
             return _already_replaced(state, media)
         grab = radarr.current_grab(movie)
         if grab and not _blocklisted_before(state):
+            radarr.ignore_replaced(
+                media.radarr_id, grab.get("sourceTitle"), media.title
+            )
             radarr.mark_failed(grab["id"])
             blocklisted = grab.get("sourceTitle")
             _note_blocklisted(state, blocklisted)
@@ -581,6 +584,10 @@ def replace(state) -> str:
             return _already_replaced(state, media)
         grabs = sonarr.episode_grabs(part.sonarr_episode_id)
         if grabs and not _blocklisted_before(state):
+            if media.sonarr_id:
+                sonarr.ignore_replaced(
+                    media.sonarr_id, grabs[0].get("sourceTitle"), media.title
+                )
             sonarr.mark_failed(grabs[0]["id"])
             blocklisted = grabs[0].get("sourceTitle")
             _note_blocklisted(state, blocklisted)

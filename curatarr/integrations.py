@@ -3,6 +3,7 @@
 import base64
 import ipaddress
 import logging
+import re
 import time
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _package_version
@@ -740,6 +741,27 @@ class IntroSkipper:
         )
 
 
+def release_pattern(title):
+    """A release's name as an ignore pattern for Radarr or Sonarr, matching it
+    however an indexer writes it: another indexer has the same upload as
+    "Film 2026 1080p" where this one had "Film.2026.1080p", and a blocklist
+    entry only covers the indexer it was grabbed from."""
+    words = [w for w in re.split(r"[ ._\-]+", str(title).strip()) if w]
+    return "/^" + r"[ ._\-]+".join(re.escape(w) for w in words) + r"(?![a-z0-9])/i"
+
+
+def ignore_replaced(client, item_path, item_id, title, media_title):
+    """Keep a replaced release out for good, on every indexer."""
+    if title:
+        _ignore_releases(
+            client,
+            item_path,
+            f"curatarr-replaced-{item_id}",
+            release_pattern(title),
+            f"Curatarr: copies of {media_title} already replaced",
+        )
+
+
 def _ignore_releases(client, item_path, label, pattern, name):
     """Ignore releases matching `pattern` for one series or film only: a release
     profile limited to a tag that only that item gets."""
@@ -885,6 +907,12 @@ class SonarrClient(Client):
             params={"episodeId": episode_id},
             read_timeout=300,
             attempts=1,
+        )
+
+    def ignore_replaced(self, series_id, title, media_title):
+        """Never grab this release again for the show, from any indexer."""
+        ignore_replaced(
+            self, f"/api/v3/series/{series_id}", series_id, title, media_title
         )
 
     def ignore_for_series(self, series_id, label, pattern, name):
@@ -1038,6 +1066,10 @@ class RadarrClient(Client):
             read_timeout=300,
             attempts=1,
         )
+
+    def ignore_replaced(self, movie_id, title, media_title):
+        """Never grab this release again for the film, from any indexer."""
+        ignore_replaced(self, f"/api/v3/movie/{movie_id}", movie_id, title, media_title)
 
     def ignore_for_movie(self, movie_id, label, pattern, name):
         """Make Radarr ignore releases matching `pattern` for this film only."""

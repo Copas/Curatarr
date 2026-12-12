@@ -189,3 +189,45 @@ def test_every_film_is_asked_for_with_collections_unfolded():
     jellyfin.unplayed_movies("u1")
     for _args, kwargs in session.calls:
         assert kwargs["params"]["CollapseBoxSetItems"] == "false"
+
+
+def test_a_replaced_release_is_ignored_on_every_indexer(monkeypatch):
+    import re
+
+    from curatarr.integrations import release_pattern
+
+    pattern = release_pattern("Film.2026.1080p.WEBRip.AAC5.1-GROUP")
+    found = re.compile(pattern[1:-2], re.IGNORECASE)
+    # The same upload, however an indexer spells it.
+    assert found.search("Film.2026.1080p.WEBRip.AAC5.1-GROUP")
+    assert found.search("Film 2026 1080p WEBRip AAC5 1-GROUP")
+    assert found.search("film_2026_1080p_webrip_aac5_1_group-Obfuscated")
+    # Another release isn't.
+    assert not found.search("Film.2026.1080p.WEBRip.HC.AAC5.1-GROUP")
+    assert not found.search("Film.2026.1080p.WEBRip.AAC5.1-GROUPX")
+
+    radarr = RadarrClient("http://radarr.example.local", "dummy")
+    sent = []
+
+    def request(method, path, json=None, **_):
+        sent.append((method, path, json))
+        if (method, path) == ("GET", "/api/v3/tag"):
+            return []
+        if (method, path) == ("POST", "/api/v3/tag"):
+            return {"id": 9, "label": json["label"]}
+        if (method, path) == ("GET", "/api/v3/releaseprofile"):
+            return []
+        if method == "GET":
+            return {"id": 7, "tags": []}
+        return json
+
+    monkeypatch.setattr(radarr, "request", request)
+    radarr.ignore_replaced(7, "Film.2026.1080p.WEBRip.AAC5.1-GROUP", "Film")
+    tag = next(j for m, p, j in sent if (m, p) == ("POST", "/api/v3/tag"))
+    assert tag["label"] == "curatarr-replaced-7"
+    profile = next(
+        j for m, p, j in sent if (m, p) == ("POST", "/api/v3/releaseprofile")
+    )
+    assert profile["ignored"] == [pattern] and profile["tags"] == [9]
+    movie = next(j for m, p, j in sent if (m, p) == ("PUT", "/api/v3/movie/7"))
+    assert movie["tags"] == [9]

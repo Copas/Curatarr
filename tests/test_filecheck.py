@@ -171,6 +171,9 @@ class FakeArr:
     def ignore_for_series(self, series_id, label, pattern, name):
         self.calls.append(("ignore", series_id, label, name))
 
+    def ignore_replaced(self, item_id, title, media_title):
+        self.calls.append(("ignore_replaced", item_id, title))
+
     def mark_failed(self, history_id):
         self.calls.append(("failed", history_id))
 
@@ -236,6 +239,7 @@ def test_burned_in_subtitles_are_listed_and_replaced(client, check_env):
     assert arr.calls == []  # it looks for a better copy first, in the worker
     assert better_copy.sweep() == 1
     assert arr.calls == [
+        ("ignore_replaced", 7, "Film.2020.1080p.HC.WEBRip"),  # on every indexer
         ("failed", 300),
         ("monitored", 7, True),  # so a failed download is tried again
         ("delete", 55),
@@ -307,6 +311,7 @@ def test_a_broken_episode_is_replaced_through_sonarr(check_env):
     assert "subtitles" not in state.file_check  # burned-in subtitles: films only
     filecheck_jobs.replace(state)
     assert arr.calls == [
+        ("ignore_replaced", 3, "Show.S01E01.HDTV"),
         ("failed", 400),
         ("delete episode", 82),
         ("search episodes", [81]),
