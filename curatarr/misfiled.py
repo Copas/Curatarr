@@ -23,6 +23,12 @@ The vacated episode is searched for again, unless the show uses scene
 numbering and the release's own number was the other episode's: then a
 search would ask indexers for that number and bring the mix-up straight
 back, so it's unmonitored instead.
+
+The other way round, Sonarr can have a file right and its *name* wrong: a
+special refiled where it belongs that kept the season episode's name. Jellyfin
+numbers episodes from the name alone, so it shows the wrong one. Every file's
+name is compared with Sonarr's number, a few seconds' worth of shows at a time
+(_misnamed), and Sonarr renames the ones that differ.
 """
 
 import difflib
@@ -31,7 +37,7 @@ import re
 import time
 from datetime import timedelta
 
-from . import db
+from . import db, own_subtitles
 from .identity import MIN_SCORE, scores
 from .integrations import IntegrationError
 from .models import ChapterState, MediaIdentity, MediaPart, utcnow
@@ -42,7 +48,8 @@ RECENT = timedelta(days=14)
 RUN_SECONDS = 20
 FIXES_PER_RUN = 2
 COMMAND_SECONDS = 180  # moving a file across a network share takes a while
-FIXES = {"move", "replace", "discard", "redownload", "remove"}
+FIXES = {"move", "replace", "discard", "redownload", "remove", "rename"}
+NAME_SECONDS = 5  # comparing names with Sonarr, each time it looks
 AGAIN_AFTER = timedelta(days=7)  # one automatic download again per episode
 CLEAR = 1.15  # the fitting episode must beat every other by this much
 OVER_OWN = 1.25  # …and the one it's filed under by this much
@@ -99,6 +106,18 @@ def release_title(name) -> str:
 def release_number(name) -> str | None:
     match = re.search(r"S(\d+)E(\d+)", os.path.basename(name or ""), re.IGNORECASE)
     return f"S{int(match[1]):02}E{int(match[2]):02}" if match else None
+
+
+def name_codes(name) -> set[str]:
+    """Every episode number in a file name: S01E01-E02 is both."""
+    match = re.search(
+        r"S(\d+)((?:[ ._-]?E\d+)(?:-?E?\d+)*)",
+        os.path.basename(name or ""),
+        re.IGNORECASE,
+    )
+    if not match:
+        return set()
+    return {f"S{int(match[1]):02}E{int(n):02}" for n in re.findall(r"\d+", match[2])}
 
 
 def code(episode) -> str:
@@ -529,12 +548,97 @@ def _add_subtitle_findings(sonarr, series, episodes_by_series, files_by_series, 
         }
 
 
+def _misnamed(sonarr, names, found) -> tuple[dict, int]:
+    """Files whose name gives another episode's number than Sonarr does, as
+    findings, and the last show looked at. ``names`` is what the last look
+    left: that show's id ("after") and the shows with findings ("shows"),
+    which are looked at again first so a fixed one goes."""
+    shows = {s["id"]: s for s in sonarr.series() or []}
+    again = [i for i in sorted(set(names.get("shows") or [])) if i in shows]
+    after = int(names.get("after") or 0)
+    order = sorted(shows, key=lambda i: (i <= after, i))
+    result, started = {}, time.monotonic()
+    for n, series_id in enumerate(again + [i for i in order if i not in again]):
+        if n >= len(again):
+            if time.monotonic() - started > NAME_SECONDS:
+                break
+            after = series_id
+        result |= _misnamed_in(sonarr, shows[series_id], found)
+    return result, after
+
+
+def _misnamed_in(sonarr, show, found) -> dict:
+    episodes = sonarr.episodes(show["id"]) or []
+    by_file = {}
+    for episode in episodes:
+        if episode.get("episodeFileId"):
+            by_file.setdefault(episode["episodeFileId"], []).append(episode)
+    result = {}
+    renames = None
+    for file in (sonarr.episode_files(show["id"]) or []) if by_file else []:
+        filed = by_file.get(file["id"])
+        named = name_codes(file.get("path"))
+        if not filed or not named or file["id"] in found:
+            continue
+        if named & {code(e) for e in filed}:
+            continue
+        if renames is None:
+            renames = {
+                r.get("episodeFileId"): r.get("newPath")
+                for r in sonarr.rename_candidates(show["id"]) or []
+            }
+        # Nothing to offer when renaming is off in Sonarr, or its naming
+        # wouldn't put the number right.
+        new_name = renames.get(file["id"])
+        if not name_codes(new_name) & {code(e) for e in filed}:
+            continue
+        current = filed[0]
+        target = next((e for e in episodes if code(e) in named), None)
+        text = _transcript(current["id"])
+        finding = {
+            "by": "name",
+            "series_id": show["id"],
+            "series_title": show.get("title") or "",
+            "folder": os.path.basename(str(show.get("path") or "").rstrip("/")),
+            "file_id": file["id"],
+            "download": os.path.basename(file.get("path") or ""),
+            "from_id": current["id"],
+            "from_code": code(current),
+            "from_title": current.get("title") or "",
+            "from_monitored": bool(current.get("monitored")),
+            "file_quality": _quality_name(file.get("quality")),
+            "new_name": os.path.basename(new_name),
+            "named_code": min(named),
+            "verdict": "no_transcript"
+            if text is None or target is None
+            else fits(text, episodes, current["id"], target["id"]),
+        }
+        if target is not None:
+            finding |= {
+                "to_id": target["id"],
+                "to_code": code(target),
+                "to_title": target.get("title") or "",
+                "target_file_id": int(target.get("episodeFileId") or 0),
+                "target_quality": "",
+            }
+        result[file["id"]] = finding
+    return result
+
+
 def _plan(finding, findings) -> str | None:
     """How a confirmed finding is fixed now: "move" (the slot is free),
     "replace"/"discard" (the slot holds the same episode: keep the better
     copy), "wait" (the slot's file moves elsewhere first), or None (a person
     should look), or "redownload" (it isn't the episode it's filed under, and
-    there's no one episode to move it to: download that episode again)."""
+    there's no one episode to move it to: download that episode again).
+    A file Sonarr has right under a wrong name is a "rename"."""
+    if finding.get("by") == "name":
+        # What's said can't overrule Sonarr when the episode it's named after
+        # has a file of its own: a recap special retells that very episode.
+        # With that slot empty, Sonarr may be the one that's wrong.
+        if finding.get("verdict") == "other" and not finding.get("target_file_id"):
+            return None
+        return "rename"
     if finding.get("verdict") == "ambiguous":
         if finding.get("own_fit") != "not_own" or _redownloaded_lately(finding):
             return None  # a person decides (a copy that came back wrong too)
@@ -570,6 +674,8 @@ def sweep(now=None, *, force=False, fix_any=True) -> int:
             sonarr = client("sonarr")
             db.session.rollback()  # ask Sonarr outside any transaction
             fresh = _findings(sonarr, now)
+            misnamed, after = _misnamed(sonarr, stored.get("names") or {}, fresh)
+            fresh |= misnamed
         except IntegrationError:
             return 0
         old = stored.get("findings") or {}
@@ -581,7 +687,14 @@ def sweep(now=None, *, force=False, fix_any=True) -> int:
                 "dismissed": bool(previous.get("dismissed") and same),
                 "failed": previous.get("failed") if same else None,
             }
-        stored = {"checked_at": now.isoformat(), "findings": found}
+        stored = {
+            "checked_at": now.isoformat(),
+            "findings": found,
+            "names": {
+                "after": after,
+                "shows": sorted({f["series_id"] for f in misnamed.values()}),
+            },
+        }
         set_setting(KEY, stored)
         db.session.commit()
     if not fix_any or not autofix.automatic("misfiled"):
@@ -657,6 +770,21 @@ def needing_a_person() -> list[dict]:
 
 
 def evidence(finding) -> list[str]:
+    if finding.get("by") == "name":
+        lines = [
+            f"Its file is called “{finding['download']}”, and Jellyfin goes by the name",
+            f"Sonarr would call it “{finding['new_name']}”",
+        ]
+        if finding.get("target_file_id"):
+            lines.append(f"{finding['to_code']} has a file of its own")
+        elif finding.get("verdict") == "other":
+            lines.append(
+                f"What's said in it fits {finding['to_code']} best, so the name may be "
+                "right and Sonarr wrong"
+            )
+        if finding.get("failed"):
+            lines.append(f"Fixing it failed: {finding['failed']}")
+        return lines
     if finding.get("by") == "subtitles":
         lines = [
             (
@@ -790,10 +918,14 @@ def fix(file_id, *, automatic=False, mode=None) -> str:
     finding = found.get(str(file_id))
     by_file = {int(k): v for k, v in found.items()}
     plan = mode or (_plan(finding, by_file) if finding else None)
-    if not finding or not (finding.get("to_id") or plan in {"redownload", "remove"}):
+    if not finding or not (
+        finding.get("to_id") or plan in {"redownload", "remove", "rename"}
+    ):
         raise ValueError("Nothing is flagged for that file any more")
     if plan not in FIXES:
         raise ValueError("The evidence doesn't settle this one; choose what to do")
+    if plan == "rename":
+        return _rename(file_id, finding, stored, automatic)
     if plan in {"redownload", "remove"}:
         return _redownload(file_id, finding, stored, automatic, remove=plan == "remove")
     if plan == "move" and finding["target_file_id"]:
@@ -865,6 +997,8 @@ def fix(file_id, *, automatic=False, mode=None) -> str:
                     files=[new_id],
                 )
                 steps.append("renamed it to match")
+                if media is not None:
+                    own_subtitles.put_back_all(media.id)
         # The vacated episode: unless another misfiled file is about to fill it.
         refilled = any(
             f.get("to_id") == finding["from_id"] and f.get("verdict") == "other"
@@ -927,6 +1061,68 @@ def fix(file_id, *, automatic=False, mode=None) -> str:
         payload={"finding": finding, "plan": plan},
     )
     db.session.commit()
+    return summary[0].upper() + summary[1:]
+
+
+def _rename(file_id, finding, stored, automatic) -> str:
+    """Have Sonarr give a file the name of the episode it's filed under."""
+    from .services import audit, client, set_setting
+
+    found = dict(stored.get("findings") or {})
+
+    def waiting():
+        return any(
+            r.get("episodeFileId") == int(file_id)
+            for r in sonarr.rename_candidates(finding["series_id"]) or []
+        )
+
+    try:
+        sonarr = client("sonarr")
+        source = sonarr.episode(finding["from_id"])
+        if int(source.get("episodeFileId") or 0) != int(file_id) or not waiting():
+            raise _Changed("The file changed in Sonarr since this was found")
+        sonarr.command(
+            "RenameFiles",
+            wait_seconds=COMMAND_SECONDS,
+            seriesId=finding["series_id"],
+            files=[int(file_id)],
+        )
+        # Sonarr calls the command done even when the file couldn't be renamed.
+        if waiting():
+            raise ValueError("Sonarr couldn't rename the file; its log says why")
+    except _Changed:
+        stored.pop("checked_at", None)
+        set_setting(KEY, stored)
+        db.session.commit()
+        raise
+    except (IntegrationError, ValueError, KeyError) as exc:
+        found[str(file_id)] = {**finding, "failed": str(exc)}
+        set_setting(KEY, {**stored, "findings": found})
+        db.session.commit()
+        raise ValueError(str(exc)) from exc
+    at = utcnow().isoformat()
+    found[str(file_id)] = {**finding, "fixed": at}
+    stored["findings"] = found
+    set_setting(KEY, stored)
+    media = (
+        db.session.query(MediaIdentity)
+        .filter_by(sonarr_id=finding["series_id"], media_type="series")
+        .first()
+    )
+    summary = (
+        f"{finding['series_title']} {finding['from_code']} “{finding['from_title']}” "
+        f"had a file named {finding['named_code']}: renamed it to match Sonarr."
+    )
+    audit(
+        "misnamed_episode_renamed",
+        media.id if media else None,
+        ("Automatically: " if automatic else "") + summary,
+        f"misnamed:{file_id}:{at}",
+        payload={"finding": finding},
+    )
+    db.session.commit()
+    if media is not None:
+        own_subtitles.put_back_all(media.id)
     return summary[0].upper() + summary[1:]
 
 

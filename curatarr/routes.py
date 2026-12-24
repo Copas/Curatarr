@@ -113,7 +113,7 @@ PERMISSIONS_POLICY = ", ".join(
     f"{feature}=()"
     for feature in (
         # (only features Chrome knows: an unknown one is logged as an error)
-        "accelerometer", "autoplay", "browsing-topics", "camera",
+        "accelerometer", "autoplay", "camera",
         "display-capture", "geolocation",
         "gyroscope", "hid", "magnetometer", "microphone", "midi", "payment",
         "publickey-credentials-get", "serial", "usb", "xr-spatial-tracking",
@@ -1250,7 +1250,10 @@ def _needs_you(status, scheduled, setup_incomplete, admin) -> list[dict]:
                 "icon": "tools",
                 "tone": "warning",
                 "title": title,
-                "detail": f"{codes} look{'s' if len(rows_) == 1 else ''} filed under "
+                "detail": f"{codes} {'has a file' if len(rows_) == 1 else 'have files'} "
+                "named as another episode."
+                if all(r.get("by") == "name" for r in rows_)
+                else f"{codes} look{'s' if len(rows_) == 1 else ''} filed under "
                 "the wrong episode in Sonarr.",
                 "jellyfin_media": rows_[0]["media"].id if rows_[0]["media"] else None,
                 "href": url_for("main.chapter_problems") + "#misfiled",

@@ -386,6 +386,13 @@ def _dispatch_chapters():
         db.session.rollback()
         current_app.logger.exception("Checking for picture-only subtitles failed")
     try:
+        from . import own_subtitles
+
+        own_subtitles.sweep()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Putting back subtitles' names failed")
+    try:
         from . import outside_subtitles
 
         outside_subtitles.sweep()

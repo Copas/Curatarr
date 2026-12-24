@@ -226,7 +226,8 @@ def test_a_chain_moves_one_slot_at_a_time(app):
 def test_checked_every_half_hour(app, monkeypatch):
     calls = []
     monkeypatch.setattr(misfiled, "_findings", lambda *_a: calls.append(1) or {})
-    monkeypatch.setattr("curatarr.services.client", lambda _kind: None)
+    sonarr = FakeSonarr([], [], {})
+    monkeypatch.setattr("curatarr.services.client", lambda _kind: sonarr)
     misfiled.sweep()
     misfiled.sweep()
     assert len(calls) == 1
@@ -556,3 +557,110 @@ def test_a_finding_sonarr_changed_under_is_looked_at_again(app, client, monkeypa
     ).text
     assert "Looked again" in answer
     assert misfiled.rows() == []
+
+
+class RenamingSonarr(FakeSonarr):
+    """Offers a new name for file 12 until it's renamed, as Sonarr does."""
+
+    works = True
+
+    def rename_candidates(self, _series_id):
+        if ("renamed", 12) in self.calls:
+            return []
+        return [{"episodeFileId": 12, "newPath": "Season 1/Show - S01E02 - Bakery.mkv"}]
+
+    def command(self, name, wait_seconds=0, **fields):
+        if name == "RenameFiles" and self.works:
+            assert fields["files"] == [12]
+            self.calls.append(("renamed", 12))
+            self._files[12]["path"] = "/tv/Show/Season 1/Show - S01E02 - Bakery.mkv"
+            return {"id": 1, "status": "completed"}
+        return super().command(name, wait_seconds, **fields)
+
+
+def _named_as_the_volcano(volcano_file=None):
+    files = {12: {"id": 12, "path": "/tv/Show/Season 1/Show - S01E03 - Volcano.mkv"}}
+    if volcano_file:
+        files[volcano_file] = {"id": volcano_file, "path": "/tv/Show/S01E03.mkv"}
+    return RenamingSonarr(
+        [_episode(1), _episode(2, 12), _episode(3, volcano_file), _episode(4)],
+        [],
+        files,
+    )
+
+
+VOLCANO_TALK = "volcano geologists climb erupting lava molten sampling " * 5
+
+
+def test_every_number_in_a_name():
+    assert misfiled.name_codes("Show - S01E01-E02 - Two.mkv") == {"S01E01", "S01E02"}
+    assert misfiled.name_codes("Show.S02E13-14.mkv") == {"S02E13", "S02E14"}
+    assert misfiled.name_codes("[Group] Show - 03 [1080p].mkv") == set()
+
+
+def test_a_file_named_as_an_episode_that_has_its_own_is_renamed(app, monkeypatch):
+    """A recap refiled as a special retells the finale, so what's said in it
+    fits the finale: the finale's own file is what settles it."""
+    _show()
+    sonarr = _named_as_the_volcano(volcano_file=13)
+    monkeypatch.setattr("curatarr.services.client", lambda _kind: sonarr)
+    monkeypatch.setattr(misfiled, "_transcript", _said({102: VOLCANO_TALK}))
+    monkeypatch.setattr(autofix, "ON_BY_DEFAULT", True)
+    assert misfiled.sweep() == 1
+    assert sonarr.calls == [("renamed", 12)]
+    assert misfiled.rows() == []
+    misfiled.sweep(force=True)
+    assert setting(misfiled.KEY)["findings"] == {}
+
+
+def test_when_the_name_may_be_right_a_person_chooses(app, client, monkeypatch):
+    _show()
+    sonarr = _named_as_the_volcano()
+    monkeypatch.setattr("curatarr.services.client", lambda _kind: sonarr)
+    monkeypatch.setattr(misfiled, "_transcript", _said({102: VOLCANO_TALK}))
+    monkeypatch.setattr(autofix, "ON_BY_DEFAULT", True)
+    assert misfiled.sweep() == 0 and sonarr.calls == []
+    page = client.get("/chapters/problems").text
+    assert "Rename it to S01E02" in page and "Move it to S01E03" in page
+    assert "named as another episode" in client.get("/").text
+    client.post("/chapters/problems/misfiled/12/fix", data={"mode": "rename"})
+    assert sonarr.calls == [("renamed", 12)]
+
+
+def test_with_the_automatic_fix_off_it_is_listed_and_a_failure_shows(
+    app, client, monkeypatch
+):
+    _show()
+    sonarr = _named_as_the_volcano()
+    sonarr.works = False
+    monkeypatch.setattr("curatarr.services.client", lambda _kind: sonarr)
+    monkeypatch.setattr(misfiled, "_transcript", _said({}))
+    monkeypatch.setattr(autofix, "ON_BY_DEFAULT", False)
+    assert misfiled.sweep() == 0
+    client.post("/chapters/problems/misfiled/12/fix")
+    assert (
+        "Sonarr couldn&#39;t rename the file" in client.get("/chapters/problems").text
+    )
+
+
+def test_names_are_left_alone_when_sonarr_would_not_fix_them(app, monkeypatch):
+    _show()
+    sonarr = _named_as_the_volcano(volcano_file=13)
+    sonarr.rename_candidates = lambda _series_id: []  # renaming is off in Sonarr
+    assert misfiled._misnamed(sonarr, {}, {}) == ({}, 7)
+
+
+def test_names_are_checked_a_few_shows_at_a_time(app, monkeypatch):
+    looked = []
+    sonarr = FakeSonarr([], [], {})
+    sonarr.series = lambda: [{"id": n} for n in (1, 2, 3, 4)]
+    monkeypatch.setattr(
+        misfiled, "_misnamed_in", lambda _s, show, _f: looked.append(show["id"]) or {}
+    )
+    # The show with a finding first, then on from where the last look stopped.
+    assert misfiled._misnamed(sonarr, {"after": 2, "shows": [4]}, {}) == ({}, 2)
+    assert looked == [4, 3, 1, 2]
+    monkeypatch.setattr(misfiled, "NAME_SECONDS", -1)
+    looked.clear()
+    assert misfiled._misnamed(sonarr, {"after": 2, "shows": [4]}, {}) == ({}, 2)
+    assert looked == [4]
