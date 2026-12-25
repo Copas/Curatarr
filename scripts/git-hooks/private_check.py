@@ -6,7 +6,9 @@ The words to refuse (your household's names, server names, network paths,
 addresses) can't live in this public repository, so they're read from a file
 of your own: ``~/.config/curatarr-dev/private-words``, one per line, matched
 as whole words with their capitals as written (so "Sam" is refused but
-"sample" isn't). Lines starting with # are notes.
+"sample" isn't). A line starting with ~ is refused with any capitals and
+inside longer words too: "~examplenas" also catches EXAMPLENAS and
+"examplenas_backup". Lines starting with # are notes.
 
 The pre-commit hook checks the lines being added and the file names, and that
 the author's email is GitHub's private address; the commit-msg hook checks
@@ -33,10 +35,15 @@ def private_words() -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
+def _appears(word: str, text: str) -> bool:
+    if word.startswith("~"):
+        anywhere = word[1:].strip().casefold()
+        return bool(anywhere) and anywhere in text.casefold()
+    return bool(re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text))
+
+
 def found_in(text: str, words: list[str]) -> list[str]:
-    return sorted(
-        {word for word in words if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text)}
-    )
+    return sorted({word.lstrip("~").strip() for word in words if _appears(word, text)})
 
 
 def _git(*args) -> str:

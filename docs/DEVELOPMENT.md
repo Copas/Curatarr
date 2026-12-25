@@ -27,7 +27,7 @@ The repository is public, and a name or path committed by mistake stays in GitHu
 ```bash
 git config core.hooksPath scripts/git-hooks
 mkdir -p ~/.config/curatarr-dev
-$EDITOR ~/.config/curatarr-dev/private-words   # your household's names, server names, paths, addresses
+$EDITOR ~/.config/curatarr-dev/private-words   # your household's names, server names, paths, addresses (~word: any capitals, inside longer words too)
 ```
 
 One word or phrase per line, matched as a whole word with its capitals as written; lines starting with `#` are notes. The list stays outside the repository. Commits whose changes or message contain one of its words are refused, and so are commits under an email other than GitHub's private `…@users.noreply.github.com` one, and messages with AI co-author or session lines. `tests/test_no_personal_data.py`, part of the test suite, catches the generic kinds (home folders, private network addresses, real email addresses) for everyone.

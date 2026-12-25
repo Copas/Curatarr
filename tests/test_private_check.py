@@ -32,3 +32,10 @@ def test_the_word_list_is_read_from_outside_the_repository(tmp_path, monkeypatch
     monkeypatch.setattr(private_check, "WORDS", listed)
     assert private_check.private_words() == ["Sam", "nas01"]
     assert not str(private_check.WORDS).startswith(str(SCRIPT.parent.parent))
+
+
+def test_a_word_marked_with_a_tilde_is_refused_in_any_form():
+    for text in ("ExampleNAS", "EXAMPLENAS", "examplenas_backup", "myExampleNasPath"):
+        assert private_check.found_in(text, ["~examplenas"]) == ["examplenas"]
+    assert private_check.found_in("an example of a nas", ["~examplenas"]) == []
+    assert private_check.found_in("anything", ["~", "~ "]) == []
