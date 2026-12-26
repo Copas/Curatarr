@@ -34,7 +34,7 @@ export default {
       await go("/");
       if (!(await js("matchMedia('(pointer: coarse)').matches"))) return "touch emulation didn't take";
       const title = await js("(document.querySelector('a[href^=\"/titles/\"]') || {}).getAttribute?.('href')");
-      for (const page of ["/", "/settings", "/library/posters", title].filter(Boolean)) {
+      for (const page of ["/", "/settings", "/settings/all", "/library/posters", title].filter(Boolean)) {
         await go(page);
         const found = await js(`[...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea')]
           .map(f => [f.name || f.className, parseFloat(getComputedStyle(f).fontSize)]).filter(([, size]) => size < 16)`);

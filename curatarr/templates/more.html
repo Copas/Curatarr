@@ -12,14 +12,14 @@
 </div>
 {% if is_admin %}<h2 class="section-title">Settings</h2>
 <div class="more-list mb-4">
-  {{ row(url_for('main.settings'), 'settings', 'Integrations', 'Jellyfin, Sonarr, Radarr, household access') }}
-  {{ row(url_for('main.rules', section='acquisition'), 'library', 'Acquisition', 'What gets downloaded next') }}
-  {{ row(url_for('main.rules', section='retention'), 'shield', 'Retention', 'Cleanup rules and dry run') }}
-  {{ row(url_for('main.rules', section='household'), 'heart', 'Household choices', 'Requests, seasonal shelves, Leaving Soon, posters') }}
+  {{ row(url_for('main.settings_all'), 'search', 'All settings', 'Find any setting, and see how things stand') }}
+  {{ row(url_for('main.settings'), 'settings', 'Connections', 'Jellyfin, Sonarr, Radarr, household access') }}
+  {{ row(url_for('main.rules', section='acquisition'), 'library', 'Downloads', 'What gets downloaded next') }}
+  {{ row(url_for('main.rules', section='retention'), 'shield', 'Cleanup', 'When titles go, notice and dry run') }}
+  {{ row(url_for('main.rules', section='household'), 'heart', 'Household', 'Requests, seasonal shelves, Leaving Soon, posters') }}
   {{ row(url_for('main.rules', section='automatic'), 'progress', 'Automatic', 'Fixes and Find Favorites Curatarr does by itself') }}
   {{ row(url_for('main.chapter_settings'), 'enhance', 'Care', 'Chapters, subtitles, skip markers, dubs') }}
-  {{ row(url_for('main.operations'), 'gauge', 'Operations', 'Health, jobs and metrics') }}
-  {{ row(url_for('main.setup'), 'tools', 'Setup', 'First-run checklist') }}
+  {{ row(url_for('main.operations'), 'gauge', 'System', 'Health, errors and the setup checklist') }}
 </div>{% endif %}
 {% if signed_in_user %}<form method="post" action="{{ url_for('main.sign_out_page') }}" class="more-list"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="more-row">{{ icon('signout') }}<span><strong>Sign out</strong><small>{{ signed_in_user.name }}</small></span></button></form>{% endif %}
 {% endblock %}

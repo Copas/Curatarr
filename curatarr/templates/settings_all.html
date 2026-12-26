@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Settings · Curatarr{% endblock %}
+{% block content %}
+<header class="page-heading"><div><h1>Settings</h1><p class="text-secondary mb-0">Every setting, by page, and how things stand now.</p></div></header>
+<form method="get" class="settings-find mb-4" role="search" id="settings-find"><label class="form-label" for="settings-q">Find a setting</label><div class="d-flex gap-2"><input class="form-control" type="search" id="settings-q" name="q" value="{{ query }}" autocomplete="off" placeholder="Try &quot;subtitles&quot;, &quot;notice&quot; or &quot;roku&quot;"><button class="btn btn-primary js-hide">Find</button></div><output class="small text-secondary" for="settings-q" id="settings-found">{% if query %}{{ pages|map(attribute='entries')|map('length')|sum }} found{% endif %}</output></form>
+<div class="settings-pages" id="settings-pages">{% for page in pages %}<section class="card p-3" data-settings-page="{{ page.name|lower }}">
+  <h2 class="h5 mb-1">{{ icon(page.icon) }} <a href="{{ page.href }}">{{ page.name }}</a></h2>
+  <p class="small text-secondary mb-1">{{ page.about }}</p>
+  {% if page.now %}<p class="small mb-1{% if page.wrong %} text-warning{% endif %}"><strong>{{ page.now }}</strong></p>{% endif %}
+  <ul class="settings-list">{% for name, href, words in page.entries %}<li data-words="{{ words|lower }}"><a href="{{ href }}">{{ name }}</a></li>{% endfor %}</ul>
+</section>{% endfor %}</div>
+<p id="settings-none"{% if pages %} hidden{% endif %}>No setting matches. Try another word.</p>
+<script src="{{ url_for('static', filename='settings-find.js', v='1') }}"></script>
+{% endblock %}

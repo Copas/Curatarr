@@ -134,7 +134,7 @@ public sealed class CuratarrClient : ICuratarrClient
             return (int)response.StatusCode switch
             {
                 200 => null,
-                403 => "Curatarr refused the token. Copy the webhook token from Curatarr's Settings → Integrations.",
+                403 => "Curatarr refused the token. Copy the webhook token from Curatarr's Settings → Connections.",
                 404 => "That address answers, but not as a Curatarr new enough for this plugin.",
                 var status => $"Curatarr answered {status}.",
             };

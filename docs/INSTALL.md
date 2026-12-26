@@ -260,7 +260,7 @@ Out of the box Curatarr only answers on this PC. To use it from phones and other
 - **On the same PC:** use `host.docker.internal` instead of `localhost`, for example `http://host.docker.internal:8096` for Jellyfin, `:8989` for Sonarr and `:7878` for Radarr. Windows Firewall must allow those apps to accept connections from Docker Desktop.
 - **On another machine:** use its normal address, such as `http://media-server:8096`.
 - **Jellyfin's webhook:** from Jellyfin on the same PC, send to `http://127.0.0.1:8787/api/v1/webhook/jellyfin`. From another machine, publish the port to your network first by changing `"127.0.0.1:8787:8787"` to `"8787:8787"` in `compose.yaml` and running `docker compose up -d`.
-- **Free-space rules:** enter the disk path exactly as Sonarr or Radarr shows it, such as `D:\Media\Movies` or `\\nas\Media\Movies`. Curatarr matches drive letters and UNC paths regardless of slash style or case. Use Retention → Preview to confirm the match.
+- **Free-space rules:** enter the disk path exactly as Sonarr or Radarr shows it, such as `D:\Media\Movies` or `\\nas\Media\Movies`. Curatarr matches drive letters and UNC paths regardless of slash style or case. Use Settings → Cleanup → Preview to confirm the match.
 
 ### Chapter generation on Windows
 
@@ -304,25 +304,25 @@ Logs: `docker compose logs --tail=100 web worker`. Don't use `docker compose dow
 ## First run
 
 1. **Sign in.** Open `http://<your-server>:8787` and sign in with a Jellyfin **administrator** account. On the very first sign-in, also enter your Jellyfin server's address (unless `CURATARR_JELLYFIN_URL` is set). Do this before exposing Curatarr beyond a trusted network: until then, anyone who can reach the page could bind it to a different server.
-2. **Connect your apps.** Follow the **Setup** checklist (Settings → Setup) and add the API keys in Settings → Integrations:
+2. **Connect your apps.** Follow the **Setup** checklist (Settings → System → Setup checklist) and add the API keys in Settings → Connections:
    - **Jellyfin:** Dashboard → API Keys → **+** (default port 8096)
    - **Sonarr** (for TV): Settings → General → Security → API Key (default port 8989)
    - **Radarr** (for films): Settings → General → Security → API Key (default port 7878)
 
    Connect one or both. Titles only Jellyfin knows about are shown but never managed: Curatarr deletes and downloads only through Sonarr and Radarr.
-3. **Set up the webhook** (recommended). Curatarr's Integrations page shows these steps with your exact address and a template to copy:
+3. **Set up the webhook** (recommended). Curatarr's Settings → Connections page shows these steps with your exact address and a template to copy:
    - Jellyfin Dashboard → Plugins → Webhook → **Add Generic Destination**, URL `http://<your-server>:8787/api/v1/webhook/jellyfin`
    - Notification types **Playback Start**, **Playback Stop** and **User Data Saved**; item types **Movies**, **Episodes** and **Series**
    - Leave *Send All Properties* off and paste the template from Curatarr
-   - Add the request header `X-Curatarr-Token` with the token shown once on the Integrations page (generate a new one there if you missed it)
+   - Add the request header `X-Curatarr-Token` with the token shown once on that page (generate a new one there if you missed it)
 
    Without the webhook, the hourly sync still picks up playback, just later.
 
-   **Optional: the Curatarr plugin for Jellyfin.** With it, Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs: a film is marked Leaving Soon (deleting it again deletes it now), a show is removed through Sonarr. In Settings → Integrations, under *Curatarr plugin for Jellyfin*, click **Install in Jellyfin**. Curatarr installs it, restarts Jellyfin and sets it up when Jellyfin is back, so there's nothing to type or copy. See [jellyfin-plugin](../jellyfin-plugin/README.md).
-4. **Sync.** Click **Sync now** on Home. It runs in the background; a large library takes about a minute. Settings → Operations shows when it's done.
-5. **Review the rules.** Look over Settings → Acquisition and Settings → Retention. Every library starts in **dry run**: Curatarr goes through the whole process and records what it *would* remove in History, but deletes nothing. Turn dry run off globally or per library when you're happy.
+   **Optional: the Curatarr plugin for Jellyfin.** With it, Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs: a film is marked Leaving Soon (deleting it again deletes it now), a show is removed through Sonarr. In Settings → Connections, under *Curatarr plugin for Jellyfin*, click **Install in Jellyfin**. Curatarr installs it, restarts Jellyfin and sets it up when Jellyfin is back, so there's nothing to type or copy. See [jellyfin-plugin](../jellyfin-plugin/README.md).
+4. **Sync.** Click **Sync now** on Home. It runs in the background; a large library takes about a minute. Settings → System shows when it's done.
+5. **Review the rules.** Look over Settings → Downloads and Settings → Cleanup. Every library starts in **dry run**: Curatarr goes through the whole process and records what it *would* remove in History, but deletes nothing. Turn dry run off globally or per library when you're happy.
 6. **Look at what it finds.** The checks (problem files, wrong dubs, the wrong show, files Roku can't seek in, …) start straight away, and what they find waits on **To do** with a button to fix each one. Once you trust a kind of fix, switch it on in **Settings → Automatic** and Curatarr does it by itself from then on. Find Favorites, which adds the rest of a favourite film's series to Radarr, is there too.
-7. **Optional:** switch on chapters per library in Settings → Care, allow household members in Settings → Integrations → Household access, connect Seerr on the same page, and look over Settings → Household choices (requests, import lists, seasonal shelves).
+7. **Optional:** switch on chapters per library in Settings → Care, allow household members in Settings → Connections → Household access, connect Seerr on the same page, and look over Settings → Household (requests, import lists, seasonal shelves).
 
 ---
 

@@ -53,6 +53,18 @@ KINDS = {
     "downloads": "Blocklist downloads that finished but can't be imported, and "
     "search for another release",
 }
+SHORT = {  # the same, in a few words (Settings' list)
+    "files": "Replace problem files",
+    "dubs": "Replace films with no English audio",
+    "no_english": "Delete films with no English copy",
+    "wrong_show": "Replace another show's files",
+    "missing": "Search for missing always-keep episodes",
+    "misfiled": "Move misfiled episodes",
+    "default_audio": "Make the right audio the default",
+    "seek": "Rebuild files Roku can't seek in",
+    "favourites": "Find Favorites",
+    "downloads": "Blocklist downloads that can't import",
+}
 # The first two were Enhance options before this page existed; they stay there.
 ENHANCE_OPTION = {
     "files": "file_replace_automatically",

@@ -9,7 +9,7 @@
   <div class="setting"><label class="form-check form-switch"><input class="form-check-input" type="checkbox" switch role="switch" name="{{ name }}"{% if on %} checked{% endif %}><span class="form-check-label">{{ label }}</span></label>{% if help %}<div class="form-text">{{ help }}</div>{% endif %}</div>
 {% endmacro %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow">Manage · Global defaults</div><h1>Household choices</h1>
+<header class="page-heading"><div><h1>Household</h1>
 <p class="text-secondary mb-0">What people ask for, rewatch and save for a time of year changes what cleanup picks, and what Curatarr puts in Jellyfin for everyone. These apply to every library.</p></div></header>
 <form method="post" class="settings-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 

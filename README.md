@@ -135,7 +135,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 |---|---|---|
 | [Leaving Soon](docs/FEATURES.md#cleanup-is-driven-by-free-space) | Titles about to go count down on their poster, home-screen card and backdrop in Jellyfin, and gather in a Leaving Soon collection. Playing any of it saves it. | **On** |
 | [Free-space cleanup](docs/FEATURES.md#cleanup-is-driven-by-free-space) | When a disk runs low, the titles nobody has touched for longest go first, only as many as needed. | Set a disk to watch |
-| [Household choices](docs/FEATURES.md#what-the-households-choices-change) | Seerr requests stay until whoever asked has watched; favourites and rewatches go to the back of the line; what an import list added goes first. | **On** |
+| [Household settings](docs/FEATURES.md#what-the-households-choices-change) | Seerr requests stay until whoever asked has watched; favourites and rewatches go to the back of the line; what an import list added goes first. | **On** |
 | [Seasonal shelves](docs/FEATURES.md#what-the-households-choices-change) | Halloween films stay through October, Christmas ones through December; optionally they come back for their season. | **On** (return: Off) |
 | [Leave after watched](docs/FEATURES.md#leave-after-watched-and-never-compress) | One last watch, then it goes: Leaving Soon starts once it's been watched. Also settable from a remote through the API. | Per title |
 | [Compression first](docs/FEATURES.md#compression-first) | While Tdarr or another transcoder still has work queued, low space waits for it instead of marking titles Leaving Soon. | Off |

@@ -529,6 +529,21 @@
     .table-stack td[colspan] { padding: .5rem 0; }
   }
 
+  /* Settings: every setting under its page, and the one a link points at */
+  .settings-find { max-width: 32rem; }
+  .settings-pages {
+    columns: 19rem; column-gap: 1rem;
+    > section { break-inside: avoid; margin-bottom: 1rem; }
+  }
+  .settings-list {
+    list-style: none; margin: .4rem 0 0; padding: 0;
+    a { display: block; padding: .3rem 0; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  }
+  .settings-pages [hidden] { display: none; }
+  .rule-field { scroll-margin-top: 5rem; }
+  .rule-field:target { outline: 2px solid var(--app-accent); outline-offset: .4rem; border-radius: .4rem; }
+
   /* Library: its filters, the tick on a poster, and the bar for ticked titles */
   .library-filters {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem .75rem; align-items: end;

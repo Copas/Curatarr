@@ -82,9 +82,9 @@ def test_preview_flags_disks_it_cannot_measure(app, client, monkeypatch, tmp_pat
     assert "Could not measure the disk for: Movies" in page
 
 
-def test_preview_page_sits_under_retention(app, client):
+def test_preview_page_sits_under_cleanup(app, client):
     page = client.get("/cleanup-preview").text
-    assert 'href="/rules/retention" aria-current="page">Retention<' in page
+    assert 'href="/rules/retention" aria-current="page">Cleanup<' in page
     assert "Preview" in page
     retention = client.get("/rules/retention").text
     assert "Preview what free-space cleanup would pick" in retention

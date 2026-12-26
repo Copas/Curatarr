@@ -625,6 +625,7 @@ NAV_SECTIONS = {
     "main.history": "history",
     "main.history_detail": "history",
     "main.settings": "settings",
+    "main.settings_all": "settings",
     "main.setup": "settings",
     "main.library_policy": "settings",
     "main.cleanup_preview": "settings",
@@ -1140,7 +1141,7 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 "detail": " · ".join(
                     f"{k.title()}: {status['integrations'][k]}" for k in unhealthy
                 )
-                + ". Check the connection in Settings → Integrations",
+                + ". Check the connection in Settings → Connections",
                 "href": url_for("main.settings"),
             },
         )
@@ -1425,6 +1426,18 @@ def demo_simulate():
         abort(400)
     flash(f"Simulated: {choice.replace('_', ' ')}", "success")
     return redirect(url_for("main.overview"))
+
+
+@bp.get("/settings/all")
+def settings_all():
+    """Settings' front page: every setting, found by name."""
+    from . import settings_index
+
+    pages = settings_index.pages()
+    query = request.args.get("q", "").strip()
+    if query:
+        pages = settings_index.find(pages, query)
+    return render_template("settings_all.html", pages=pages, query=query)
 
 
 @bp.route("/settings", methods=["GET", "POST"])
@@ -2274,24 +2287,30 @@ POLICY_FIELDS = {
         "Always keep for each show",
         ["first_n_episodes", "season_1", "entire_series"],
     ),
-    "minimum_episodes": ('N for "First N episodes"', "number"),
-    "acquisition_threshold": ("Completed episodes before acquiring", "number"),
+    "minimum_episodes": ('How many episodes, for "First N episodes"', "number"),
+    "acquisition_threshold": (
+        "Episodes finished before the next are downloaded",
+        "number",
+    ),
     "keep_one_season_ahead": ("Keep one season ahead", ["true", "false"]),
     "fill_minimum_footprint": (
         "Download always-keep episodes that are missing",
         ["true", "false"],
     ),
     "manage_specials": ("Manage Specials / Season 0", ["true", "false"]),
-    "grace_days": ("New-media grace days", "number"),
+    "grace_days": ("Days a new title is safe from cleanup", "number"),
     "inactivity_cleanup": (
         "Clean up unwatched titles even when space is fine",
         ["true", "false"],
     ),
     "tv_inactivity_days": ("TV counts as unwatched after (days)", "number"),
     "movie_inactivity_days": ("Movies count as unwatched after (days)", "number"),
-    "meaningful_threshold": ("Meaningful TV watch (episodes)", "number"),
+    "meaningful_threshold": (
+        "Finished episodes for a show to count as watched",
+        "number",
+    ),
     "purge_strategy": (
-        "Purge strategy",
+        "What goes first (purge strategy)",
         ["oldest_unwatched_first", "oldest_watched_nonfavorite_first", "weighted"],
     ),
     "review_mode": ("Review mode", MODES),
@@ -2306,7 +2325,7 @@ POLICY_FIELDS = {
     "high_water_bytes": ("Size limit: start cleanup above", "size"),
     "low_water_bytes": ("Size limit: clean down to", "size"),
     "free_space_enabled": ("Free-space enforcement", ["true", "false"]),
-    "disk_path": ("Arr-side disk path", "text"),
+    "disk_path": ("Disk path, as Sonarr and Radarr see it", "text"),
     "low_free_percent": (
         "Low free-space threshold % (clean up back to this)",
         "number",
@@ -2323,7 +2342,7 @@ POLICY_FIELDS = {
 }
 RULE_SECTIONS = {
     "acquisition": (
-        "Acquisition rules",
+        "Downloads",
         [
             "minimum_mode",
             "minimum_episodes",
@@ -2335,7 +2354,7 @@ RULE_SECTIONS = {
         ],
     ),
     "retention": (
-        "Retention rules",
+        "Cleanup",
         [
             key
             for key in POLICY_FIELDS

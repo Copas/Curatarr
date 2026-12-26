@@ -13,7 +13,7 @@ place to look.
 Only films, only in the libraries chosen (all film libraries to start).
 Films are never picked while held for a request or a season, while
 favourited, with Never Purge on, or for a while after someone chose to keep
-one. Settings → Household choices, off by default.
+one. Settings → Household, off by default.
 """
 
 from datetime import timedelta

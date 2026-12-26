@@ -43,7 +43,7 @@ https://raw.githubusercontent.com/Copas/Curatarr/main/jellyfin-plugin/manifest.j
 install **Curatarr** from the catalogue, restart Jellyfin, then under **Dashboard → Plugins → Curatarr** enter:
 
 - **Curatarr address**: as the Jellyfin server reaches it, e.g. `http://127.0.0.1:8787`.
-- **Webhook token**: the one in Curatarr's Settings → Integrations (the same token the Webhook plugin sends).
+- **Webhook token**: the one in Curatarr's Settings → Connections (the same token the Webhook plugin sends).
 - **Test** checks both before you save.
 
 Either way, updates come through Jellyfin's plugin catalogue.

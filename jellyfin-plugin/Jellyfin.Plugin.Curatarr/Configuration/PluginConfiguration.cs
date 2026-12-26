@@ -13,7 +13,7 @@ public class PluginConfiguration : BasePluginConfiguration
     public string CuratarrUrl { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the webhook token from Curatarr's Settings → Integrations.
+    /// Gets or sets the webhook token from Curatarr's Settings → Connections.
     /// </summary>
     public string Token { get; set; } = string.Empty;
 
