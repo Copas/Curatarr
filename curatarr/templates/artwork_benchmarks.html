@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Benchmarks · Posters · Curatarr{% endblock %}
+{% block title %}Benchmarks · Pictures · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow"><a href="{{ url_for('main.custom_posters_page') }}">Posters</a></div><h1>Benchmarks</h1><p class="text-secondary mb-0">Ask each engine for the same made-up films, then compare: what the checks measured, your scores, and blind A/B choices. Choose the best for each picture type under <a href="{{ url_for('main.artwork_workers') }}">Workers</a>, or here.</p></div>{% if results %}<a class="btn btn-primary" href="{{ url_for('main.artwork_benchmark_compare', run=run.id) }}">Compare blind</a>{% endif %}</header>
+<header class="page-heading"><div><div class="eyebrow">Pictures</div><h1>Benchmarks</h1><p class="text-secondary mb-0">Ask each engine for the same made-up films, then compare: what the checks measured, your scores, and blind A/B choices. Choose the best for each picture type under <a href="{{ url_for('main.artwork_workers') }}">Workers</a>, or here.</p></div>{% if results %}<a class="btn btn-primary" href="{{ url_for('main.artwork_benchmark_compare', run=run.id) }}">Compare blind</a>{% endif %}</header>
 {% set here = 'main.artwork_benchmarks' %}{% include '_posters_nav.html' %}
 <form method="post" action="{{ url_for('main.artwork_benchmark_start') }}" class="card p-3 mb-4"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><h2 class="h5">New run</h2>
   {% if not engines %}<p class="text-warning">No worker has reported any engines yet.</p>{% endif %}

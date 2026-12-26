@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Jobs · Posters · Curatarr{% endblock %}
+{% block title %}Jobs · Pictures · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow"><a href="{{ url_for('main.custom_posters_page') }}">Posters</a></div><h1>Artwork jobs</h1><p class="text-secondary mb-0">Pictures being made, and those made. This page keeps itself up to date.</p></div><a class="btn btn-primary" href="{{ url_for('main.artwork_generate') }}">Generate</a></header>
+<header class="page-heading"><div><div class="eyebrow">Pictures</div><h1>Artwork jobs</h1><p class="text-secondary mb-0">Pictures being made, and those made. This page keeps itself up to date.</p></div><a class="btn btn-primary" href="{{ url_for('main.artwork_generate') }}">Generate</a></header>
 {% set here = 'main.artwork_jobs' %}{% include '_posters_nav.html' %}
 {% include '_artwork_status.html' %}
 {% if waiting %}{% from '_confirm.html' import confirm_submit %}<form method="post" action="{{ url_for('main.artwork_jobs_cancel_waiting') }}" class="mb-3" data-async data-redraw="row"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ confirm_submit('Cancel all waiting (' ~ waiting ~ ')', 'Cancel every job that\'s waiting or being made? Pictures already waiting for review stay.', 'Cancel them all', tip='Stops every job not finished yet, on every page.') }}</form>{% endif %}

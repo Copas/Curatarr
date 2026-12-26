@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% from '_confirm.html' import confirm_submit %}
-{% block title %}Looks · Posters · Curatarr{% endblock %}
+{% block title %}Looks · Pictures · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow"><a href="{{ url_for('main.custom_posters_page') }}">Posters</a></div><h1>Looks</h1><p class="text-secondary mb-0">The settings that steer the pictures: the words, the reference photos, the engine. Generate and Batches start from the default look every time, and their <em>Restore the default</em> button puts it back after any change. Save other looks by name to try on a few titles, and make the one that works the default.</p></div></header>
+<header class="page-heading"><div><div class="eyebrow">Pictures</div><h1>Looks</h1><p class="text-secondary mb-0">The settings that steer the pictures: the words, the reference photos, the engine. Generate and Batches start from the default look every time, and their <em>Restore the default</em> button puts it back after any change. Save other looks by name to try on a few titles, and make the one that works the default.</p></div></header>
 {% set here = 'main.artwork_looks' %}{% include '_posters_nav.html' %}
 {% macro details(look) %}<p class="mb-1">{{ look.style }}</p>
   <div class="text-secondary small">{{ engine_label(look.engine) }} · {{ approaches.get(look.approach, look.approach) }}{% if look.photos %} · {{ look.photos }}{% if look.cast %} ({{ look.cast|join(', ') }}){% endif %}{% endif %}{% if look.originals %} · original art as a reference{% endif %}{% if look.external_ok %} · photos may go to an outside service{% endif %}{% if look.saved_at %} · saved {{ look.saved_at[:16]|replace('T', ' ') }}{% if look.by %} by {{ look.by }}{% endif %}{% endif %}</div>{% endmacro %}

@@ -60,11 +60,15 @@ def setup(args) -> int:
         or (
             sys.stdin.readline().strip()
             if args.token_stdin
-            else getpass.getpass("The worker's token (from Posters → Workers): ")
+            else getpass.getpass(
+                "The worker's token (from Pictures → Looks and engines → Workers): "
+            )
         )
     )
     if not token.startswith("cwk_"):
-        print("That isn't a worker token: copy it from Posters → Workers.")
+        print(
+            "That isn't a worker token: copy it from Pictures → Looks and engines → Workers."
+        )
         return 2
     comfy = _find_comfy(args.comfyui)
     backends = config["backends"]
@@ -266,7 +270,7 @@ def make_test_people(args) -> int:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="curatarr-artwork-worker",
-        description="Makes the pictures Curatarr's Posters → Generate asks for.",
+        description="Makes the pictures Curatarr's Pictures → Make asks for.",
     )
     parser.add_argument("--config", help="settings file (default: ~/.config/…)")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -275,7 +279,10 @@ def main(argv=None) -> int:
     p.add_argument("--name", help="(the name is set in Curatarr)")
     p.add_argument("--comfyui", help="ComfyUI's folder")
     p.add_argument("--no-codex", action="store_true", help="don't offer Codex")
-    p.add_argument("--token", help="the worker's token, from Posters → Workers")
+    p.add_argument(
+        "--token",
+        help="the worker's token, from Pictures → Looks and engines → Workers",
+    )
     p.add_argument(
         "--token-stdin", action="store_true", help="read the token from stdin"
     )

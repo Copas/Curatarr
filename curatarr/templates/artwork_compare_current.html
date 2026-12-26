@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Compare · Posters · Curatarr{% endblock %}
+{% block title %}Compare · Pictures · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow"><a href="{{ url_for('main.custom_posters_page') }}">Posters</a></div><h1>Which do you like better?</h1><p class="text-secondary mb-0">A title's picture as it is now, and one a worker made for the same title, in random order. Which is which is shown after you choose. Nothing changes in Jellyfin here.</p></div></header>
+<header class="page-heading"><div><div class="eyebrow">Pictures</div><h1>Which do you like better?</h1><p class="text-secondary mb-0">A title's picture as it is now, and one a worker made for the same title, in random order. Which is which is shown after you choose. Nothing changes in Jellyfin here.</p></div></header>
 {% set here = 'main.artwork_compare' %}{% include '_posters_nav.html' %}
 {% if matchup %}{% set c, current, new_left = matchup %}{% set job = c.image.job %}
 <p class="mb-2"><strong>{{ job.media|labelled }}</strong>: its {{ kind_names[c.image.kind] }} · {{ remaining }} left to compare</p>

@@ -12,7 +12,7 @@
   {% if theme %}<meta name="theme-color" content="{{ '#172431' if theme == 'dark' else '#ffffff' }}">{% else %}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#172431" media="(prefers-color-scheme: dark)">{% endif %}
   <link href="{{ url_for('static', filename='ui.css', v='6') }}" rel="stylesheet">
-  <link href="{{ url_for('static', filename='style.css', v='72') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='style.css', v='73') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='swap.js', v='3') }}"></script>
   <script src="{{ url_for('static', filename='notes.js', v='2') }}"></script>
 </head>
@@ -37,7 +37,7 @@
     {% if show_app %}
     {# (section, icon, label, address): the sidebar's, and the phone's tab bar's first ones. #}
     {% set primary = [('home', 'overview', 'Home', url_for('main.overview')), ('todo', 'review', 'To do', url_for('main.todo_list')), ('library', 'library', 'Library', url_for('main.titles'))] %}
-    {% if is_admin %}{% set primary = primary + [('pictures', 'star', 'Pictures', url_for('main.custom_posters_page')), ('care', 'enhance', 'Care', url_for('main.chapter_maintenance')), ('history', 'activity', 'History', url_for('main.history')), ('settings', 'settings', 'Settings', url_for('main.settings'))] %}{% endif %}
+    {% if is_admin %}{% set primary = primary + [('pictures', 'star', 'Pictures', url_for('main.custom_posters_gallery')), ('care', 'enhance', 'Care', url_for('main.chapter_maintenance')), ('history', 'activity', 'History', url_for('main.history')), ('settings', 'settings', 'Settings', url_for('main.settings'))] %}{% endif %}
     <form class="header-search" method="get" action="{{ url_for('main.search') }}" role="search"><label class="visually-hidden" for="header-q">Search titles and what was said</label>{{ icon('search', 16) }}<input id="header-q" name="q" type="search" placeholder="Search" value="{{ request.args.get('q', '') if request.endpoint == 'main.search' else '' }}"></form>
     <div class="app-nav-desktop">
       {% for key, icon_name, label, href in primary %}<a class="app-nav-link{% if nav_section == key %} active{% endif %}" href="{{ href }}"{% if nav_section == key %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ label }}</span>{% if key == 'todo' and nav_counts.todo %}<span class="nav-badge">{{ nav_counts.todo|commas }}</span>{% endif %}</a>{% endfor %}

@@ -1,7 +1,7 @@
 """Custom posters: a picture someone chose for a title, with the original kept.
 
 A poster can be uploaded on a title's page, or picked up from an import
-folder (Library → Posters): every couple of minutes Curatarr looks there for
+folder (Pictures): every couple of minutes Curatarr looks there for
 new pictures, matches each file's name to a title and puts it on in Jellyfin.
 Names like ``The Big Lebowski (1998).jpg``, ``the-big-lebowski-1998.png`` or
 ``08_the-big-lebowski.jpg`` (a leading number is ignored) all work; the year
@@ -1349,6 +1349,20 @@ def showcase(sort: str = "newest", groups=None) -> list[dict]:
         for group in [tile, *tile["extras"]]:
             card["pictures"].setdefault(group["kind"], group["image"])
     return list(cards.values())
+
+
+def seen_by(groups, user_id) -> list[dict]:
+    """gallery_groups with only the pictures this account sees in Jellyfin:
+    of each type, its own, or else the one everyone sees."""
+    chosen: dict[tuple, dict] = {}
+    for tile in groups:
+        for group in [tile, *tile["extras"]]:
+            own = any(p.jellyfin_user_id == user_id for p in group["posters"])
+            shared = any(p.jellyfin_user_id is None for p in group["posters"])
+            key = (group["media"].id, group["kind"])
+            if own or (shared and key not in chosen):
+                chosen[key] = {**group, "extras": [], "latest": tile["latest"]}
+    return list(chosen.values())
 
 
 def versions(groups) -> dict[str, dict[str, list[dict]]]:

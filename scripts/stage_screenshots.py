@@ -6,21 +6,27 @@ and `worker --once`:
     CURATARR_DEMO_MODE=true DATABASE_URL=sqlite:////tmp/demo.db \\
         .venv/bin/python scripts/stage_screenshots.py
 
-It gives some demo titles made-up names, keeps a short review queue (one
+It gives some demo titles made-up names, puts a made-up poster on a few (the
+Pictures page), keeps a short review queue (one
 Leaving Soon, one to review, one only recommended), and adds one example of
 each kind of problem: subtitles burned into the picture, a file cut short
 being replaced, a split film with no better copy, a film with no English
 audio, and a namesake show filed under a series. Then capture the pages at
 1280 px wide (docs/DEVELOPMENT.md, Screenshots).
+
+With `--library` (on another fresh demo database) it adds a made-up library
+instead, with invented counts, for the Care and Fun facts pictures.
 """
 
 import base64
 import colorsys
+import random
+import sys
 import zlib
 from datetime import timedelta
 from io import BytesIO
 
-from curatarr import create_app, db
+from curatarr import create_app, custom_posters, db
 from curatarr.models import (
     AppSetting,
     ChapterState,
@@ -30,7 +36,7 @@ from curatarr.models import (
     PurgeCandidate,
     utcnow,
 )
-from curatarr.services import set_setting
+from curatarr.services import set_setting, setting
 
 SHOWS = {
     "Demo Series 01": "Harbor Lights",  # the demo's missing always-keep episode
@@ -50,6 +56,42 @@ FILMS = {
     "Demo Movie 17": "The Body Double",
     "Demo Movie 21": "The Ninth Life",
 }
+
+# Films with a poster made for them, for the Pictures page.
+PICTURED = {
+    "Demo Movie 22": "Paper Lanterns",
+    "Demo Movie 23": "Cinder Street",
+    "Demo Movie 24": "Blue Hour Motel",
+    "Demo Movie 25": "Moth Season",
+    "Demo Movie 26": "Second Harvest",
+    "Demo Movie 27": "The Salt Road",
+    "Demo Movie 28": "Northbound Ferry",
+    "Demo Movie 29": "A Quiet Orbit",
+}
+
+
+def _made_poster(title: str, turn: float = 0.45) -> bytes:
+    """Another take on a title, as if made for it: two people at dusk."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    hue = ((zlib.crc32(title.encode()) % 360) / 360 + turn) % 1
+    image = Image.new("RGB", (600, 900))
+    draw = ImageDraw.Draw(image)
+    for y in range(900):
+        shade = colorsys.hsv_to_rgb((hue + y / 6000) % 1, 0.7, 0.2 + 0.7 * y / 900)
+        draw.line((0, y, 600, y), fill=tuple(round(c * 255) for c in shade))
+    draw.ellipse((150, 300, 450, 600), fill="#FFE9C4")
+    draw.rectangle((0, 780, 600, 900), fill="#101418")
+    for x, tall in ((235, 250), (365, 220)):
+        top = 800 - tall
+        draw.ellipse((x - 26, top, x + 26, top + 56), fill="#101418")
+        draw.rounded_rectangle((x - 45, top + 60, x + 45, 860), 30, fill="#101418")
+    font = ImageFont.truetype("DejaVuSans-Bold.ttf", 50)
+    for n, word in enumerate(title.upper().split()):
+        draw.text((36, 36 + 58 * n), word, font=font, fill="#FFFFFF")
+    out = BytesIO()
+    image.save(out, format="JPEG", quality=90)
+    return out.getvalue()
 
 
 def _poster(title: str) -> bytes:
@@ -122,6 +164,18 @@ def stage():
     for old, new in LIBRARIES.items():
         db.session.query(Library).filter_by(name=old).one().name = new
     named = {new: _media(old, new) for old, new in {**SHOWS, **FILMS}.items()}
+
+    pictured = [_media(old, new) for old, new in PICTURED.items()]
+    db.session.commit()
+    for media in pictured:
+        custom_posters.apply(media, _made_poster(media.title), "Uploaded")
+    for user_id in list(setting("jellyfin_user_names", {}) or {})[:1]:
+        custom_posters.apply(
+            pictured[0],
+            _made_poster(pictured[0].title, 0.75),
+            "Uploaded",
+            user_id=user_id,
+        )
 
     # The review queue: three titles, one in each state.
     db.session.query(PurgeCandidate).delete()
@@ -217,9 +271,130 @@ def stage():
     print("Staged:", ", ".join(sorted(named)))
 
 
+LIBRARY_FILMS = [
+    "Bake-Off Brothers",
+    "Rooftop Rhapsody",
+    "A Very Loud Wedding",
+    "Wolf Moon",
+    "Saltmarsh",
+    "Silver Spoon Society",
+    "Velvet Hour",
+    "The Getaway Car",
+    "Night Crawl",
+    "Northbound",
+    "Backyard Astronauts",
+    "The Tin Orchard",
+    "Last Bus to Marlow",
+    "Glass Harbor",
+]
+LIBRARY_SHOWS = [
+    "The Understudy",
+    "Copper Creek",
+    "The Penny Pinchers",
+    "Dead Reckoning Bay",
+    "Ghost Town Diner",
+    "Wildwood",
+    "Brass & Bones",
+    "Paper Kites",
+    "Night Desk",
+    "Fern Hollow",
+]
+
+
+def stage_library():
+    """Films and shows with invented chapters, subtitles and transcripts."""
+    pick = random.Random(7)
+    now = utcnow()
+    for old, new in LIBRARIES.items():
+        db.session.query(Library).filter_by(name=old).one().name = new
+    db.session.query(PurgeCandidate).delete()
+    films = db.session.query(Library).filter_by(name="Movies").one()
+    shows = db.session.query(Library).filter_by(name="Shows").one()
+
+    def file(media, temper, minutes, season=None, episode=None):
+        kind = "episode" if season else "movie_file"
+        part = MediaPart(
+            media_identity_id=media.id,
+            kind=kind,
+            season_number=season,
+            episode_number=episode,
+            has_file=True,
+            size_bytes=minutes * 25_000_000,
+            file_path=f"/media/{media.title}/{season or 0}-{episode or 0}.mkv",
+        )
+        db.session.add(part)
+        db.session.flush()
+        chapters = pick.choices(
+            ("existing", "generated_semantic", "not_processed"), (52, 32, 16)
+        )[0]
+        hours = minutes / 60
+        words = round(minutes * pick.randint(85, 150))
+        swears = round(temper * hours * pick.uniform(0.85, 1.15))
+        db.session.add(
+            ChapterState(
+                media_part_id=part.id,
+                media_identity_id=media.id,
+                chapter_status=chapters,
+                duration_seconds=minutes * 60,
+                subtitle_status=pick.choices(("existing", "generated"), (90, 10))[0],
+                recap_checked_at=now,
+                markers_checked_at=now if pick.random() < 0.7 else None,
+                recap_end=48 if season and pick.random() < 0.3 else None,
+                preview_end=1300 if season and pick.random() < 0.25 else None,
+                markers_hidden=[{}] if season and pick.random() < 0.2 else None,
+                talk_stats={
+                    "language": "en",
+                    "words": words,
+                    "swears": swears,
+                    "f_words": round(swears * 0.4),
+                    "love": round(hours * pick.uniform(0, 4)),
+                    "polite": round(hours * pick.uniform(4, 40)),
+                    "panic": round(hours * pick.uniform(2, 30)),
+                    "violent": round(hours * pick.uniform(2, 60)),
+                    "questions": round(words / pick.randint(25, 60)),
+                    "exclaims": round(words / pick.randint(60, 200)),
+                    "speech": round(minutes * 60 * 0.6),
+                    "vocab_windows": words // 1000,
+                    "vocab_sum": (words // 1000) * pick.randint(330, 460),
+                    "first_word": pick.randint(2, 240),
+                    "longest_silence": pick.randint(40, 660),
+                    "longest_talk": pick.randint(60, 900),
+                },
+            )
+        )
+
+    for library, kind, names in (
+        (films, "movie", LIBRARY_FILMS),
+        (shows, "series", LIBRARY_SHOWS),
+    ):
+        for n, title in enumerate(names):
+            media = MediaIdentity(
+                library_id=library.id,
+                media_type=kind,
+                title=title,
+                jellyfin_id=f"demo-library-{kind}-{n}",
+            )
+            db.session.add(media)
+            db.session.flush()
+            temper = 0 if 5 <= n < 10 else max(4, 110 - 9 * n - (kind == "series") * 75)
+            if kind == "movie":
+                file(media, temper, pick.randint(85, 140))
+            else:
+                for at in range(60):
+                    file(media, temper, 45, season=1 + at // 12, episode=1 + at % 12)
+    db.session.commit()
+    print(
+        "Staged a library of",
+        len(LIBRARY_FILMS),
+        "films and",
+        len(LIBRARY_SHOWS),
+        "shows",
+    )
+
+
 if __name__ == "__main__":
     app = create_app()
     if not app.config["DEMO_MODE"]:
         raise SystemExit("Demo mode only: set CURATARR_DEMO_MODE=true.")
     with app.app_context():
-        stage()
+        stage_library() if "--library" in sys.argv[1:] else stage()

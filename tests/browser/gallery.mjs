@@ -18,6 +18,7 @@ const state = `(() => {
   const original = d.querySelector('.gallery-pane-original'), made = d.querySelector('.gallery-pane-made');
   return { open: d.open, mode: stage.dataset.mode, original: original.checkVisibility(), made: made.checkVisibility(),
     clip: getComputedStyle(made).clipPath, wipe: !d.querySelector('.gallery-wipe').hidden,
+    change: d.querySelector('a[data-change]').checkVisibility() && d.querySelector('a[data-change]').getAttribute('href'),
     compare: !d.querySelector('.gallery-modes button').disabled, caption: d.querySelector('.gallery-viewer-caption').textContent,
     help: !d.querySelector('.gallery-viewer-keys').hidden };
 })()`;
@@ -29,7 +30,7 @@ const check = {
     await js(`(() => {
       try { localStorage.removeItem('curatarr.gallery.compare'); } catch {}
       const strip = curatarrSwap.element(\`<div class="gallery-strip gallery-strip-primary" data-spatial>
-        <button type="button" class="picture-wall-open" id="g1" data-nav data-full="/static/logo.svg" data-original="/static/wordmark.svg" data-alt="Heat, its poster" data-who="Made for Sam">one</button>
+        <button type="button" class="picture-wall-open" id="g1" data-nav data-full="/static/logo.svg" data-original="/static/wordmark.svg" data-change="/titles/heat#poster" data-alt="Heat, its poster" data-who="Made for Sam">one</button>
         <button type="button" class="picture-wall-open" id="g2" data-nav data-full="/static/wordmark.svg" data-alt="Heat, its original poster">two</button>
         <button type="button" class="picture-wall-open" id="g3" data-nav data-full="/static/logo.svg?x" data-original="/static/no-such-picture.svg" data-alt="Ronin, its poster">three</button>
       </div>\`);
@@ -43,7 +44,7 @@ const check = {
     await clickAt(send, js, "#g1");
     await sleep(300);
     const single = await js(state);
-    if (!single.open || single.mode !== "single" || single.original || !single.made || !single.compare) return { single };
+    if (!single.open || single.mode !== "single" || single.original || !single.made || !single.compare || single.change !== '/titles/heat#poster') return { single };
     await key(send, "c");
     const side = await js(state);
     if (side.mode !== "side" || !side.original || !side.made || side.wipe) return { side };
@@ -52,7 +53,7 @@ const check = {
     if (wipe.mode !== "wipe" || !wipe.original || !wipe.wipe || !/inset/.test(wipe.clip)) return { wipe };
     await key(send, "ArrowRight"); // the original itself: nothing to compare it with
     const plain = await js(state);
-    if (plain.mode !== "single" || plain.compare || plain.original) return { plain };
+    if (plain.mode !== "single" || plain.compare || plain.original || plain.change) return { plain };
     await key(send, "ArrowRight"); // an original that can't be found
     await sleep(600);
     const lost = await js(state);

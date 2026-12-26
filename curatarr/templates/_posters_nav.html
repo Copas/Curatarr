@@ -1,3 +1,11 @@
-{# Library → Posters' own pages. Needs `here` (this page's endpoint). #}
-{% set sections = [('main.custom_posters_page', 'Artwork'), ('main.custom_posters_gallery', 'Gallery'), ('main.artwork_generate', 'Generate'), ('main.artwork_looks', 'Looks'), ('main.artwork_jobs', 'Jobs'), ('main.artwork_review', 'Review'), ('main.artwork_compare', 'Compare'), ('main.artwork_batches', 'Batches'), ('main.artwork_workers', 'Workers'), ('main.artwork_benchmarks', 'Benchmarks')] %}
-<nav class="section-nav posters-nav" aria-label="Posters pages">{% for endpoint, label in sections %}<a href="{{ url_for(endpoint) }}"{% if endpoint == here %} aria-current="page"{% endif %}>{{ label }}{% if endpoint == 'main.artwork_review' and overview is defined and overview.review %} <span class="badge text-bg-warning">{{ overview.review }}</span>{% endif %}</a>{% endfor %}</nav>
+{# Pictures' own pages, in five groups; a group with several has them under it.
+   Needs `here` (this page's endpoint). #}
+{% set groups_ = [
+  ('Your pictures', [('main.custom_posters_gallery', 'Your pictures')]),
+  ('Make', [('main.artwork_generate', 'Choose titles'), ('main.artwork_batches', 'Whole library')]),
+  ('In progress', [('main.artwork_review', 'To approve'), ('main.artwork_jobs', 'Jobs'), ('main.artwork_compare', 'Which is better?')]),
+  ('Looks and engines', [('main.artwork_looks', 'Looks'), ('main.artwork_workers', 'Workers'), ('main.artwork_benchmarks', 'Benchmarks')]),
+  ('Setup', [('main.custom_posters_page', 'Setup')])] %}
+{% macro waiting(endpoint) %}{% if endpoint == 'main.artwork_review' and overview is defined and overview.review %} <span class="badge text-bg-warning">{{ overview.review }}</span>{% endif %}{% endmacro %}
+<nav class="section-nav posters-nav" aria-label="Pictures pages">{% for label, pages in groups_ %}<a href="{{ url_for(pages[0][0]) }}"{% if here in pages|map(attribute=0) %} aria-current="{{ 'page' if here == pages[0][0] else 'true' }}"{% endif %}>{{ label }}{{ waiting(pages[0][0]) }}</a>{% endfor %}</nav>
+{% for _label, pages in groups_ if pages|length > 1 and here in pages|map(attribute=0) %}<nav class="chip-row mb-4" aria-label="{{ _label }}">{% for endpoint, label in pages %}<a class="chip-link{% if endpoint == here %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if endpoint == here %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endfor %}

@@ -83,7 +83,7 @@ def test_phone_tab_bar_and_more_page(app, client):
         "/",
         "/todo",
         "/titles",
-        "/library/posters",
+        "/library/posters/gallery",
         "/more",
     ]
     assert [href for active, href in tabs if active] == ["/todo"]

@@ -1,4 +1,4 @@
-"""Library → Posters, a title's custom poster (custom_posters.py), and the
+"""Pictures, a title's custom poster (custom_posters.py), and the
 list the Curatarr plugin for Jellyfin reads to show an account its own."""
 
 import hmac
@@ -53,12 +53,21 @@ def _accounts():
 def custom_posters_gallery():
     """Every title's custom pictures, laid out to show people: each title's
     set, every picture of one type on its own, or each beside the original."""
-    view = request.args.get("view", "sets")
-    if view not in GALLERY_VIEWS:
-        view = "sets"
     sort = _sort()
     groups = custom_posters.gallery_groups(sort)
+    accounts = _accounts()
+    seen_by = request.args.get("as", "")
+    if seen_by not in dict(accounts):
+        seen_by = ""
+    if seen_by:
+        groups = custom_posters.seen_by(groups, seen_by)
     cards = custom_posters.showcase(sort, groups)
+    have = {kind for card in cards for kind in card["pictures"]}
+    view = request.args.get("view")
+    if view not in GALLERY_VIEWS:  # the first type there is any of
+        view = next(
+            (v for v, (_l, k, _n) in GALLERY_VIEWS.items() if k in have), "sets"
+        )
     kind = GALLERY_VIEWS[view][1]
     compare = view == "compare"
     if compare:
@@ -74,7 +83,13 @@ def custom_posters_gallery():
         cards=cards,
         versions=custom_posters.versions(groups),
         view=view,
-        views=GALLERY_VIEWS,
+        views={
+            key: found
+            for key, found in GALLERY_VIEWS.items()
+            if found[1] is None or found[1] in have or key == view
+        },
+        accounts=accounts,
+        seen_by=seen_by,
         kind=kind,
         compare=compare,
         pieces=PIECE_NAMES,
@@ -159,10 +174,12 @@ GALLERY_KINDS = ("Primary", "Backdrop", "Thumb", "Logo", "Banner")
 TYPE_NAMES = PIECE_NAMES | {"Logo": "Logo"}
 # view -> (tab, the picture type shown alone (None: each title's set), its noun)
 GALLERY_VIEWS = {
-    "sets": ("Sets", None, "picture"),
-    "backgrounds": ("Backgrounds", "Backdrop", "background"),
     "posters": ("Posters", "Primary", "poster"),
+    "backgrounds": ("Backgrounds", "Backdrop", "background"),
     "tiles": ("Wide tiles", "Thumb", "wide tile"),
+    "logos": ("Logos", "Logo", "logo"),
+    "banners": ("Banners", "Banner", "banner"),
+    "sets": ("Sets", None, "picture"),
     "compare": ("Before & after", None, "picture"),  # the type is chosen
 }
 

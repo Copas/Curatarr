@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Workers · Posters · Curatarr{% endblock %}
+{% block title %}Workers · Pictures · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow"><a href="{{ url_for('main.custom_posters_page') }}">Posters</a></div><h1>Models &amp; workers</h1><p class="text-secondary mb-0">Workers make the pictures: a program on this computer or another, with a local image model (through ComfyUI) or Codex's image tool. A worker asks Curatarr for work, so it needs no open port; it signs in with its own token.</p></div></header>
+<header class="page-heading"><div><div class="eyebrow">Pictures</div><h1>Models &amp; workers</h1><p class="text-secondary mb-0">Workers make the pictures: a program on this computer or another, with a local image model (through ComfyUI) or Codex's image tool. A worker asks Curatarr for work, so it needs no open port; it signs in with its own token.</p></div></header>
 {% set here = 'main.artwork_workers' %}{% include '_posters_nav.html' %}
 {% if token %}
 <section class="alert alert-success" id="new-token"><h2 class="h5">Set up {{ new_worker.name }}</h2>

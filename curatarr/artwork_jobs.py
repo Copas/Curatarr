@@ -1,4 +1,4 @@
-"""Pictures made by AI, from Curatarr itself (Library → Posters → Generate).
+"""Pictures made by AI, from Curatarr itself (Pictures → Make).
 
 A job asks for one title's pictures (some or all of its types); each picture
 asked for is an ArtworkImage, and each try at it an ArtworkCandidate. Workers
@@ -678,7 +678,7 @@ def waiting_reason(image: ArtworkImage, now=None) -> str | None:
     if paused():
         return "Curatarr's work is paused; it starts when work resumes."
     if job.batch is not None and job.batch.state == "paused":
-        return "Its batch is paused (Posters → Batches)."
+        return "Its batch is paused (Pictures → Make → Whole library)."
     if _waiting_on_poster(image):
         return (
             "Waiting for the new poster this job is making: it's sent with it, so "
@@ -692,7 +692,7 @@ def waiting_reason(image: ArtworkImage, now=None) -> str | None:
     if not workers:
         if job.worker_id and job.worker is not None:
             return f"It's for {job.worker.name}, which isn't online."
-        return "No worker is online. Posters → Workers shows how to start one."
+        return "No worker is online. Pictures → Looks and engines → Workers shows how to start one."
     for worker in workers:
         ready = {e["engine"] for e in worker.capabilities or [] if e.get("ready")}
         if _pick_engine(image, worker, ready):

@@ -1,4 +1,4 @@
-"""Posters → Compare: a title's picture as it is against one a worker made
+"""Pictures → Which is better?: a title's picture as it is against one a worker made
 for the same title and type, side by side in random order, to find which
 you prefer (made with an outside AI before, say, against a local model).
 

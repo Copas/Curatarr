@@ -464,7 +464,12 @@ def test_the_gallery_shows_each_titles_set_once(app, client, monkeypatch):
     custom_posters.apply(media, _logo(), "Uploaded", kind="Logo")
     posters = client.get("/library/posters").text
     assert 'href="/library/posters/gallery"' in posters
-    page = client.get("/library/posters/gallery").text
+    front = client.get("/library/posters/gallery").text  # the posters' wall
+    assert "1 title with posters made for them" in front
+    assert "showcase-card" not in front and 'class="picture-wall-open"' in front
+    assert f'data-change="/titles/{media.id}#poster"' in front
+    assert "Logos</a>" in front and "Wide tiles</a>" not in front  # none of those
+    page = client.get("/library/posters/gallery?view=sets").text
     assert "1 title with pictures made for them" in page and "gallery-show.js" in page
     assert page.count('class="showcase-card gallery-item"') == 1
     assert 'class="showcase-poster"' in page and 'class="showcase-logo"' in page
@@ -545,7 +550,17 @@ def test_each_accounts_version_is_set_beside_the_original(app, client, monkeypat
     assert "compare-sides-many" in wall and "2 versions" in wall
     posters = client.get("/library/posters/gallery?view=posters").text
     assert "2 versions" in posters and "data-original=" in posters
-    assert "up to 2 versions" in client.get("/library/posters/gallery").text
+    assert "up to 2 versions" in client.get("/library/posters/gallery?view=sets").text
+    # Full screen steps through every version, not just the one on the wall.
+    assert posters.count('data-who="Made for') == 2
+    assert "Heat, its poster made for Alex, Pat" in posters
+    sam = client.get("/library/posters/gallery?as=u1").text
+    assert "Made for Sam" in sam and "Alex, Pat" not in sam
+    everyone = custom_posters.apply(media, _picture("#2222cc", (640, 960)), "Uploaded")
+    sees = client.get("/library/posters/gallery?as=u1").text
+    assert "Made for Sam" in sees and "Made for everyone" not in sees
+    custom_posters.restore(everyone)
+    assert "Made for" in client.get("/library/posters/gallery?as=nobody").text
     assert same.jellyfin_user_id == "u3"
 
 

@@ -1304,10 +1304,16 @@ def test_maintenance_page_separates_to_do_from_library_stats(app, client, media_
     done = page.split('id="done-heading"')[1].split('id="todo-heading"')[0]
     todo, library = page.split('id="todo-heading"')[1].split('id="library-heading"')
     assert "Chapters added" in done and "Bad skip markers hidden" in done
-    assert "Needing chapters" in todo and "Chapter jobs queued or running" in todo
-    assert "Files" not in todo
+    assert "Nothing: everything here is done." in todo  # no row of zeros
+    assert "Needing chapters" not in todo and "Files" not in todo
     assert "Too short for chapters" in library and "Needing chapters" not in library
-    assert "stat-done" in todo  # nothing to do yet shows as done
+    assert page.index("Right now") < page.index("Chapters added")
+    part = _movie()[2]
+    state = enrichment.state_for(part)
+    state.duration_seconds = 5400  # scanned, and has no chapters
+    db.session.commit()
+    todo = client.get("/chapters").text.split('id="todo-heading"')[1]
+    assert "Needing chapters" in todo.split('id="library-heading"')[0]
 
 
 def test_maintenance_page_shows_how_much_curatarr_has_covered(app, client, media_env):

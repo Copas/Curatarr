@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Review · Posters · Curatarr{% endblock %}
+{% block title %}Review · Pictures · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow"><a href="{{ url_for('main.custom_posters_page') }}">Posters</a></div><h1>Review artwork</h1><p class="text-secondary mb-0">Pictures made and waiting for you, oldest first. Approving one puts it on in Jellyfin (the picture it replaces is kept, to restore); turning one down leaves Jellyfin as it is.</p></div></header>
+<header class="page-heading"><div><div class="eyebrow">Pictures</div><h1>Review artwork</h1><p class="text-secondary mb-0">Pictures made and waiting for you, oldest first. Approving one puts it on in Jellyfin (the picture it replaces is kept, to restore); turning one down leaves Jellyfin as it is.</p></div></header>
 {% set here = 'main.artwork_review' %}{% include '_posters_nav.html' %}
 {% include '_artwork_review_list.html' %}
 <script src="{{ url_for('static', filename='lightbox.js', v='1') }}"></script>

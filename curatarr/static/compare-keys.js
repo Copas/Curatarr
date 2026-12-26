@@ -1,4 +1,4 @@
-// Posters → Compare: ← and → choose A or B, ↓ says they're about the same.
+// Pictures → Which is better?: ← and → choose A or B, ↓ says they're about the same.
 document.addEventListener("keydown", (event) => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
   if (typing || event.altKey || event.ctrlKey || event.metaKey) return;

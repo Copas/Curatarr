@@ -1,4 +1,4 @@
-// The Gallery: a full-screen viewer for every picture on the page, which
+// Pictures: a full-screen viewer for every picture on the page, which
 // sets each beside the title's original (side by side, as a wipe, or held
 // O for a peek), and the keyboard: arrows between pictures and titles,
 // "/" to find a title, "?" for the list of keys.
@@ -127,6 +127,7 @@
       </div>
       <button type="button" class="btn btn-sm gallery-viewer-btn" data-peek>Hold for original</button>
       <button type="button" class="btn btn-sm gallery-viewer-btn" data-play>Slideshow</button>
+      <a class="btn btn-sm gallery-viewer-btn" data-change hidden>Change</a>
       <button type="button" class="btn btn-sm gallery-viewer-btn" data-help aria-expanded="false">Keys</button>
       <button type="button" class="btn btn-sm btn-light" data-close>Close</button>
     </div>
@@ -176,6 +177,9 @@
     }
     peekButton.disabled = !original || shown !== "single";
     viewer.querySelector(".gallery-wipe").hidden = shown !== "wipe";
+    const change = viewer.querySelector("a[data-change]");
+    change.hidden = !picture.dataset.change;
+    if (picture.dataset.change) change.href = picture.dataset.change;
     who.textContent = picture.dataset.who || "New";
     const notes = [picture.dataset.alt || ""];
     if (picture.dataset.original && !original) notes.push("no original found to compare");

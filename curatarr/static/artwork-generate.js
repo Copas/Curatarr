@@ -1,4 +1,4 @@
-// Posters → Generate: find titles as you type and add them to the job.
+// Pictures → Make: find titles as you type and add them to the job.
 (function () {
   var search = document.getElementById("title-search");
   var results = document.getElementById("title-results");

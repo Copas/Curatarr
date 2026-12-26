@@ -1,4 +1,4 @@
-"""Posters → Generate, Jobs, Review, Batches, Workers and Benchmarks
+"""Pictures → Make, Jobs, To approve, Workers and Benchmarks
 (artwork_jobs.py, artwork_bench.py), and the API artwork workers use.
 
 The worker API's requests carry the worker's own token (``Authorization:

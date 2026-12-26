@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Batches · Posters · Curatarr{% endblock %}
+{% block title %}Batches · Pictures · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow"><a href="{{ url_for('main.custom_posters_page') }}">Posters</a></div><h1>Missing artwork</h1><p class="text-secondary mb-0">Make the pictures a whole library is missing. A batch queues a few titles at a time and can be paused, resumed or cancelled; each picture still waits for your review.</p></div></header>
+<header class="page-heading"><div><div class="eyebrow">Pictures</div><h1>Missing artwork</h1><p class="text-secondary mb-0">Make the pictures a whole library is missing. A batch queues a few titles at a time and can be paused, resumed or cancelled; each picture still waits for your review.</p></div></header>
 {% set here = 'main.artwork_batches' %}{% include '_posters_nav.html' %}
 {% include '_artwork_status.html' %}
 <form method="get" class="card p-3 mb-4"><h2 class="h5">New batch</h2>

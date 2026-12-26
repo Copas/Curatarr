@@ -16,6 +16,7 @@ dependencies = [
   "gunicorn>=23,<24",
   "psycopg[binary]>=3.2,<4",
   "cryptography>=45,<51",
+  "certifi>=2026.10.19",  # older ones trust an authority whose keys were stolen
 ]
 
 [project.scripts]
@@ -29,7 +30,9 @@ artwork = ["numpy>=1.26"]
 # that PyAV 16 removed. chapters-gpu adds the CUDA runtime libraries
 # (cuBLAS 12, cuDNN 9) for transcription on an NVIDIA GPU.
 # numpy also reads the picture for where end credits start.
-chapters = ["faster-whisper>=1.1,<2", "av>=11,<16", "numpy>=1.26"]
+# filelock (faster-whisper's downloads use it) before 4.3 let another user of
+# the computer interfere with its lock files.
+chapters = ["faster-whisper>=1.1,<2", "av>=11,<16", "numpy>=1.26", "filelock>=4.3"]
 chapters-gpu = [
   "curatarr[chapters]",
   "nvidia-cublas-cu12>=12,<13",

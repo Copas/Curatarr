@@ -1,5 +1,5 @@
 """Benchmarks: the same made-up films asked of each engine, to see which makes
-the best pictures (Posters → Benchmarks).
+the best pictures (Pictures → Benchmarks).
 
 A run is an ArtworkBatch with purpose "benchmark" and a job for each scenario
 and engine. Its pictures are measured as they arrive (the worker's checks:

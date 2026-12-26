@@ -144,6 +144,7 @@
   .page-heading {
     display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: 1.5rem;
     h1 { margin-bottom: .25rem; }
+    > :last-child:not(:first-child) { flex: none; max-width: 50%; }
   }
   .page-loading {
     position: fixed; top: 0; left: 0; z-index: 2000; height: 3px; width: 0; background: var(--app-accent); box-shadow: 0 0 8px var(--app-accent); pointer-events: none;
@@ -156,7 +157,7 @@
   @media (max-width: 575.98px) {
     .page-heading {
       display: block;
-      > :last-child { margin-top: .8rem; }
+      > :last-child:not(:first-child) { margin-top: .8rem; max-width: none; }
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -763,6 +764,8 @@
     img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; transition: transform .5s ease; }
   }
   .picture-wall-primary .picture-wall-open img { aspect-ratio: 2 / 3; }
+  .picture-wall-banner .picture-wall-open img { aspect-ratio: 1000 / 185; }
+  .picture-wall-logo .picture-wall-open img { object-fit: contain; padding: 1rem; }
   .picture-wall-open:hover img { transform: scale(1.03); }
   .picture-wall-item figcaption {
     padding: .5rem .2rem 0; font-weight: 600;
@@ -826,6 +829,7 @@
     display: flex; align-items: center; gap: .5rem; margin-left: auto;
     input { inline-size: min(16rem, 60vw); }
   }
+  @media (max-width: 575.98px) { .gallery-find { margin-left: 0; flex: 1 1 100%; input { inline-size: 100%; } } }
   .gallery-found { font-size: .875rem; white-space: nowrap; }
   .compare-sides-many { grid-template-columns: repeat(auto-fill, minmax(min(46%, 150px), 1fr)); }
   .compare-wall:not(.compare-wall-primary) .compare-sides-many { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
@@ -872,6 +876,8 @@
     }
   }
   @media (max-aspect-ratio: 1 / 1) {
+    /* the buttons take two lines here */
+    .gallery-stage { margin-top: 5.5rem; block-size: calc(100vh - 12rem); }
     .gallery-stage[data-mode="side"] { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; padding-inline: 1rem; }
   }
   .gallery-pane {

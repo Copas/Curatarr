@@ -1,4 +1,4 @@
-// Posters → Jobs and a job's page, while pictures are being made: asks
+// Pictures → Jobs and a job's page, while pictures are being made: asks
 // Curatarr every few seconds what changed and updates only that, without
 // reloading the page. Progress bars move in place; a picture's panel or a
 // job's row is redrawn on its own only when it changes (a new picture, a
