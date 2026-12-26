@@ -1087,7 +1087,7 @@ def how_it_got_there(candidate) -> dict:
 
 
 def request_removal(media, *, where="its title page"):
-    """Mark a title Leaving Soon on request (title page, Free up space page),
+    """Mark a title Leaving Soon on request (title page, Library),
     then the usual path: its poster is badged, playing any of it or Keep
     cancels it, and when the notice period ends (or it's approved in Review)
     a film is deleted through Radarr and a show is trimmed to its always-keep

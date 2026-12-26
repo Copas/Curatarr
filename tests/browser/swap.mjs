@@ -32,7 +32,7 @@ export default {
     return r.handler === "refused" && r.link === "refused" && r.plain === "x" && r.row === "TR" ? true : r;
   },
 
-  async "Browse titles filters as you type, without reloading"({ go, js, sleep }) {
+  async "Library filters as you type, without reloading"({ go, js, sleep }) {
     await go("/titles");
     const before = await js("window.__stay = 1; document.querySelectorAll('#title-results a').length");
     await js("{ const q = document.getElementById('title-search'); q.value = 'zzzz-nothing'; q.dispatchEvent(new Event('input', {bubbles: true})) }");
@@ -101,5 +101,29 @@ export default {
     const after = await js(`({ stayed: window.__stay === 1, rows: document.querySelectorAll('.todo-item').length, open: [...document.querySelectorAll('.todo-why[open]')].map(d => d.id).join(),
       gone: !document.querySelector('form[action="${before.action}"]'), count: document.querySelector('.app-nav-desktop .nav-badge')?.textContent || 0, path: location.pathname + location.search })`);
     return after.stayed && after.gone && after.rows === before.rows - 1 && after.open === before.open && +after.count === +before.count - 1 && after.path === "/todo?show=space" ? true : { before, after };
+  },
+
+  async "Library: ticked titles are kept for good in place, and other ticks stay"({ go, js, sleep }) {
+    await go("/titles?view=space&show=&sort=title");
+    const before = await js(`(() => { window.__stay = 1; const boxes = [...document.querySelectorAll('[name=media_id]')]; if (boxes.length < 3) return null;
+      const idle = document.querySelector('.pick-bar').checkVisibility(); boxes[1].click();
+      const out = { idle, shown: document.querySelector('.pick-bar').checkVisibility(), says: document.querySelector('.pick-count').textContent, id: boxes[1].value, rows: document.querySelectorAll('[data-title]:not(form)').length };
+      document.querySelector('.pick-bar [formaction$="/never-remove"]').click(); boxes[2].click(); window.__other = boxes[2].value; return out; })()`);
+    if (!before) return "fewer than three titles to tick";
+    const row = `document.querySelector('tr[data-title="${before.id}"]')`;
+    for (let n = 0; n < 40 && !(await js(`${row}.textContent.includes('Never removed')`)); n++) await sleep(200);
+    await sleep(200);
+    const after = await js(`({ stayed: window.__stay === 1, tick: !!${row}.querySelector('[name=media_id]'), kept: ${row}.textContent.includes('Never removed'), focus: ${row}.contains(document.activeElement),
+      other: document.querySelector('[name=media_id][value="' + window.__other + '"]').checked, rows: document.querySelectorAll('[data-title]:not(form)').length, says: document.querySelector('.pick-count').textContent, path: location.search })`);
+    return !before.idle && before.shown && /^1 picked · frees .*B$/.test(before.says) && after.stayed && after.kept && !after.tick && after.focus && after.other && after.rows === before.rows && after.says.startsWith("1 picked") && !after.path.includes("only") ? true : { before, after };
+  },
+
+  async "Library by space keeps loading rows as you scroll"({ go, js, sleep }) {
+    await go("/titles?view=space");
+    const count = "document.querySelectorAll('tr[data-title]').length", before = await js(count);
+    await js("window.scrollTo(0, document.body.scrollHeight)");
+    for (let n = 0; n < 25 && (await js(count)) === before; n++) await sleep(200);
+    const after = await js(count);
+    return after > before && (await js("new Set([...document.querySelectorAll('tr[data-title]')].map(r => r.dataset.title)).size")) === after ? true : { before, after };
   },
 };

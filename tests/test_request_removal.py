@@ -183,22 +183,22 @@ def _old_unwatched_film(title="Never Watched", days=900, size=500):
     return media
 
 
-def test_free_space_filters_and_sorts(app):
-    from curatarr.services import free_space_rows
-
+def test_library_by_space_filters_and_sorts(app, client):
     with app.app_context():
-        watched = _film()
-        unwatched = _old_unwatched_film()
+        watched, unwatched = _film().title, _old_unwatched_film().title
 
-        def titles(**kw):
-            return [r["media"].title for r in free_space_rows(**kw)]
+    def titles(query):
+        page = client.get(f"/titles?view=space&{query}").text
+        found = [t for t in (watched, unwatched) if f">{t}</a>" in page]
+        return sorted(found, key=lambda t: page.index(f">{t}</a>"))
 
-        assert titles(sort="size") == [unwatched.title, watched.title]
-        assert titles(watched="watched") == [watched.title]
-        assert titles(watched="unwatched") == [unwatched.title]
-        assert titles(sort="recent") == [watched.title, unwatched.title]
-        assert titles(sort="added") == [unwatched.title, watched.title]
-        assert titles(kind="series") == []
+    assert titles("sort=size") == [unwatched, watched]
+    assert titles("show=played") == [watched]
+    assert titles("show=unwatched") == [unwatched]
+    assert titles("sort=recent") == [watched, unwatched]
+    assert titles("sort=oldest") == [unwatched, watched]
+    assert titles("sort=added") == [watched, unwatched]
+    assert titles("type=series") == []
 
 
 def test_a_show_marked_leaving_soon_is_trimmed_when_its_notice_ends(app, monkeypatch):
@@ -236,7 +236,7 @@ def test_the_page_marks_ticked_titles_and_keep_comes_back(
     monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda *_: None)
     with app.app_context():
         first, second = _film().id, _old_unwatched_film().id
-    page = client.get("/free-space?watched=unwatched").text
+    page = client.get("/free-space?watched=unwatched", follow_redirects=True).text
     assert "Never Watched" in page and "Not Very Good" not in page
     response = client.post(
         "/free-space/leaving-soon",
@@ -263,12 +263,18 @@ def test_the_page_remembers_the_last_choices(app, client):
     with app.app_context():
         _film()
         _old_unwatched_film()
-    page = client.get("/free-space?watched=unwatched&sort=added&type=movie").text
+    page = client.get(
+        "/free-space?watched=unwatched&sort=added&type=movie", follow_redirects=True
+    ).text
     assert "Never Watched" in page and "Not Very Good" not in page
-    page = client.get("/free-space").text  # opened again, no choices given
+    page = client.get(
+        "/free-space", follow_redirects=True
+    ).text  # opened again, no choices given
     assert "Never Watched" in page and "Not Very Good" not in page
-    assert '<option value="added" selected>' in page
-    page = client.get("/free-space?watched=any&sort=size&type=all").text
+    assert '<option value="oldest" selected>' in page
+    page = client.get(
+        "/free-space?watched=any&sort=size&type=all", follow_redirects=True
+    ).text
     assert "Not Very Good" in page
 
 
@@ -289,10 +295,14 @@ def test_filtering_to_what_one_person_watched(app, client):
         set_setting("jellyfin_user_names", {"viewer": "Us", "kid": "Kid"})
         db.session.commit()
         assert film.title
-    page = client.get("/free-space?watched=user:kid&sort=recent").text
+    page = client.get(
+        "/free-space?watched=user:kid&sort=recent", follow_redirects=True
+    ).text
     assert ">Kid</option>" in page and ">Us</option>" in page
     assert "Kids Pick" in page and "Not Very Good" not in page
-    page = client.get("/free-space?watched=user:viewer&sort=recent").text
+    page = client.get(
+        "/free-space?watched=user:viewer&sort=recent", follow_redirects=True
+    ).text
     assert "Not Very Good" in page and "Kids Pick" not in page
 
 
@@ -393,3 +403,23 @@ def test_delete_now_respects_never_purge(app, client, radarr, monkeypatch):
     assert "Never Purge is on" in response.text
     with app.app_context():
         assert db.session.query(PurgeCandidate).count() == 0
+
+
+def test_ticked_titles_can_be_kept_for_good_and_redrawn_alone(app, client, monkeypatch):
+    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda *_: None)
+    with app.app_context():
+        first, second = _film(), _old_unwatched_film()
+        kept, other = first.id, second.title
+    back = f"/titles?view=space&only={kept}"
+    page = client.post(
+        "/titles/never-remove",
+        data={"media_id": [kept], "back": back},
+        follow_redirects=True,
+    ).text
+    assert "1 title will never be removed" in page
+    assert "Never removed" in page and f'value="{kept}"' not in page  # no tick now
+    assert other not in page  # only the titles asked for
+    page = client.post(
+        "/titles/never-remove", data={"back": "//elsewhere"}, follow_redirects=True
+    )
+    assert "Tick the titles first" in page.text and page.request.path == "/"

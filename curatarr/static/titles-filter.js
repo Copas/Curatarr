@@ -1,4 +1,4 @@
-// Browse titles: the list follows the search box and type as you type (no
+// Library: the list follows the search box and type as you type (no
 // Find button, no page reload). Without script the form still submits.
 (function () {
   const form = document.getElementById("title-filter");

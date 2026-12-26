@@ -528,6 +528,43 @@
     .table-stack td[colspan] { padding: .5rem 0; }
   }
 
+  /* Library: its filters, the tick on a poster, and the bar for ticked titles */
+  .library-filters {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem .75rem; align-items: end;
+    label { margin: 0; min-width: 0; }
+    .library-search { grid-column: span 2; }
+    .library-more { grid-column: 1 / -1; }
+  }
+  .library-more > summary { width: fit-content; padding: .3rem 0; color: var(--app-link); }
+  .tile-pick {
+    position: absolute; z-index: 2; inset: 0 auto auto 0; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; cursor: pointer;
+    .form-check-input { width: 1.35rem; height: 1.35rem; margin: 0; box-shadow: 0 0 0 2px var(--app-surface); }
+  }
+  .poster-tile:has(:checked) img { outline: 3px solid var(--app-accent); outline-offset: 2px; }
+  .table-picks {
+    th[scope="row"] { font-weight: inherit; min-width: 15rem; }
+    .pick-cell { width: 2.75rem; }
+    .pick-num { text-align: end; white-space: nowrap; }
+    .pick-title > a:first-child { font-weight: 600; text-decoration: none; color: var(--app-strong); }
+    .pick-title > a:first-child:is(:hover, :focus-visible) { text-decoration: underline; }
+    .pick-cell .form-check-input { width: 1.35rem; height: 1.35rem; margin: 0; }
+    tr:has(:checked) { background: color-mix(in srgb, var(--app-accent) 12%, transparent); }
+  }
+  .pick-bar {
+    position: sticky; bottom: 1rem; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; margin-top: 1rem; padding: .7rem 1rem;
+    background: var(--app-surface); border: 1px solid var(--app-border); border-radius: .85rem; box-shadow: var(--app-shadow);
+    &.is-idle { display: none; }
+  }
+  .pick-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  @media (max-width: 991.98px) { .pick-bar { bottom: 5.25rem; } }
+  @media (max-width: 575.98px) {
+    .table-picks tr { position: relative; padding-right: 3rem; }
+    .table-picks th[scope="row"] { display: block; min-width: 0; border: 0; padding: .1rem 0 .3rem; }
+    .table-picks :is(th, td) { background: transparent; }
+    .table-picks td.pick-num { display: inline-block; width: auto; margin-right: 1rem; }
+    .table-picks td.pick-cell { position: absolute; inset: .6rem 0 auto auto; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; }
+  }
+
   /* To do: one row per thing, its buttons at the end and Why under it */
   .chip-count { font-weight: 650; opacity: .85; }
   .todo-list { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: .85rem; box-shadow: var(--app-shadow); }

@@ -1,4 +1,4 @@
-// <title-more>: Browse titles keeps going as you scroll. When the end of the
+// <title-more>: Library keeps going as you scroll. When the end of the
 // list comes near, the next page's titles are fetched and added to the
 // grid, and this is replaced by the next page's own (none after the last).
 // Its Previous and Next links stay for when script doesn't run; with it,
@@ -32,8 +32,8 @@
         var response = await fetch(this.dataset.next, { headers: { "X-Requested-With": "fetch" } });
         if (!response.ok) throw new Error(response.status);
         var page = window.curatarrSwap.page(await response.text());
-        var grid = this.closest("#title-results") && this.closest("#title-results").querySelector(".poster-grid");
-        var fresh = page.querySelector("#title-results .poster-grid");
+        var grid = this.closest("#title-results") && this.closest("#title-results").querySelector("[data-titles]");
+        var fresh = page.querySelector("#title-results [data-titles]");
         if (!grid || !fresh || !this.isConnected) return;
         Array.prototype.slice.call(fresh.children).forEach(function (tile) {
           grid.appendChild(document.adoptNode(tile));

@@ -1029,10 +1029,10 @@ def test_titles_gone_from_jellyfin_arent_listed(app, client, monkeypatch):
     from curatarr.models import utcnow
 
     _library, media, _part = _movie()
-    assert media.title in client.get("/titles").text
+    assert f">{media.title}</a>" in client.get("/titles").text
     media.missing_since = utcnow()
     db.session.commit()
-    assert media.title not in client.get("/titles").text
+    assert f">{media.title}</a>" not in client.get("/titles").text
 
 
 def test_browse_titles_filters_by_watching_and_favourites(app, client, monkeypatch):

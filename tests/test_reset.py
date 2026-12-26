@@ -369,14 +369,16 @@ def test_shows_by_size_lists_shows_largest_first_with_reset_links(app, client):
             )
         )
         db.session.commit()
-        page = client.get("/shows").text
-        assert "Shows by size" in page
+        page = client.get("/shows", follow_redirects=True).text
+        assert "could be freed" in page
         assert page.index("Reset Show") < page.index(
             "Small Show"
         )  # 600 bytes before 50
         assert f"/titles/{media.id}/reset" in page  # 300 bytes outside the minimum
         assert "At minimum" in page  # Small Show has only its always-keep episode
-        filtered = client.get(f"/shows?library={media.library_id}").text
+        filtered = client.get(
+            f"/shows?library={media.library_id}", follow_redirects=True
+        ).text
         assert "Reset Show" in filtered
 
 
@@ -385,7 +387,7 @@ def test_daily_shows_are_flagged_before_a_reset(app, client):
         media, _parts = _show(dry_run=True)
         media.series_type = "daily"
         db.session.commit()
-        assert "Daily show" in client.get("/shows").text
+        assert "Daily show" in client.get("/shows", follow_redirects=True).text
         assert "is a daily show" in client.get(f"/titles/{media.id}/reset").text
 
 

@@ -2,7 +2,7 @@
 
 Someone who puts a film in a playlist means to watch it, so space-saving and
 inactivity cleanup leave it alone while it's there. It can still be removed
-by hand (from its page, Free up space, or Delete in Jellyfin): those don't go
+by hand (from its page, Library, or Delete in Jellyfin): those don't go
 through the automatic rules. A show counts when any of its episodes is in a
 playlist. Curatarr's own Picks playlists don't count: they're its
 suggestions, and would otherwise keep every film they suggest.

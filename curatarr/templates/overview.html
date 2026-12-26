@@ -48,7 +48,7 @@
     </div></details>
   </div></section>
 {% endif %}
-<section aria-labelledby="space-heading"><div class="home-heading"><h2 class="section-title" id="space-heading">Space</h2>{% if is_admin %}<a href="{{ url_for('main.free_space') }}">Free up space</a>{% endif %}</div>
+<section aria-labelledby="space-heading"><div class="home-heading"><h2 class="section-title" id="space-heading">Space</h2>{% if is_admin %}<a href="{{ url_for('main.titles', view='space') }}">Free up space</a>{% endif %}</div>
 <div class="row g-3 mb-3">
 {% for report in library_reports %}
   <div class="col-md-6"><div class="card p-3 h-100"><h3 class="h6 mb-1 fw-semibold">{{ report.library.name }}</h3>

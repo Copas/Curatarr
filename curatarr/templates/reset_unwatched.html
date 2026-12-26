@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
-<p class="mb-2"><a class="link-secondary" href="{{ url_for('main.shows', library=library_id) }}">&larr; Shows by size</a></p>
+<p class="mb-2"><a class="link-secondary" href="{{ url_for('main.titles', view='space', type='series', library=library_id) }}">&larr; Library, by space</a></p>
 <div class="eyebrow">Library</div><h1>Reset all unwatched shows?</h1>
 <p class="text-secondary">Trims every show nobody has ever started back to its always-keep episodes, in one go.</p>
 
@@ -50,7 +50,7 @@
     <input class="form-control mt-1 input-max-20" name="confirm" autocomplete="off" required>
   </label>
   <div class="d-flex gap-2 mt-2">
-    <a class="btn btn-outline-secondary" href="{{ url_for('main.shows', library=library_id) }}">Cancel</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('main.titles', view='space', type='series', library=library_id) }}">Cancel</a>
     <button class="btn btn-danger">Reset {{ plan|length }} unwatched show{{ '' if plan|length == 1 else 's' }}</button>
   </div>
 </form>

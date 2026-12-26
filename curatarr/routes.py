@@ -1805,92 +1805,41 @@ def review_delete_confirm(candidate_id):
 
 @bp.get("/shows")
 def shows():
-    from .services import shows_by_size
-
-    library_id = request.args.get("library") or None
-    rows = shows_by_size(library_id)
-    libraries = (
-        db.session.query(Library)
-        .filter(Library.media_type == "tv")
-        .order_by(Library.name)
-        .all()
+    """The old Shows by size page: Library's space view, largest first."""
+    return redirect(
+        url_for(
+            "main.titles",
+            view="space",
+            type="series",
+            sort="disk",
+            library=request.args.get("library") or None,
+        )
     )
-    from .services import favorited_by
-
-    return render_template(
-        "shows.html",
-        rows=rows,
-        favorites=favorited_by(r["media"].id for r in rows),
-        libraries=libraries,
-        library_id=library_id,
-        total_on_disk=sum(r["on_disk"] for r in rows),
-        total_frees=sum(r["frees"] for r in rows),
-    )
-
-
-FREE_SPACE_PAGE = 50
 
 
 @bp.get("/free-space")
 def free_space():
-    """Mark films and shows Leaving Soon by hand, sorted and filtered."""
-    from . import curation
-    from .services import (
-        FREE_SPACE_SORTS,
-        active_viewers,
-        free_space_rows,
-        free_space_view,
-    )
-
+    """The old Free up space page: Library's space view."""
     args = request.args
-    view = free_space_view((current_user() or {}).get("id"), args)
-    viewers = active_viewers()
-    kind = view.get("type") if view.get("type") in {"movie", "series"} else "all"
-    watched = view.get("watched") or "any"
-    viewer = watched.removeprefix("user:") if watched.startswith("user:") else None
-    if viewer and viewer not in {user_id for user_id, _name in viewers}:
-        viewer = None  # no longer active: fall back to everyone
-    if not viewer and watched not in {"watched", "unwatched"}:
-        watched = "any"
-    sort = view.get("sort") if view.get("sort") in FREE_SPACE_SORTS else "size"
-    library_id = view.get("library") or None
-    rows = free_space_rows(
-        kind=kind,
-        watched="any" if viewer else watched,
-        sort=sort,
-        library_id=library_id,
-        viewer=viewer,
-    )
-    pages = max((len(rows) + FREE_SPACE_PAGE - 1) // FREE_SPACE_PAGE, 1)
-    page = min(max(args.get("page", 1, type=int), 1), pages)
-    shown = rows[(page - 1) * FREE_SPACE_PAGE : page * FREE_SPACE_PAGE]
-    for row in shown:
-        found = curation.signals(row["media"])
-        row["held"] = _held_note(found) if found["request"] or found["season"] else None
-    leaving = (
-        db.session.query(PurgeCandidate)
-        .filter(PurgeCandidate.state == "LEAVING_SOON")
-        .all()
-    )
-    return render_template(
-        "free_space.html",
-        rows=shown,
-        count=len(rows),
-        total_frees=sum(r["frees"] for r in rows),
-        page=page,
-        pages=pages,
-        kind=kind,
-        watched=f"user:{viewer}" if viewer else watched,
-        viewers=viewers,
-        sort=sort,
-        sorts=FREE_SPACE_SORTS,
-        library_id=library_id,
-        libraries=db.session.query(Library)
-        .filter(Library.media_type.in_(("tv", "movies")))
-        .order_by(Library.name)
-        .all(),
-        leaving_count=len(leaving),
-        leaving_bytes=sum(c.reclaimable_bytes or 0 for c in leaving),
+    if not any(name in args for name in ("type", "watched", "sort", "library")):
+        return redirect(url_for("main.titles", view="space"))
+    watched = args.get("watched") or "any"
+    who = watched.removeprefix("user:") if watched.startswith("user:") else None
+    kind = args.get("type")
+    return redirect(
+        url_for(
+            "main.titles",
+            view="space",
+            type=kind if kind in {"movie", "series"} else "",
+            show="played"
+            if who or watched == "watched"
+            else "unwatched"
+            if watched == "unwatched"
+            else None,
+            who=who,
+            sort={"added": "oldest"}.get(args.get("sort"), args.get("sort")) or None,
+            library=args.get("library") or None,
+        )
     )
 
 
@@ -1901,6 +1850,28 @@ def _held_note(found):
     return f"Held for {found['season']} season"
 
 
+@bp.post("/titles/never-remove")
+def titles_never_remove():
+    """Library: keep every ticked title for good (Never Purge)."""
+    from .services import save_title_override
+
+    ids = request.form.getlist("media_id")
+    media_rows = [m for m in (db.session.get(MediaIdentity, i) for i in ids) if m]
+    for media in media_rows:
+        save_title_override(media, {"never_purge": "true"})
+    if media_rows:
+        n = len(media_rows)
+        flash(
+            f"{n} title{'' if n == 1 else 's'} will never be removed. "
+            f"To undo that, open {'its' if n == 1 else 'a title’s'} page.",
+            "success",
+        )
+    else:
+        flash("Tick the titles first.", "warning")
+    back = request.form.get("back") or url_for("main.titles")
+    return redirect(_safe_next(back))
+
+
 @bp.post("/free-space/leaving-soon")
 def free_space_mark():
     from .artwork import reconcile_artwork
@@ -1908,13 +1879,14 @@ def free_space_mark():
 
     ids = request.form.getlist("media_id")
     media_rows = [m for m in (db.session.get(MediaIdentity, i) for i in ids) if m]
-    back = request.form.get("back") or url_for("main.free_space")
+    back = request.form.get("back") or url_for("main.titles", view="space")
     if not media_rows:
         flash("Tick the titles to mark Leaving Soon first.", "warning")
         return redirect(_safe_next(back))
-    marked, failed = request_removals(media_rows, where="the Free up space page")
+    marked, failed = request_removals(media_rows, where="Library")
     if marked:
-        reconcile_artwork()
+        for candidate in marked:
+            reconcile_artwork(candidate.media_identity_id)
         freed = sum(c.reclaimable_bytes or 0 for c in marked)
         first = min(c.scheduled_delete_at for c in marked)
         flash(
@@ -1976,7 +1948,7 @@ def reset_unwatched():
             ),
             "info" if not failed else "warning",
         )
-        return redirect(url_for("main.shows"))
+        return redirect(url_for("main.titles", view="space", type="series"))
     live = sorted({r["library"] for r in plan if not r["dry_run"]})
     return render_template(
         "reset_unwatched.html",
@@ -2075,7 +2047,7 @@ def review_action(candidate_id, choice):
             return redirect(url_for("main.title", media_id=candidate.media_identity_id))
     if request.form.get("back") == "overview":
         return redirect(url_for("main.overview"))
-    if (request.form.get("back") or "").startswith("/free-space"):
+    if (request.form.get("back") or "").startswith(("/titles?", "/free-space")):
         return redirect(_safe_next(request.form["back"]))
     return redirect(url_for("main.review"))
 
@@ -2589,35 +2561,74 @@ def more():
 
 TITLE_SHOWS = {
     "": "Everything",
-    "watched": "Recently watched",
-    "favorites": "Favorites",
+    "watched": "Watched lately",
+    "played": "Ever watched",
     "unwatched": "Never watched",
-    "added": "Recently added",
+    "favorites": "Favorites",
     "posters": "Custom posters",
 }
+TITLE_SORTS = {
+    "title": "Title",
+    "size": "Frees the most",
+    "disk": "Biggest on disk",
+    "idle": "Untouched longest",
+    "recent": "Watched last",
+    "added": "Newest first",
+    "oldest": "Oldest first",
+}
+TITLES_PAGE = 48
 RECENTLY_WATCHED = timedelta(days=90)
 
 
 @bp.get("/titles")
 def titles():
+    """Library: every film and show, as posters or by the space each takes."""
+    from . import curation
     from .models import CustomPoster, UserMediaState
-    from .services import favorited_by, left_out_user_ids
+    from .services import (
+        SPACE_SORTS,
+        favorited_by,
+        left_out_user_ids,
+        library_space_view,
+        sort_space_rows,
+        space_rows,
+    )
 
-    query = request.args.get("q", "").strip()
-    media_type = request.args.get("type", "")
-    show = request.args.get("show", "")
+    user = current_user() or {}
+    is_admin = _admin_here()
+    args = request.args
+    view = "space" if args.get("view") == "space" else ""
+    only = args.getlist("only")  # just these, to redraw them where they are
+    chosen = args if only or not view else library_space_view(user.get("id"), args)
+    query = args.get("q", "").strip()
+    media_type = chosen.get("type") or ""
+    show = chosen.get("show") or ""
+    sort = chosen.get("sort") or ""
+    if show == "added":  # the old name for this order
+        show, sort = "", sort or "added"
     if media_type not in {"", "series", "movie"} or show not in TITLE_SHOWS:
         abort(400)
+    if sort not in TITLE_SORTS:
+        sort = "size" if view else "recent" if show == "watched" else "title"
     names = setting("jellyfin_user_names", {}) or {}
     left_out = left_out_user_ids()
     people = sorted(
         ((uid, name) for uid, name in names.items() if uid not in left_out),
         key=lambda p: p[1].lower(),
     )
-    who = request.args.get("who", "")
+    who = chosen.get("who") or ""
     if who and who not in dict(people):
         who = ""
-    page = max(request.args.get("page", 1, type=int), 1)
+    libraries = (
+        db.session.query(Library)
+        .filter(Library.media_type.in_(("tv", "movies")))
+        .order_by(Library.name)
+        .all()
+    )
+    library_id = chosen.get("library") or ""
+    if library_id not in {library.id for library in libraries}:
+        library_id = ""
+    page = max(args.get("page", 1, type=int), 1)
     rows_query = (
         db.session.query(MediaIdentity)
         .join(Library)
@@ -2625,53 +2636,40 @@ def titles():
         # Gone from Jellyfin (deleted): nothing to show or watch.
         .filter(MediaIdentity.missing_since.is_(None))
     )
+    if only:
+        rows_query = rows_query.filter(MediaIdentity.id.in_(only))
     if query:
         rows_query = rows_query.filter(MediaIdentity.title.ilike(f"%{query}%"))
     if media_type:
         rows_query = rows_query.filter(MediaIdentity.media_type == media_type)
+    if library_id:
+        rows_query = rows_query.filter(MediaIdentity.library_id == library_id)
     # Whose plays and favourites count: one person's, or anyone's shown here.
-    states = db.session.query(UserMediaState.media_identity_id)
+    # By space, everyone's: what a hidden account watches isn't "never watched".
+    everyone = db.session.query(UserMediaState.media_identity_id)
+    states = everyone
     if who:
         states = states.filter(UserMediaState.jellyfin_user_id == who)
     elif left_out:
         states = states.filter(UserMediaState.jellyfin_user_id.notin_(left_out))
-    order = [MediaIdentity.title]
+    plays = everyone if view and not who else states
+    played = plays.filter(UserMediaState.last_played_at.isnot(None))
     if show == "watched":
-        last = (
-            db.session.query(
-                UserMediaState.media_identity_id.label("media_id"),
-                func.max(UserMediaState.last_played_at).label("at"),
-            )
-            .filter(
-                UserMediaState.last_played_at >= utcnow() - RECENTLY_WATCHED,
-                *([UserMediaState.jellyfin_user_id == who] if who else []),
-                *(
-                    [UserMediaState.jellyfin_user_id.notin_(left_out)]
-                    if left_out and not who
-                    else []
-                ),
-            )
-            .group_by(UserMediaState.media_identity_id)
-            .subquery()
+        played = plays.filter(
+            UserMediaState.last_played_at >= utcnow() - RECENTLY_WATCHED
         )
-        rows_query = rows_query.join(last, last.c.media_id == MediaIdentity.id)
-        order = [last.c.at.desc(), MediaIdentity.title]
+    if show in {"watched", "played"}:
+        rows_query = rows_query.filter(MediaIdentity.id.in_(played.subquery().select()))
+    elif show == "unwatched":
+        rows_query = rows_query.filter(
+            MediaIdentity.id.notin_(played.subquery().select())
+        )
     elif show == "favorites":
         rows_query = rows_query.filter(
             MediaIdentity.id.in_(
                 states.filter(UserMediaState.favorite.is_(True)).subquery().select()
             )
         )
-    elif show == "unwatched":
-        rows_query = rows_query.filter(
-            MediaIdentity.id.notin_(
-                states.filter(UserMediaState.last_played_at.isnot(None))
-                .subquery()
-                .select()
-            )
-        )
-    elif show == "added":
-        order = [MediaIdentity.added_at.desc().nulls_last(), MediaIdentity.title]
     elif show == "posters":
         posters = db.session.query(CustomPoster.media_identity_id).filter(
             CustomPoster.active.is_(True)
@@ -2686,20 +2684,104 @@ def titles():
         rows_query = rows_query.filter(
             MediaIdentity.id.in_(posters.subquery().select())
         )
-    total = rows_query.count()
-    page = min(page, max((total + 47) // 48, 1))
-    rows = rows_query.order_by(*order).offset((page - 1) * 48).limit(48).all()
+    totals = None
+    spaces = {}
+    if view or sort in SPACE_SORTS or sort == "recent":
+        found = rows_query.all()
+        spaces = {r["media"].id: r for r in space_rows(found, viewer=who or None)}
+        ordered = [r["media"] for r in sort_space_rows(spaces.values(), sort)]
+        if not view:  # by space, only what's on disk; as posters, everything
+            ordered += [m for m in found if m.id not in spaces]
+        total = len(ordered)
+        if view:
+            totals = {
+                "on_disk": sum(r["on_disk"] for r in spaces.values()),
+                "frees": sum(
+                    r["frees"] for r in spaces.values() if not r["never_purge"]
+                ),
+            }
+    else:
+        order = {
+            "added": [MediaIdentity.added_at.desc().nulls_last()],
+            "oldest": [MediaIdentity.added_at.asc().nulls_last()],
+        }.get(sort, [])
+        total = rows_query.count()
+        ordered = None
+    if only:
+        page = 1
+    page = min(page, max((total + TITLES_PAGE - 1) // TITLES_PAGE, 1))
+    start = (page - 1) * TITLES_PAGE
+    size = len(only) or TITLES_PAGE
+    if ordered is None:
+        rows = (
+            rows_query.order_by(*order, MediaIdentity.title)
+            .offset(start)
+            .limit(size)
+            .all()
+        )
+    else:
+        rows = ordered[start : start + size]
+    if is_admin and not spaces:
+        spaces = {r["media"].id: r for r in space_rows(rows)}
+    if is_admin:
+        for media in rows:
+            row = spaces.get(media.id)
+            if not row:
+                continue
+            candidate = row["candidate"]
+            row["leaving"] = bool(
+                candidate
+                and candidate.state in {"LEAVING_SOON", "APPROVED", "EXECUTING"}
+                and not (
+                    candidate.target_part_ids and candidate.state == "LEAVING_SOON"
+                )
+            )
+            held = curation.signals(media)
+            row["held"] = (
+                _held_note(held) if held["request"] or held["season"] else None
+            )
+            row["can_go"] = bool(
+                row["matched"]
+                and row["frees"]
+                and not (row["leaving"] or row["never_purge"] or row["held"])
+            )
+    leaving = (
+        db.session.query(PurgeCandidate)
+        .filter(PurgeCandidate.state == "LEAVING_SOON")
+        .all()
+        if view and is_admin
+        else []
+    )
+    chosen = {
+        "view": view or None,
+        "q": query or None,
+        "type": media_type,
+        "show": show or None,
+        "who": who or None,
+        "library": library_id or None,
+        "sort": sort,
+    }
     return render_template(
         "titles.html",
         rows=rows,
+        spaces=spaces,
         favorites=favorited_by(m.id for m in rows),
+        view=view,
+        chosen=chosen,
         query=query,
         media_type=media_type,
         show=show,
         shows=TITLE_SHOWS,
+        sort=sort,
+        sorts=TITLE_SORTS,
         who=who,
         people=people,
+        libraries=libraries,
+        library_id=library_id,
         page=page,
-        has_next=page * 48 < total,
+        has_next=not only and page * TITLES_PAGE < total,
         total=total,
+        totals=totals,
+        leaving_count=len(leaving),
+        leaving_bytes=sum(c.reclaimable_bytes or 0 for c in leaving),
     )

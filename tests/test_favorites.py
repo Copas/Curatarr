@@ -27,7 +27,7 @@ def test_who_favourited_shows_on_every_page(app, client):
     assert "Favorited by Kid" in client.get(f"/titles/{media_id}").text
     titles = client.get("/titles").text
     assert 'class="fav-star"' in titles and "Kid</span>" in titles
-    assert 'class="fav-star"' in client.get("/free-space?watched=any").text
+    assert 'class="fav-star"' in client.get("/titles?view=space").text
 
 
 def test_no_star_without_a_favourite(app, client):

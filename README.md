@@ -96,7 +96,7 @@ Each problem is listed with a button to fix it, and once you trust a kind of fix
 - **Better skip markers**: Intro Skipper guesses that are plainly wrong are hidden, each one undoable.
 - **The right audio first**: tracks labelled in the wrong language are relabelled, and the real English track becomes the default.
 - **Audio every TV can play**: films and episodes with DTS, TrueHD, FLAC or Opus sound get an AC3 copy beside the original, so a Roku or TV plays them directly instead of stumbling over conversion.
-- **Playback trouble noticed**: when a TV is given up on a few minutes in, more than once, Curatarr lists the file on Problems with what's likely wrong, and gives it a TV-friendly audio track when the audio is the cause.
+- **Playback trouble noticed**: when a TV is given up on a few minutes in, more than once, Curatarr lists the file in To do with what's likely wrong, and gives it a TV-friendly audio track when the audio is the cause.
 - **Audio for web browsers**: Chrome and Firefox can't play AC3 or DTS, so files browser viewers are about to watch get a stereo AAC track, and the Curatarr plugin points browsers at it. TVs keep their surround track.
 - **The film's own soundtrack first**: when a release makes the director's commentary or the audio description the default track, the film's soundtrack becomes the default instead.
 - **English first**: when a release makes another language the default track and the file also has English, Curatarr listens to confirm it, then makes English the first and default track, with nothing re-encoded, for players that only follow the first.
@@ -139,7 +139,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [Compression first](docs/FEATURES.md#compression-first) | While Tdarr or another transcoder still has work queued, low space waits for it instead of marking titles Leaving Soon. | Off |
 | [Never compress](docs/FEATURES.md#leave-after-watched-and-never-compress) | Lists the files Tdarr or another transcoder must leave alone: ones you flag, and favourites if you like. | Per title, season or episode |
 | [Shrink instead of delete](docs/FEATURES.md#shrink-instead-of-delete) | Swaps a big copy of a film you keep for one half the size, only if one exists. | One click |
-| [Free up space](docs/FEATURES.md#tv-one-season-ahead) | Every film and show by what removing it would free, with who has watched it. | **On** |
+| [Library by space](docs/FEATURES.md#library) | Every film and show by what removing it would free, with who has watched it. | **On** |
 | [Disk forecast](docs/FEATURES.md#disk-forecast) | When each disk runs low at this week's pace, and what would go first. | **On** |
 | [Last call](docs/FEATURES.md#last-call) | Films nobody has watched in a while get a "Last call · ♥ to keep" banner and a Jellyfin collection, a few a week, before Leaving Soon; a heart in any app keeps one. | Off |
 | [Dry run](docs/FEATURES.md#before-anything-is-deleted) | Shows what would be removed, and why, without removing anything. | **On** for every library |
@@ -213,7 +213,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | Feature | What it does | Default |
 |---|---|---|
 | [Jellyfin sign-in](docs/FEATURES.md#signing-in-and-who-sees-what) | Everyone signs in with their own Jellyfin account; household members can browse, search and say Keep, only administrators approve deletions. | **On** |
-| [Browse titles](docs/FEATURES.md#browse-titles) | Every show and film in Jellyfin, filtered by recently watched, favourites, never watched, recently added or custom posters, for anyone or one person. | **On** |
+| [Library](docs/FEATURES.md#library) | Every show and film in Jellyfin, filtered by recently watched, favourites, never watched, recently added or custom posters, for anyone or one person. | **On** |
 | [Ignored libraries](docs/FEATURES.md#ignored-libraries) | A Jellyfin library Curatarr doesn't manage (home videos, a private library) is left alone entirely. | Per library |
 | Phone-friendly | Every page works on a phone, in light or dark. | **On** |
 | [API and metrics](docs/API.md) | Status and counts for home dashboards, a read-only API key, and metrics. | **On** |

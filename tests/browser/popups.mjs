@@ -56,9 +56,10 @@ async function menu({ go, js, send, sleep }) {
 }
 
 async function confirmBox({ go, js, send, sleep }) {
-  await go("/free-space");
+  await go("/titles?view=space");
+  await js("document.querySelector('[name=media_id]').click()");
   const trigger = '.confirm-inline [command="toggle-popover"]';
-  if (!(await js(`!!document.querySelector('${trigger}')`))) return "no confirm button on Free space";
+  if (!(await js(`!!document.querySelector('${trigger}')`))) return "no confirm button in Library";
   await clickAt(send, js, trigger);
   await sleep(300);
   const r = await js(`(() => { const t = document.querySelector('${trigger}'), p = document.getElementById(t.getAttribute('commandfor'));

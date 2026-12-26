@@ -57,7 +57,7 @@ def test_library_browse_filters_and_paginates(app, client):
     app.config["DEMO_MODE"] = True
     seed_demo()
     first = client.get("/titles").text
-    assert "Browse titles" in first
+    assert "<h1>Library</h1>" in first
     assert "70 titles" in first
     assert "Next" in first
     assert "Demo Movie 01" in first

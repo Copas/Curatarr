@@ -2727,7 +2727,7 @@ def save_title_override(media, form):
         candidate = _active_candidate(media.id)
         if candidate:
             rescue_candidate(candidate, "Never Purge was enabled for this title.")
-            reconcile_artwork()
+            reconcile_artwork(media.id)
 
 
 def title_view(media):
@@ -2824,45 +2824,25 @@ def _by_season(rows):
     ]
 
 
-FREE_SPACE_SORTS = {
-    "size": "Frees the most",
-    "idle": "Untouched longest",
-    "added": "Oldest first",
-    "recent": "Watched most recently",
-    "title": "Title",
-}
-
-
-def free_space_rows(
-    *, kind="all", watched="any", sort="size", library_id=None, viewer=None
-):
-    """Films and shows to mark Leaving Soon by hand (the Free up space page).
+def space_rows(media_list, *, viewer=None):
+    """What each title takes on disk and what letting it go would free, with
+    who watched it and what's already decided (Library).
 
     "Frees" is what going would regain: the whole film, or a show's episodes
-    outside its always-keep ones. Watched means anyone has played any of it;
-    with ``viewer`` (a Jellyfin user id), only what they played, by when they
-    last did.
+    outside its always-keep ones. With ``viewer`` (a Jellyfin user id), last
+    played is when that person last did. Titles with no file are left out.
     Built from a few aggregate queries: a library has thousands of titles."""
     from .policy import effective_policy, retained
 
-    query = (
-        db.session.query(MediaIdentity)
-        .join(Library, MediaIdentity.library_id == Library.id)
-        .filter(
-            Library.media_type.in_(("tv", "movies")),
-            MediaIdentity.missing_since.is_(None),
-            or_(
-                MediaIdentity.radarr_id.isnot(None), MediaIdentity.sonarr_id.isnot(None)
-            ),
-        )
-    )
-    if kind in {"movie", "series"}:
-        query = query.filter(MediaIdentity.media_type == kind)
-    if library_id:
-        query = query.filter(MediaIdentity.library_id == library_id)
-    media_rows = {m.id: m for m in query.all()}
+    media_rows = {m.id: m for m in media_list}
     if not media_rows:
         return []
+    # A page of titles is asked for by id; a whole library is read through.
+    few = (
+        [MediaPart.media_identity_id.in_(list(media_rows))]
+        if len(media_rows) <= 200
+        else []
+    )
     files = {}
     for media_id, kind_, season, episode, size in db.session.query(
         MediaPart.media_identity_id,
@@ -2870,7 +2850,7 @@ def free_space_rows(
         MediaPart.season_number,
         MediaPart.episode_number,
         MediaPart.size_bytes,
-    ).filter(MediaPart.has_file.is_(True), MediaPart.size_bytes > 0):
+    ).filter(MediaPart.has_file.is_(True), MediaPart.size_bytes > 0, *few):
         if media_id in media_rows:
             files.setdefault(media_id, []).append((kind_, season, episode, size))
     plays = {}
@@ -2917,16 +2897,8 @@ def free_space_rows(
             )
         else:
             frees = on_disk
-        if not frees:
-            continue  # a show already at its always-keep episodes
         seen = sorted(plays.get(media_id, []), key=lambda p: p[0], reverse=True)
-        if watched == "watched" and not seen:
-            continue
-        if watched == "unwatched" and seen:
-            continue
         theirs = [p for p in seen if p[1] == viewer] if viewer else seen
-        if viewer and not theirs:
-            continue
         shown = [p for p in theirs if p[1] not in left_out]
         last = shown[0] if shown else None
         rows.append(
@@ -2935,6 +2907,8 @@ def free_space_rows(
                 "library": media.library.name,
                 "on_disk": on_disk,
                 "frees": frees,
+                "episodes": sum(1 for p in parts if p[0] == "episode"),
+                "matched": bool(media.radarr_id or media.sonarr_id),
                 "added": media.added_at,
                 "last_played": _as_datetime(last[0]) if last else None,
                 "last_watcher": names.get(last[1], last[1]) if last else None,
@@ -2950,55 +2924,39 @@ def free_space_rows(
                 "daily": media.series_type == "daily",
             }
         )
+    return rows
+
+
+SPACE_SORTS = ("size", "disk", "idle")
+
+
+def sort_space_rows(rows, sort):
     oldest = datetime(1970, 1, 1, tzinfo=UTC)
 
     def when(value):
         return _as_datetime(value) or oldest
 
     keys = {
-        "size": lambda r: -r["frees"],
+        "size": lambda r: (-r["frees"], -r["on_disk"]),
+        "disk": lambda r: -r["on_disk"],
         "idle": lambda r: when(r["last_played"] or r["added"]),
-        "added": lambda r: when(r["added"]),
+        "added": lambda r: -when(r["added"]).timestamp(),
+        "oldest": lambda r: when(r["added"]),
         "recent": lambda r: -when(r["last_played"]).timestamp(),
         "title": lambda r: (r["media"].sort_title or r["media"].title).lower(),
     }
-    rows.sort(key=keys.get(sort, keys["size"]))
-    return rows
+    return sorted(rows, key=keys.get(sort, keys["size"]))
 
 
-def active_viewers(days=90):
-    """[(Jellyfin user id, name)] of everyone who played anything in the last
-    ``days``, most recently active first (the Free up space filter)."""
-    from datetime import timedelta
-
-    names = setting("jellyfin_user_names", {})
-    rows = (
-        db.session.query(
-            UserMediaState.jellyfin_user_id, func.max(UserMediaState.last_played_at)
-        )
-        .filter(UserMediaState.last_played_at >= utcnow() - timedelta(days=days))
-        .group_by(UserMediaState.jellyfin_user_id)
-        .order_by(func.max(UserMediaState.last_played_at).desc())
-        .all()
-    )
-    left_out = left_out_user_ids()
-    return [
-        (user_id, names.get(user_id, user_id))
-        for user_id, _last in rows
-        if user_id not in left_out
-    ]
+LIBRARY_VIEW_FIELDS = ("type", "show", "who", "library", "sort")
 
 
-FREE_SPACE_VIEW_KEY = "free_space_view"
-
-
-def free_space_view(user_id, args=None):
-    """The page's choices: from the address when given (and remembered for
-    this person), else what they had last."""
-    key = f"{FREE_SPACE_VIEW_KEY}:{user_id or 'anyone'}"
-    fields = ("type", "watched", "library", "sort")
-    if args is not None and any(name in args for name in fields):
-        view = {name: args.get(name) or "" for name in fields}
+def library_space_view(user_id, args):
+    """Library's space view opens with each person's last choices: from the
+    address when it gives any (and remembered), else what they had last."""
+    key = f"library_space_view:{user_id or 'anyone'}"
+    if any(name in args for name in LIBRARY_VIEW_FIELDS):
+        view = {name: args.get(name) or "" for name in LIBRARY_VIEW_FIELDS}
         if view != setting(key, None):
             set_setting(key, view)
             db.session.commit()
