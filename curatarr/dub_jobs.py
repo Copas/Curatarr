@@ -620,6 +620,23 @@ def recheck(state) -> None:
     db.session.commit()
 
 
+def to_act() -> list:
+    """Films with no English audio to act on (review's first list), picked in
+    the database: every page's menu counts them, and reading every film's
+    result for that took most of a second."""
+    verdict = ChapterState.dub_result["verdict"].as_string()
+    rows = (
+        db.session.query(ChapterState)
+        .filter(ChapterState.dub_result.isnot(None), verdict == "no_english")
+        .order_by(ChapterState.dub_checked_at.desc())
+    )
+    return [
+        state
+        for state in rows
+        if not (state.dub_result.get("dismissed") or state.dub_result.get("replaced"))
+    ]
+
+
 def review() -> dict:
     """Films for the dub page: ones to act on, and recent fixes to spot-check."""
     rows = (

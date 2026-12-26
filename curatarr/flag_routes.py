@@ -174,7 +174,7 @@ def api_title_change(item_id):
     if action in REVIEW_CHOICES | {"never_purge"}:
         from .artwork import reconcile_artwork
 
-        reconcile_artwork()  # Leaving Soon's banner comes off now
+        reconcile_artwork(media.id)  # Leaving Soon's banner comes off now
     return jsonify(_view(media, season, part))
 
 

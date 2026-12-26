@@ -204,9 +204,11 @@ def test_the_title_page_shows_it(app, client, radarr):
     media = _film(utcnow() - timedelta(days=1))
     added = (utcnow() - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
     radarr(FakeRadarr({"id": 7, "tmdbId": 949, "added": added}))
-    page = client.get(f"/titles/{media.id}").text
+    page = client.get(f"/titles/{media.id}?wait=1").text
     assert "Where it came from</h2>" in page and "Added to Radarr" in page
     assert "most likely added in Radarr by hand" in page
+    late = client.get(f"/titles/{media.id}/late/origin").text
+    assert "most likely added in Radarr by hand" in late
     assert "<strong>This copy</strong> arrived <local-time>" in page
 
 

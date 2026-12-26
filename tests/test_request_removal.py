@@ -1,4 +1,4 @@
-"""Title page "Remove this film": Leaving Soon on request, then the usual path."""
+"""Title page "Mark as Leaving Soon": Leaving Soon on request, then the usual path."""
 
 from datetime import timedelta
 
@@ -135,10 +135,13 @@ def test_the_title_page_offers_it(app, client, radarr, monkeypatch):
         media = _film()
         media_id = media.id
     page = client.get(f"/titles/{media_id}").text
-    assert "Remove this film" in page
+    button = f'action="/titles/{media_id}/remove"'
+    assert button in page and ">Mark as Leaving Soon</button>" in page
+    assert ">Undo</button>" not in page
     response = client.post(f"/titles/{media_id}/remove", follow_redirects=True)
     assert "is Leaving Soon" in response.text
-    assert "Remove this film" not in response.text
+    # What was pressed is now what's so, with a way back.
+    assert button not in response.text and ">Undo</button>" in response.text
     with app.app_context():
         assert db.session.query(PurgeCandidate).one().state == "LEAVING_SOON"
     # Its page says how it got there.
@@ -377,7 +380,9 @@ def test_delete_now_takes_a_film_already_leaving_soon(app, client, radarr, monke
         media = _film()
         media_id = media.id
         request_removal(media)
-    assert "this deletes it today instead" in client.get(f"/titles/{media_id}").text
+    assert (
+        "Deletes it today instead of waiting" in client.get(f"/titles/{media_id}").text
+    )
     client.post(f"/titles/{media_id}/delete", data={"confirm": "delete"})
     with app.app_context():
         assert db.session.query(PurgeCandidate).one().state == "APPROVED"
@@ -423,3 +428,86 @@ def test_ticked_titles_can_be_kept_for_good_and_redrawn_alone(app, client, monke
         "/titles/never-remove", data={"back": "//elsewhere"}, follow_redirects=True
     )
     assert "Tick the titles first" in page.text and page.request.path == "/"
+
+
+def test_undo_on_the_title_page_puts_the_button_back(app, client, radarr, monkeypatch):
+    """Marked by mistake: the button had gone and only Delete was left."""
+    decided = []
+    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", decided.append)
+    with app.app_context():
+        media_id = _film().id
+    client.post(f"/titles/{media_id}/remove")
+    with app.app_context():
+        candidate_id = db.session.query(PurgeCandidate).one().id
+    response = client.post(
+        f"/review/{candidate_id}/keep", data={"back": "title#actions"}
+    )
+    assert response.headers["Location"].endswith(f"/titles/{media_id}#actions")
+    # Only this title's poster is seen to, not every title's.
+    assert decided == [media_id, media_id]
+    page = client.get(f"/titles/{media_id}").text
+    assert "Undone: it stays" in page
+    assert ">Mark as Leaving Soon</button>" in page and ">Undo</button>" not in page
+
+
+def test_a_film_being_deleted_says_so(app, client, radarr):
+    with app.app_context():
+        media = _film()
+        media_id = media.id
+        request_removal(media).state = "APPROVED"
+        db.session.commit()
+    page = client.get(f"/titles/{media_id}").text
+    assert "Being deleted" in page and "Under way" in page
+    assert f"/titles/{media_id}/delete" not in page
+    assert ">Mark as Leaving Soon</button>" not in page
+
+
+def test_a_shows_reset_is_offered_only_when_it_would_do_something(app, client):
+    with app.app_context():
+        library = Library(jellyfin_library_id="shows", name="Shows", media_type="tv")
+        db.session.add(library)
+        db.session.flush()
+        show = MediaIdentity(
+            library_id=library.id,
+            media_type="series",
+            title="Copper Creek",
+            jellyfin_id="copper-creek",
+            sonarr_id=990,
+        )
+        db.session.add(show)
+        db.session.flush()
+        show_id, parts = show.id, []
+        for number in range(1, 7):
+            parts.append(
+                MediaPart(
+                    media_identity_id=show.id,
+                    kind="episode",
+                    season_number=1,
+                    episode_number=number,
+                    has_file=True,
+                    size_bytes=1_000_000_000,
+                )
+            )
+        db.session.add_all(parts)
+        db.session.commit()
+    url = f"/titles/{show_id}"
+    assert f'href="{url}/reset"' in client.get(url).text
+    with app.app_context():
+        candidate_id = request_removal(db.session.get(MediaIdentity, show_id)).id
+    db.session.expire_all()  # as a new request would (see above)
+    page = client.get(url).text  # marked in Library: undone here too
+    assert ">Undo</button>" in page and f'href="{url}/reset"' in page
+    with app.app_context():
+        db.session.get(PurgeCandidate, candidate_id).state = "APPROVED"
+        db.session.commit()
+    db.session.expire_all()
+    page = client.get(url).text
+    assert "Being reset to minimum" in page and f'href="{url}/reset"' not in page
+    with app.app_context():
+        db.session.get(PurgeCandidate, candidate_id).state = "COMPLETED"
+        for part in db.session.query(MediaPart).filter_by(media_identity_id=show_id):
+            part.has_file = part.episode_number <= 3
+        db.session.commit()
+    db.session.expire_all()
+    page = client.get(url).text
+    assert "Nothing to trim" in page and f'href="{url}/reset"' not in page

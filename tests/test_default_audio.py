@@ -94,10 +94,14 @@ def test_the_film_plays_its_own_soundtrack(app, media_env, monkeypatch, tmp_path
     page = app.test_client().get("/chapters/problems").text
     assert (
         "play a commentary, an audio description or another language first" in page
-        and "Fix all 1" in page
+        and ">Fix it</button>" in page
     )
     assert default_audio.sweep() == 0  # still waiting: not looked at again
     app.test_client().post(f"/chapters/problems/audio/{found.id}/fix")
+    page = app.test_client().get("/chapters/problems", follow_redirects=True).text
+    listed = page[page.index('id="found-audio"') :]
+    assert "Fixing soon" in listed  # and no button to ask for it again
+    assert f"/chapters/problems/audio/{found.id}/fix" not in listed
     assert default_audio.sweep() == 1
     audio = [s for s in probe(path).streams if s["codec_type"] == "audio"]
     assert [s["default"] for s in audio] == [False, True]

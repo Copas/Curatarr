@@ -32,17 +32,19 @@ ACTIVITY = 10  # entries in Recent activity
 PLAY_EVENTS = ("item_played", "playback_stopped", "playback_started")
 
 
-def about(media) -> dict:
+def about(media, wait=True) -> dict:
     """{"overview", "genres", "year", "rating", "score", "minutes", "tagline",
     "studios", "status", "years", "reached"}; whatever Jellyfin doesn't say is
-    missing."""
+    missing. ``wait`` false: only what's known without asking Jellyfin, with
+    "waiting" when there's more to ask for."""
     kept = current_app.extensions.setdefault("curatarr_about", {})
     now = time.monotonic()
     found = kept.get(media.id)
     if found and now - found[0] < ABOUT_FRESH_FOR:
         return found[1]
     item, reached = {}, False
-    if media.jellyfin_id:
+    waiting = not wait and bool(media.jellyfin_id)
+    if media.jellyfin_id and wait:
         try:
             from .services import client
 
@@ -64,12 +66,31 @@ def about(media) -> dict:
         "status": item.get("Status"),  # a show: Continuing or Ended
         "years": _years(item),
         "reached": reached,  # False: Jellyfin couldn't be asked
+        "waiting": waiting,  # not asked yet: the page asks once it's shown
     }
     if item:  # don't keep a miss: Jellyfin may be back in a moment
         if len(kept) >= ABOUT_KEPT:
             kept.pop(next(iter(kept)))
         kept[media.id] = (now, info)
     return info
+
+
+def minutes(media) -> int | None:
+    """A film's length from its file, for when Jellyfin hasn't been asked."""
+    from .models import ChapterState
+
+    if media.media_type != "movie":
+        return None
+    seconds = (
+        db.session.query(ChapterState.duration_seconds)
+        .filter(
+            ChapterState.media_identity_id == media.id,
+            ChapterState.duration_seconds.isnot(None),
+        )
+        .limit(1)
+        .scalar()
+    )
+    return round(seconds / 60) if seconds else None
 
 
 def _years(item) -> str | None:

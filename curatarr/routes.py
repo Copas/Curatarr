@@ -340,6 +340,7 @@ HOUSEHOLD_PAGES = {
     "main.shows",
     "main.titles",
     "main.title",
+    "main.title_late",
     "main.transcript_search",
     "main.poster",
     "main.review_action",
@@ -846,8 +847,10 @@ def _nav_counts(signed_in_user, is_admin) -> dict:
     """The menu's To do number ("todo") and its filters' (todo.counts)."""
     if not (signed_in_user or current_app.config["ALLOW_UNAUTHENTICATED"]):
         return {}
-    if request.endpoint in (None, "static") or request.path.startswith("/api/"):
-        return {}
+    if request.endpoint in (None, "static", "main.title_late") or (
+        request.path.startswith("/api/")
+    ):
+        return {}  # no menu there
     counts = todo.counts() if is_admin else {"space": todo.decisions()}
     return {**counts, "todo": todo.total(counts)}
 
@@ -2042,7 +2045,9 @@ def review_action(candidate_id, choice):
         else:
             flash(
                 {
-                    "keep": "Kept. The rules may suggest it again later.",
+                    "keep": "Undone: it stays, and its poster is back to normal."
+                    if request.form.get("back") == "title#actions"
+                    else "Kept. The rules may suggest it again later.",
                     "snooze_30": "Off the list for 30 days.",
                     "snooze_90": "Off the list for 90 days.",
                     "never_purge": "Kept for good. It won't be suggested again.",
@@ -2054,10 +2059,14 @@ def review_action(candidate_id, choice):
         reconcile_artwork(candidate.media_identity_id)
     except ValueError as exc:
         flash(str(exc), "danger")
-    if request.form.get("back") == "title":
+    back = request.form.get("back") or ""
+    if back in {"title", "title#actions"}:
         candidate = db.session.get(PurgeCandidate, candidate_id)
         if candidate:
-            return redirect(url_for("main.title", media_id=candidate.media_identity_id))
+            return redirect(
+                url_for("main.title", media_id=candidate.media_identity_id)
+                + back.removeprefix("title")
+            )
     if request.form.get("back") == "overview":
         return redirect(url_for("main.overview"))
     if (request.form.get("back") or "").startswith(("/titles?", "/free-space")):
@@ -2104,14 +2113,14 @@ def title_remove(media_id):
     except ValueError as exc:
         flash(str(exc), "danger")
     else:
-        reconcile_artwork()
+        reconcile_artwork(media.id)
         flash(
             f"{media.title} is Leaving Soon: its poster says so in Jellyfin, and "
             f"it's deleted on {candidate.scheduled_delete_at:%B %-d} unless someone "
-            "plays it or you choose Keep. Approve deletion to remove it sooner.",
+            "plays it or you choose Undo.",
             "info",
         )
-    return redirect(url_for("main.title", media_id=media_id))
+    return redirect(url_for("main.title", media_id=media_id) + "#actions")
 
 
 @bp.post("/titles/<media_id>/delete")
@@ -2132,9 +2141,9 @@ def title_delete(media_id):
         db.session.rollback()
         flash(str(exc), "danger")
     else:
-        reconcile_artwork()
+        reconcile_artwork(media.id)
         flash(message, "info")
-    return redirect(url_for("main.title", media_id=media_id))
+    return redirect(url_for("main.title", media_id=media_id) + "#actions")
 
 
 @bp.post("/titles/<media_id>/flags")
@@ -2550,13 +2559,18 @@ def title(media_id):
     from . import custom_posters, origin, outside_subtitles
     from .enrichment import file_label
 
-    about = title_info.about(media)
+    # Shown at once with what's known here; what Jellyfin, Radarr or Sonarr
+    # has to be asked for follows (title_late). ?wait=1, for a browser without
+    # script, waits for all of it.
+    wait = request.args.get("wait") == "1"
+    about = title_info.about(media, wait=wait)
+    minutes = about["minutes"] or title_info.minutes(media)
     return render_template(
         "title.html",
-        origin=origin.describe(media),
+        origin=origin.describe(media) if wait else origin.known(media),
         about=about,
-        watching=title_info.watching(media, about["minutes"]),
-        activity=title_info.activity(media, about["minutes"]),
+        watching=title_info.watching(media, minutes),
+        activity=title_info.activity(media, minutes),
         entries=outside_subtitles.entries,
         file_label=file_label,
         media=media,
@@ -2570,6 +2584,25 @@ def title(media_id):
         poster_accounts=sorted(account_names().items(), key=lambda a: a[1]),
         **title_view(media),
     )
+
+
+@bp.get("/titles/<media_id>/late/<part>")
+def title_late(media_id, part):
+    """A part of a title's page that waits on another app (late-part.js)."""
+    from . import origin, title_info
+
+    media = db.session.get(MediaIdentity, media_id)
+    if not media or part not in {"about", "origin"}:
+        abort(404)
+    if not current_app.config["ALLOW_UNAUTHENTICATED"] and (
+        (current_user() or {}).get("role") == "household" and not media.library.managed
+    ):
+        abort(404)
+    if part == "about":
+        return render_template(
+            "_title_about.html", media=media, a=title_info.about(media)
+        )
+    return render_template("_title_origin.html", media=media, o=origin.describe(media))
 
 
 @bp.get("/more")

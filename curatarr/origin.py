@@ -133,17 +133,39 @@ def describe(media) -> dict:
             )
     else:
         result["this_copy"] = _copy(media, arr, arr_item)
-    kept = media.origin or {}
-    result["recorded"] = (
-        {
-            "short": kept.get("short"),
-            "on_arrival": kept.get("on_arrival"),
-            "at": _as_datetime(kept.get("recorded_at")),
-        }
-        if kept.get("short")
-        else None
-    )
+    result["recorded"] = _recorded(media)
     return result
+
+
+def known(media) -> dict:
+    """describe, from what Curatarr has on record: no waiting on Radarr or
+    Sonarr, whose import lists can take many seconds. "waiting": the page
+    asks them once it's shown."""
+    film = media.media_type == "movie"
+    kept = media.origin or {}
+    return {
+        "app": "Radarr" if film else "Sonarr",
+        "added": _as_datetime(kept.get("added")),
+        "reasons": [
+            {"text": r.get("text"), "at": _as_datetime(r.get("at"))}
+            for r in kept.get("reasons") or []
+        ],
+        "guess": kept.get("guess"),
+        "this_copy": _copy(media, None, None) if film else None,
+        "recorded": _recorded(media),
+        "waiting": True,
+    }
+
+
+def _recorded(media) -> dict | None:
+    kept = media.origin or {}
+    if not kept.get("short"):
+        return None
+    return {
+        "short": kept["short"],
+        "on_arrival": kept.get("on_arrival"),
+        "at": _as_datetime(kept.get("recorded_at")),
+    }
 
 
 def short(info) -> str | None:

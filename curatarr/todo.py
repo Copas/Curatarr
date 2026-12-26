@@ -38,7 +38,7 @@ def dubs() -> list:
     auto = autofix.enabled()["dubs"]
     return [
         state
-        for state in dub_jobs.review()["to_act"]
+        for state in dub_jobs.to_act()
         if not being_handled(better_copy.status(state, "dub"), auto)
     ]
 

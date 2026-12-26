@@ -338,6 +338,7 @@ def test_other_languages_are_removed_only_when_switched_on(app, dub_env, monkeyp
         "chapter_options", {**enrichment.options(), "dub_remove_other_languages": True}
     )
     dub_jobs.recheck(db.session.query(ChapterState).one())
+    assert dub_jobs.to_act() == []  # it has English audio
     dub_jobs.sweep()
     state = db.session.query(ChapterState).one()
     assert removed == [([2], 1)]

@@ -7,11 +7,7 @@
   {% set cover = url_for('main.custom_poster_image', poster_id=custom_poster.id) if custom_poster else url_for('main.poster', media_id=media.id) %}<button type="button" class="picture-open title-about-poster" data-full="{{ cover }}" data-alt="{{ media|labelled }}, its poster" aria-label="Show the poster full screen"><img class="poster poster-large" {% if custom_poster %}{{ sized(cover, '(max-width: 575px) 96px, 140px', 240) }}{% else %}src="{{ cover }}"{% endif %} alt=""></button>
   <div class="title-about-text">
   <h2 class="h5 mb-2" id="about-heading">About</h2>
-  {% if a.tagline %}<p class="title-tagline mb-2">{{ a.tagline }}</p>{% endif %}
-  {% set facts = [] %}{% if a.years or a.year %}{% set _ = facts.append(a.years or a.year) %}{% endif %}{% if a.rating %}{% set _ = facts.append(a.rating) %}{% endif %}{% if a.score %}{% set _ = facts.append('★ ' ~ '%.1f'|format(a.score)) %}{% endif %}{% if a.minutes %}{% set _ = facts.append(a.minutes ~ ' min' ~ (' an episode' if media.media_type == 'series' else '')) %}{% endif %}{% if a.status == 'Continuing' %}{% set _ = facts.append('Still running') %}{% elif a.status == 'Ended' %}{% set _ = facts.append('Ended') %}{% endif %}{% if a.studios %}{% set _ = facts.append(a.studios[:2]|join(', ')) %}{% endif %}
-  {% if facts %}<p class="text-secondary small mb-2">{{ facts|join(' · ') }}</p>{% endif %}
-  {% if a.overview %}<p class="mb-2 title-overview">{{ a.overview }}</p>{% elif a.reached %}<p class="text-secondary mb-2">Jellyfin has no summary for it.</p>{% else %}<p class="text-secondary mb-2">Couldn't reach Jellyfin for its summary just now.</p>{% endif %}
-  {% if a.genres %}<div class="d-flex flex-wrap gap-1" aria-label="Genres">{% for g in a.genres %}<span class="chip">{{ g }}</span>{% endfor %}</div>{% endif %}
+  {% if a.waiting %}<late-part class="d-block" data-url="{{ url_for('main.title_late', media_id=media.id, part='about') }}">{% include '_title_about.html' %}</late-part><noscript><a href="{{ url_for('main.title', media_id=media.id, wait=1) }}">Load the rest</a></noscript>{% else %}{% include '_title_about.html' %}{% endif %}
   </div>
 </section>
 {% set w = watching %}<section class="card p-3 mb-4" aria-labelledby="watching-heading">
@@ -22,49 +18,52 @@
 </section>
 {% set o = origin %}<section class="card p-3 mb-4" aria-labelledby="origin-heading">
   <h2 class="h5 mb-2" id="origin-heading">Where it came from</h2>
-  {% if o.recorded %}<p class="mb-2"><strong>{{ o.recorded.short }}</strong> <span class="small text-secondary">· noted {{ 'when it arrived' if o.recorded.on_arrival else 'afterwards' }}{% if o.recorded.at %}, {{ o.recorded.at|when('date') }}{% endif %}</span></p>{% endif %}
-  {% if o.added %}<p class="mb-1">Added to {{ o.app }} {{ o.added|when('date') }}.</p>{% endif %}
-  {% if o.reasons %}<ul class="mb-1 ps-3">{% for r in o.reasons %}<li>{{ r.text }}{% if r.at %} <span class="text-secondary small">({{ r.at|when('date') }})</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
-  {% if o.guess %}<p class="mb-1">{{ o.guess }}</p>{% endif %}
-  {% set c = o.this_copy %}{% if c %}<p class="mb-0 mt-2"><strong>This copy</strong> arrived {{ c.arrived|when('date') }}.{% if c.source %} {{ c.source }}{% endif %}{% if c.why %} {{ c.why }}{% endif %}{% if c.release %}<br><span class="small text-secondary text-break">{{ c.release }}</span>{% endif %}</p>{% endif %}
+  {% if o.waiting %}<late-part class="d-block" data-url="{{ url_for('main.title_late', media_id=media.id, part='origin') }}">{% include '_title_origin.html' %}</late-part><noscript><a href="{{ url_for('main.title', media_id=media.id, wait=1) }}">Load the rest</a></noscript>{% else %}{% include '_title_origin.html' %}{% endif %}
 </section>
 <section class="card p-3 mb-4" aria-labelledby="title-status-heading">
   <h2 class="h5 mb-2" id="title-status-heading">Cleanup status</h2>
   {% if values.never_purge %}<p class="mb-0">Protected: Never Purge is on for this title.</p>
   {% elif active_candidate %}
-    <p class="mb-1">{% if active_candidate.target_part_ids %}{% set leaving_count = active_candidate.target_part_ids|length %}{{ leaving_count }} episode{{ '' if leaving_count == 1 else 's' }} up for cleanup{% if active_candidate.scheduled_delete_at %}, scheduled for {{ active_candidate.scheduled_delete_at|when('date') }}{% endif %}. The show itself stays. Playing {{ 'it' if leaving_count == 1 else 'one of them' }} again or choosing Keep cancels the removal.{% elif active_candidate.state == 'REVIEW' %}Waiting for a cleanup decision.{% elif active_candidate.state == 'LEAVING_SOON' %}Leaving Soon{% if active_candidate.scheduled_delete_at %}: scheduled for {{ active_candidate.scheduled_delete_at|when('date') }}{% endif %}. Playing it or choosing Keep cancels the removal.{% elif active_candidate.state == 'SNOOZED' %}Cleanup is snoozed{% if active_candidate.snooze_until %} until {{ active_candidate.snooze_until|when('date') }}{% endif %}.{% elif active_candidate.state == 'APPROVED' %}Cleanup has been approved and is waiting to run.{% elif active_candidate.state == 'EXECUTING' %}Cleanup is running.{% else %}Eligible for cleanup under the current rules.{% endif %}</p>{% set how = how_it_got_there(active_candidate) %}<p class="mb-1" id="leaving-why"><strong>How it got here:</strong> {% if how.lead %}{{ how.lead }} {% endif %}{{ how.detail }}{% if how.at %} <span class="text-secondary">· {{ how.at|when('date') }}</span>{% endif %}{% if how.straight %}<br><span class="small text-secondary">The rule put it straight on Leaving Soon, since this library's cleanup doesn't ask in Review first.</span>{% endif %}</p>
+    <p class="mb-1">{% if active_candidate.target_part_ids %}{% set leaving_count = active_candidate.target_part_ids|length %}{{ leaving_count }} episode{{ '' if leaving_count == 1 else 's' }} up for cleanup{% if active_candidate.scheduled_delete_at %}, scheduled for {{ active_candidate.scheduled_delete_at|when('date') }}{% endif %}. The show itself stays. Playing {{ 'it' if leaving_count == 1 else 'one of them' }} again or choosing Keep cancels the removal.{% elif active_candidate.state == 'REVIEW' %}Waiting for a cleanup decision.{% elif active_candidate.state == 'LEAVING_SOON' %}Leaving Soon{% if active_candidate.scheduled_delete_at %}: scheduled for {{ active_candidate.scheduled_delete_at|when('date') }}{% endif %}. Playing it or choosing Undo or Keep cancels the removal.{% elif active_candidate.state == 'SNOOZED' %}Cleanup is snoozed{% if active_candidate.snooze_until %} until {{ active_candidate.snooze_until|when('date') }}{% endif %}.{% elif active_candidate.state == 'APPROVED' %}Cleanup has been approved and is waiting to run.{% elif active_candidate.state == 'EXECUTING' %}Cleanup is running.{% else %}Eligible for cleanup under the current rules.{% endif %}</p>{% set how = how_it_got_there(active_candidate) %}<p class="mb-1" id="leaving-why"><strong>How it got here:</strong> {% if how.lead %}{{ how.lead }} {% endif %}{{ how.detail }}{% if how.at %} <span class="text-secondary">· {{ how.at|when('date') }}</span>{% endif %}{% if how.straight %}<br><span class="small text-secondary">The rule put it straight on Leaving Soon, since this library's cleanup doesn't ask in Review first.</span>{% endif %}</p>
     <p class="small text-secondary mb-1">{{ active_candidate.reason_text }}</p>
     <a class="small" href="#lifecycle-decisions">See the decision details</a>
   {% else %}<p class="mb-0">No cleanup is scheduled for this title.</p>{% endif %}
 </section>
-{% set removable = media.radarr_id and media.parts|selectattr('has_file')|list and not active_candidate and not values.never_purge %}
-{% set deletable = media.radarr_id and media.parts|selectattr('has_file')|list and not values.never_purge and not (active_candidate and active_candidate.state in ('APPROVED', 'EXECUTING')) %}
-{% if is_admin and media.media_type == 'movie' and (shrink.offered or shrink.status or removable or deletable) %}<div class="card mb-4">
+{# What can be done now, or what's already happening instead of the button that started it. #}
+{% set film = media.media_type == 'movie' %}
+{% set app = 'Radarr' if film else 'Sonarr' %}
+{% set on_disk = media.parts|selectattr('has_file')|list|length > 0 %}
+{% set leaving = active_candidate if active_candidate and not active_candidate.target_part_ids else none %}
+{% set going = leaving and leaving.state in ('APPROVED', 'EXECUTING') %}
+{% set marked = leaving and leaving.state == 'LEAVING_SOON' %}
+{% macro row(title) %}<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 px-3 py-3 border-top border-secondary-subtle action-row">
+    <div><div class="fw-semibold">{{ title }}</div><div class="text-secondary small">{{ caller('about') }}</div></div>
+    <div class="d-flex flex-wrap align-items-center gap-2">{{ caller('do') }}</div>
+  </div>{% endmacro %}
+{% macro leaving_row() %}{% call(slot) row('Leaving Soon') %}{% if slot == 'about' %}{% if leaving.scheduled_delete_at %}{{ "It's deleted" if film else "It's trimmed to its always-keep episodes" }} through {{ app }} on {{ leaving.scheduled_delete_at|when('date') }}{% else %}It goes when its notice period ends{% endif %}, unless someone plays it first. Its Jellyfin poster says so. Undo keeps it and puts the poster back.{% if values.dry_run %} (Dry run: it would only be recorded, not deleted.){% endif %}{% else %}<form method="post" action="{{ url_for('main.review_action', candidate_id=leaving.id, choice='keep') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="back" value="title#actions"><button class="btn btn-sm btn-outline-secondary text-nowrap" data-tip="Cancels the removal. Nothing has been deleted.">Undo</button></form>{% endif %}{% endcall %}{% endmacro %}
+{% macro going_row(title, about) %}{% call(slot) row(title) %}{% if slot == 'about' %}{{ about }}{% else %}<span class="replace-status" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Under way</span>{% endif %}{% endcall %}{% endmacro %}
+{% set can_go = media.radarr_id and on_disk and not values.never_purge %}
+{% if is_admin and film and (shrink.offered or shrink.status or can_go or marked or going) %}<div class="card mb-4" id="actions">
   <h2 class="h5 px-3 pt-3 mb-2">Actions</h2>
   {% if shrink.offered or shrink.status %}<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 px-3 py-3 border-top border-secondary-subtle action-row">
     <div><div class="fw-semibold">Shrink instead of delete</div><div class="text-secondary small">Keep the film but free space: swap it for a copy half the size or smaller{% if shrink.offered %} (it's {{ media.parts|selectattr('has_file')|sum(attribute='size_bytes')|size }} now){% endif %}. Nothing changes unless one exists.</div></div>
     <div class="d-flex flex-wrap align-items-center gap-2">{{ shrink_actions(media, shrink) }}</div>
   </div>{% endif %}
-  {% if removable %}<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 px-3 py-3 border-top border-secondary-subtle action-row">
-    <div><div class="fw-semibold">Remove this film</div><div class="text-secondary small">Mark it Leaving Soon: its Jellyfin poster says so, and it's deleted through Radarr after {{ values.notice_days }} day{{ '' if values.notice_days == 1 else 's' }} unless someone plays it or you choose Keep.</div></div>
-    <form method="post" action="{{ url_for('main.title_remove', media_id=media.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ confirm_submit('Remove', 'Mark ' ~ media|labelled ~ ' Leaving Soon?', 'Mark Leaving Soon', tip='Starts the notice period. Nothing is deleted yet.') }}</form>
-  </div>{% endif %}
-  {% if deletable %}<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 px-3 py-3 border-top border-secondary-subtle action-row">
-    <div><div class="fw-semibold">Delete now</div><div class="text-secondary small">{% if active_candidate and active_candidate.state == 'LEAVING_SOON' %}It's Leaving Soon; this deletes it today instead. {% endif %}Deletes the film and its files through Radarr straight away, with no notice period, and keeps Radarr's import lists from adding it back. It can't be undone, though Radarr can download it again.</div></div>
-    <form method="post" action="{{ url_for('main.title_delete', media_id=media.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="confirm" value="delete">{{ confirm_submit('Delete', 'Delete ' ~ media|labelled ~ ' and its files now?', 'Delete now', tip='Deletes it through Radarr straight away. Nothing is deleted until you confirm.') }}</form>
-  </div>{% endif %}
+  {% if going %}{{ going_row('Being deleted', "Curatarr's worker deletes it through Radarr, usually within a minute. History shows how it went.") }}
+  {% else %}{% if marked %}{{ leaving_row() }}
+  {% elif can_go %}{% call(slot) row('Mark as Leaving Soon') %}{% if slot == 'about' %}Its Jellyfin poster says it's leaving, and it's deleted through Radarr after {{ values.notice_days }} day{{ '' if values.notice_days == 1 else 's' }} unless someone plays it. You can undo it until then.{% if values.dry_run %} (Dry run: it would only be recorded, not deleted.){% endif %}{% else %}<form method="post" action="{{ url_for('main.title_remove', media_id=media.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-danger text-nowrap" data-tip="Starts the notice period. Nothing is deleted yet.">Mark as Leaving Soon</button></form>{% endif %}{% endcall %}{% endif %}
+  {% if can_go %}{% call(slot) row('Delete now') %}{% if slot == 'about' %}{% if marked %}Deletes it today instead of waiting. {% endif %}Deletes the film and its files through Radarr straight away, with no notice period, and keeps Radarr's import lists from adding it back. It can't be undone, though Radarr can download it again.{% else %}<form method="post" action="{{ url_for('main.title_delete', media_id=media.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="confirm" value="delete">{{ confirm_submit('Delete now', 'Delete ' ~ media|labelled ~ ' and its files now?', 'Delete now', tip='Deletes it through Radarr straight away. Nothing is deleted until you confirm.') }}</form>{% endif %}{% endcall %}{% endif %}{% endif %}
 </div>{% endif %}
-{% if is_admin and media.media_type == 'series' %}<div class="card mb-4">
+{% if is_admin and media.media_type == 'series' %}<div class="card mb-4" id="actions">
   <h2 class="h5 px-3 pt-3 mb-2">Actions</h2>
   <div class="d-flex justify-content-between align-items-center gap-3 px-3 py-3 border-top border-secondary-subtle action-row">
     <div><div class="fw-semibold">Request downloads now</div><div class="text-secondary small">Apply the always-keep and season-ahead rules to this show now and send anything due to Sonarr.</div></div>
     {% if requested %}<span class="replace-status" role="status" data-tip="Sonarr is searching and downloading. Any that haven't arrived after two days can be requested again."><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Requested {{ requested.at|when('datetime') }}, waiting for {{ requested.waiting }} episode{{ '' if requested.waiting == 1 else 's' }}</span>
     {% else %}<form method="post" action="{{ url_for('main.title_request_now', media_id=media.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-secondary text-nowrap" data-tip="Sends any episodes these rules want right now to Sonarr to download.">Request now</button></form>{% endif %}
   </div>
-  {% if media.sonarr_id %}<div class="d-flex justify-content-between align-items-center gap-3 px-3 py-3 border-top border-secondary-subtle action-row">
-    <div><div class="fw-semibold">Reset to minimum</div><div class="text-secondary small">Trim this show back to its always-keep episodes, as if nobody had watched it. You'll see exactly what changes before anything happens.</div></div>
-    <a class="btn btn-sm btn-outline-danger text-nowrap" href="{{ url_for('main.title_reset', media_id=media.id) }}" data-tip="Opens a page showing which episodes would be deleted to shrink this show back to its minimum. Nothing happens until you confirm.">Reset…</a>
-  </div>{% endif %}
+  {% if marked %}{{ leaving_row() }}{% endif %}
+  {% if going %}{{ going_row('Being reset to minimum', "Curatarr's worker deletes the other episodes through Sonarr, usually within a minute; a long show can take a few. History shows how it went.") }}
+  {% elif media.sonarr_id %}{% call(slot) row('Reset to minimum') %}{% if slot == 'about' %}{% if reset_files %}Trim this show back to its always-keep episodes, as if nobody had watched it. You'll see exactly what changes before anything happens.{% else %}Nothing to trim: only its always-keep episodes are on disk.{% endif %}{% elif reset_files %}<a class="btn btn-sm btn-outline-danger text-nowrap" href="{{ url_for('main.title_reset', media_id=media.id) }}" data-tip="Opens a page showing which episodes would be deleted to shrink this show back to its minimum. Nothing happens until you confirm.">Reset…</a>{% endif %}{% endcall %}{% endif %}
 </div>{% endif %}
 {% if is_admin and media.media_type in ('movie', 'series') %}{% set leaves = title_flags|selectattr('flag', 'equalto', 'leave_after_watched')|list %}{% set compress = title_flags|selectattr('flag', 'equalto', 'never_compress')|list %}<div class="card mb-4" id="flags">
   <h2 class="h5 px-3 pt-3 mb-2">Flags</h2>
@@ -152,6 +151,7 @@
 <h2 class="h5 mt-4">Effective policy</h2><div class="table-responsive"><table class="table"><thead><tr><th>Field</th><th>Value</th><th>Source</th></tr></thead><tbody>{% for key, value in values.items() %}<tr><td>{{ key.replace('_', ' ')|title }}</td><td>{{ value }}</td><td>{{ sources[key] }}</td></tr>{% endfor %}</tbody></table></div>
 </div></details>
 {% endif %}
+<script src="{{ url_for('static', filename='late-part.js', v='1') }}"></script>
 <script src="{{ url_for('static', filename='poster-preview.js', v='3') }}"></script>
 <script src="{{ url_for('static', filename='lightbox.js', v='1') }}"></script>
 {% endblock %}

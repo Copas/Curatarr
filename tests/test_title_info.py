@@ -64,7 +64,7 @@ def test_a_shows_page_says_what_it_is_and_who_watched_it(app, client, monkeypatc
     _watched(media, parts, "u1", [(1, 3), (1, 2), (1, 1)], last=now, rewatched=1)
     _watched(media, parts, "u2", [(1, 1)], last=now - timedelta(days=3), favorite=True)
     db.session.commit()
-    page = client.get(f"/titles/{media.id}").text
+    page = client.get(f"/titles/{media.id}?wait=1").text
     # About: Jellyfin's plot, genres and facts
     assert ITEM["Overview"] in page and "All will be judged." in page
     assert '<span class="chip">Comedy</span>' in page
@@ -77,7 +77,7 @@ def test_a_shows_page_says_what_it_is_and_who_watched_it(app, client, monkeypatc
     assert "rewatched 1 episode" in page and "favourite" in page[sam:]
     assert "Recently watched episodes" in page and "S01E03" in page
     # kept a while: the next look doesn't ask Jellyfin again
-    client.get(f"/titles/{media.id}")
+    client.get(f"/titles/{media.id}?wait=1")
     assert jellyfin.asked == 1
 
 
@@ -90,7 +90,7 @@ def test_without_jellyfin_the_page_still_shows_the_genres_it_knows(
     media, _parts = _show("Quiet", [(1, 1, True)])
     media.genres = ["Drama"]
     db.session.commit()
-    page = client.get(f"/titles/{media.id}").text
+    page = client.get(f"/titles/{media.id}?wait=1").text
     assert "Couldn't reach Jellyfin for its summary just now." in page
     assert '<span class="chip">Drama</span>' in page
     assert "Nobody has played it yet." in page
@@ -151,7 +151,7 @@ def test_a_films_page_says_who_finished_it_and_how_far_they_got(
         )
     )
     db.session.commit()
-    page = client.get(f"/titles/{media.id}").text
+    page = client.get(f"/titles/{media.id}?wait=1").text
     watching = page[
         page.index('id="watching-heading"') : page.index('id="origin-heading"')
     ]
@@ -165,3 +165,32 @@ def test_a_films_page_says_who_finished_it_and_how_far_they_got(
     assert (
         "picture-open title-about-poster" in about and f"/posters/{media.id}" in about
     )
+
+
+def test_the_page_doesnt_wait_for_other_apps(app, client, monkeypatch):
+    """The page waited for Jellyfin's summary and for Radarr's import lists
+    before anything showed. It's sent with what's known here, and asks after."""
+    from test_enrichment import _movie
+
+    asked = []
+
+    def slow(kind):
+        asked.append(kind)
+        return FakeJellyfin({"Overview": "A bodybuilder's story."})
+
+    monkeypatch.setattr("curatarr.services.client", slow)
+    monkeypatch.setattr("curatarr.origin.client", slow)
+    _library, media, _part = _movie()
+    media.origin = {"short": "Horror - TMDb Popular", "added": utcnow().isoformat()}
+    db.session.commit()
+    page = client.get(f"/titles/{media.id}").text
+    assert asked == []
+    assert "Horror - TMDb Popular" in page and "Asking Jellyfin" in page
+    for part in ("about", "origin"):
+        assert f'data-url="/titles/{media.id}/late/{part}"' in page
+    late = client.get(f"/titles/{media.id}/late/about").text
+    assert "A bodybuilder&#39;s story." in late and "<html" not in late
+    assert client.get(f"/titles/{media.id}/late/nothing").status_code == 404
+    # Now it's known, the next page has it straight away.
+    page = client.get(f"/titles/{media.id}").text
+    assert "A bodybuilder&#39;s story." in page and "/late/about" not in page
