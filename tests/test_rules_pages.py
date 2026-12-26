@@ -67,6 +67,13 @@ def test_global_defaults_cover_size_space_and_dry_run(app, client, tmp_path):
     page = client.get("/rules/retention").text
     for field in ("dry_run", "quota_enabled", "free_space_enabled", "disk_path"):
         assert f'name="{field}"' in page
+    # An empty size limit or path is just not set; only a review mode follows
+    # the main one.
+    limit = page.split('name="high_water_bytes"')[1].split(">")[0]
+    path = page.split('name="disk_path"')[1].split(">")[0]
+    assert 'placeholder="Not set"' in limit
+    assert 'placeholder="Not set (' in path
+    assert '<option value="">Same as review mode</option>' in page
     # Every library is in dry run by default: the full notice is on Overview,
     # Review and the retention rules, and every other page has the pill in its
     # header.

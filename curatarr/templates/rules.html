@@ -19,9 +19,9 @@
   {% if key in ('acquisition_threshold', 'review_mode') %}<div class="col-12 mt-4"><h2 class="h5 mb-1">{{ 'Watching and downloads' if key == 'acquisition_threshold' else 'Review and notice' }}</h2></div>{% endif %}
   {#- Blank only means something when a library inherits, when a review mode
       follows the main review mode, or for the media-type-specific strategy. -#}
-  {% if library %}{% set blank_label = 'Inherit (' ~ (shown(fallback[key], kind)|trim if fallback[key] is not none else ('not set' if kind == 'size' else 'same as review mode')) ~ ')' %}
+  {% if library %}{% set blank_label = 'Inherit (' ~ (shown(fallback[key], kind)|trim if fallback[key] is not none else ('not set' if kind in ('size', 'number', 'text') else 'same as review mode')) ~ ')' %}
   {% elif key == 'purge_strategy' %}{% set blank_label = 'Depends on library type (TV: oldest unwatched first; movies: oldest watched non-favorites first)' %}
-  {% elif fallback[key] is none %}{% set blank_label = 'Same as review mode' %}
+  {% elif fallback[key] is none %}{% set blank_label = 'Not set' if kind in ('size', 'number', 'text') else 'Same as review mode' %}
   {% else %}{% set blank_label = none %}{% endif %}
   {% set current = stored[key] if key in stored else (none if library else fallback[key]) %}
   <div class="col-md-6"><label class="form-label w-100">{{ label }}

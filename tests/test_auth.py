@@ -89,6 +89,11 @@ def test_next_cannot_redirect_off_site(secured, client):
     for target in ("//evil.example/", "https://evil.example/", "/\\evil.example"):
         response = _sign_in(client, query=f"?next={target}")
         assert response.headers["Location"] == "/"
+    # Browsers drop a tab or line break from an address: these are "//evil…".
+    for target in ("/%09/evil.example", "/%0A/evil.example", "/%0D/evil.example"):
+        response = _sign_in(client, query=f"?next={target}")
+        assert response.status_code == 303
+        assert response.headers["Location"] == "/"
 
 
 def test_first_run_binds_the_jellyfin_server(secured, client, monkeypatch):

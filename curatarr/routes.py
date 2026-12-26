@@ -374,6 +374,9 @@ def _safe_next(value):
         and value.startswith("/")
         and not value.startswith("//")
         and "\\" not in value
+        # Browsers drop tabs and line breaks from an address, so "/<tab>/site"
+        # would open another site.
+        and value.isprintable()
     ):
         return value
     return url_for("main.overview")

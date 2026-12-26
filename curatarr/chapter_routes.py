@@ -59,7 +59,7 @@ from .enrichment import (
 from .integrations import IntegrationError
 from .mediafile import MediaToolError
 from .models import ChapterState, Library, MediaIdentity, MediaPart
-from .routes import NAV_SECTIONS, bp
+from .routes import NAV_SECTIONS, _safe_next, bp
 from .services import request_reconciliation, setting
 
 NAV_SECTIONS.update(
@@ -590,7 +590,9 @@ def chapter_marker_undo(state_id):
         flash(f"Intro Skipper couldn't be reached: {exc}", "danger")
     else:
         flash(message, "success")
-    return redirect(request.form.get("next") or url_for("main.chapter_markers"))
+    return redirect(
+        _safe_next(request.form.get("next") or url_for("main.chapter_markers"))
+    )
 
 
 @bp.get("/chapters/identity")
