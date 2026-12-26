@@ -113,7 +113,7 @@ def test_problems_page_offers_manual_retry(app, client, monkeypatch):
         lambda service: arr if service == "sonarr" else FakeArr(service, []),
     )
     page = client.get("/chapters/problems").text
-    assert "Downloads that did not import" in page
+    assert "Downloads that didn&#39;t import" in page
     assert "/chapters/problems/download/sonarr/10/retry" in page
     response = client.post(
         "/chapters/problems/download/sonarr/10/retry", follow_redirects=True
@@ -273,7 +273,7 @@ def test_stuck_downloads_count_on_problems(app, monkeypatch):
     from curatarr.services import set_setting
 
     with app.test_request_context("/chapters/problems"):
-        before = _nav_counts(True, True)["problems"]
+        before = _nav_counts(True, True)["files"]
         set_setting(failed_downloads.WAITING_KEY, {"count": 2, "at": "2026-01-01"})
         db.session.commit()
-        assert _nav_counts(True, True)["problems"] == before + 2
+        assert _nav_counts(True, True)["files"] == before + 2

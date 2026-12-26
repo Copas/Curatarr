@@ -336,6 +336,7 @@ HOUSEHOLD_PAGES = {
     "main.search",
     "main.more",
     "main.review",
+    "main.todo_list",
     "main.shows",
     "main.titles",
     "main.title",
@@ -611,6 +612,7 @@ def choice_label(value):
 NAV_SECTIONS = {
     "main.overview": "home",
     "main.review": "todo",
+    "main.todo_list": "todo",
     "main.review_delete_confirm": "todo",
     "main.titles": "library",
     "main.title": "library",
@@ -632,6 +634,7 @@ NAV_SECTIONS = {
 
 # Pages where the full dry-run explanation belongs; elsewhere the header pill says it.
 DRY_RUN_BANNER_PAGES = {
+    "main.todo_list",
     "main.overview",
     "main.review",
     "main.review_delete_confirm",
@@ -839,12 +842,12 @@ def _plugin_notice():
 
 
 def _nav_counts(signed_in_user, is_admin) -> dict:
-    """The menu's To do number ("todo") and its tabs' (todo.counts)."""
+    """The menu's To do number ("todo") and its filters' (todo.counts)."""
     if not (signed_in_user or current_app.config["ALLOW_UNAUTHENTICATED"]):
         return {}
     if request.endpoint in (None, "static") or request.path.startswith("/api/"):
         return {}
-    counts = todo.counts() if is_admin else {"review": todo.decisions()}
+    counts = todo.counts() if is_admin else {"space": todo.decisions()}
     return {**counts, "todo": todo.total(counts)}
 
 
@@ -1102,7 +1105,7 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 + ("s" if status["review_count"] != 1 else "")
                 + " waiting for a decision",
                 "detail": "Keep, snooze or approve cleanup",
-                "href": url_for("main.review"),
+                "href": url_for("main.todo_list", show="space"),
             }
         )
     if not admin:
@@ -1169,7 +1172,7 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 "jellyfin_media": state.media.id,
                 "replace_status": better_copy.status(state, "dub"),
                 "checked_at": better_copy.checked_at(state, "dub"),
-                "href": url_for("main.chapter_dubs"),
+                "href": url_for("main.todo_list", show="language"),
             }
         )
     from . import filecheck_jobs
@@ -1187,7 +1190,7 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 "jellyfin_media": state.media.id,
                 "replace_status": better_copy.status(state, "file"),
                 "checked_at": better_copy.checked_at(state, "file"),
-                "href": url_for("main.chapter_problems"),
+                "href": url_for("main.todo_list", show="files"),
             }
         )
     for row in todo.wrong_versions()[:NEEDS_SHOWN]:
@@ -1202,7 +1205,7 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 "wrong_version": row["media"].id,
                 "replace_status": row["status"],
                 "checked_at": row["checked_at"],
-                "href": url_for("main.chapter_problems"),
+                "href": url_for("main.todo_list", show="episodes"),
             }
         )
     for row in todo.missing_episodes()[:NEEDS_SHOWN]:
@@ -1215,7 +1218,7 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 "missing_show": row["media"].id,
                 "search_state": row["state"],
                 "searched": row["searched"],
-                "href": url_for("main.chapter_problems"),
+                "href": url_for("main.todo_list", show="episodes"),
             }
         )
     from . import misfiled
@@ -1236,7 +1239,7 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 else f"{codes} look{'s' if len(rows_) == 1 else ''} filed under "
                 "the wrong episode in Sonarr.",
                 "jellyfin_media": rows_[0]["media"].id if rows_[0]["media"] else None,
-                "href": url_for("main.chapter_problems") + "#misfiled",
+                "href": url_for("main.todo_list", show="episodes") + "#misfiled",
             }
         )
     from .enrichment import identity_issues
@@ -1256,7 +1259,10 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 "fix_audio": issue.get("kind") == "audio"
                 and bool(issue.get("english_track")),
                 "jellyfin_media": state.media.id,
-                "href": url_for("main.chapter_identity"),
+                "href": url_for(
+                    "main.todo_list",
+                    show="language" if issue.get("kind") == "audio" else "episodes",
+                ),
             }
         )
     from . import failed_downloads, playback_trouble
@@ -1269,7 +1275,7 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 "tone": "warning",
                 "title": f"{stuck} download{'s' if stuck != 1 else ''} didn't import",
                 "detail": "Finished, but stuck in Sonarr or Radarr",
-                "href": url_for("main.chapter_problems") + "#failed-downloads",
+                "href": url_for("main.todo_list", show="files") + "#failed-downloads",
             }
         )
     troubled = playback_trouble.count()
@@ -1281,9 +1287,39 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 "title": f"{troubled} file{'s' if troubled != 1 else ''} "
                 "someone had trouble playing",
                 "detail": "Started, then stopped again and again",
-                "href": url_for("main.chapter_problems"),
+                "href": url_for("main.todo_list", show="files"),
             }
         )
+    from . import default_audio, seek_repair
+
+    for rows_, column, text, kind in (
+        (
+            default_audio.found_rows(),
+            "default_audio",
+            "play a commentary or another language first",
+            "language",
+        ),
+        (
+            seek_repair.found_rows(),
+            "seek_layout",
+            "can't be skipped through on a Roku",
+            "files",
+        ),
+    ):
+        asked = [s for s in rows_ if not (getattr(s, column) or {}).get("approved")]
+        if asked:
+            needs.append(
+                {
+                    "icon": "audio" if kind == "language" else "skip",
+                    "tone": "warning",
+                    "title": f"{len(asked)} file{'s' if len(asked) != 1 else ''} "
+                    + (text.replace("play ", "plays ", 1) if len(asked) == 1 else text),
+                    "detail": "One button fixes them all",
+                    "href": url_for("main.todo_list", show=kind)
+                    + "#found-"
+                    + f"{'audio' if kind == 'language' else 'seek'}",
+                }
+            )
     failed = maintenance_failed_count()
     if failed:
         needs.append(
@@ -1662,9 +1698,96 @@ def jellyfin_delete():
     return jsonify(body), status
 
 
+@bp.get("/todo")
+def todo_list():
+    """Everything that waits for a person, or one kind of it (?show=)."""
+    show = request.args.get("show", "")
+    if show not in ("", *todo.KINDS):
+        abort(404)
+    if not _admin_here():
+        show = "space"  # all the household is asked about
+    return render_todo((show,) if show else todo.KINDS, show)
+
+
 @bp.get("/review")
 def review():
-    return render_template("review.html", rows=review_rows())
+    """To do's titles waiting for a decision, at their first address."""
+    return render_todo(("space",), "space")
+
+
+def _admin_here() -> bool:
+    return current_app.config["ALLOW_UNAUTHENTICATED"] or (
+        (session.get("user") or {}).get("role", "admin") == "admin"
+    )
+
+
+def render_todo(kinds, show):
+    """To do with these kinds on it; `show` is the filter picked ("": all,
+    None: a page's old address, which held several). Only what's shown is
+    looked up."""
+    from . import (
+        autofix,
+        default_audio,
+        dub_jobs,
+        failed_downloads,
+        filecheck_jobs,
+        misfiled,
+        missing_keep,
+        playback_trouble,
+        seek_repair,
+        wrong_version,
+    )
+    from .dubs import name as language
+    from .enrichment import file_label, identity_check_enabled, identity_issues
+
+    page = {"kinds": kinds, "show": show, "rows": [], "checks": []}
+    if "space" in kinds:
+        page["rows"] = review_rows()
+    if "files" in kinds:
+        downloads, errors = failed_downloads.review()
+        page |= {
+            "failed_downloads": downloads,
+            "download_errors": errors,
+            "found": filecheck_jobs.review(),
+            "playback_trouble": playback_trouble.rows(),
+            "playback_patterns": playback_trouble.patterns(),
+            "seek_found": seek_repair.found_rows(),
+        }
+        page["checks"].append(
+            ("files", filecheck_jobs.enabled(), "Check files for problems")
+        )
+    if "language" in kinds:
+        page |= {"dubs": dub_jobs.review(), "audio_found": default_audio.found_rows()}
+        page["checks"].append(
+            ("language", dub_jobs.enabled(), "Check English dubs of foreign films")
+        )
+    if "language" in kinds or "episodes" in kinds:
+        page["identity"] = identity_issues()
+    if "episodes" in kinds:
+        shifted = misfiled.rows()
+        page |= {
+            "misfiled": [row for row in shifted if row["plan"] != "wait"],
+            "misfiled_waiting": [row for row in shifted if row["plan"] == "wait"],
+            "misfiled_auto": autofix.automatic("misfiled"),
+            "missing_shows": missing_keep.rows(),
+            "wrong_shows": wrong_version.rows(),
+        }
+        page["checks"].append(
+            (
+                "episodes",
+                identity_check_enabled(),
+                "Check episodes against their summaries",
+            )
+        )
+    counts = todo.counts() if _admin_here() else {"space": todo.decisions()}
+    return render_template(
+        "todo.html",
+        waiting=todo.total(counts, kinds),
+        describe=filecheck_jobs.describe,
+        file_label=file_label,
+        language=language,
+        **page,
+    )
 
 
 @bp.get("/review/<candidate_id>/delete")
@@ -1932,10 +2055,18 @@ def review_action(candidate_id, choice):
                 "info",
             )
         else:
-            flash("Review decision saved", "success")
+            flash(
+                {
+                    "keep": "Kept. The rules may suggest it again later.",
+                    "snooze_30": "Off the list for 30 days.",
+                    "snooze_90": "Off the list for 90 days.",
+                    "never_purge": "Kept for good. It won't be suggested again.",
+                }.get(choice, "Saved"),
+                "success",
+            )
         from .artwork import reconcile_artwork
 
-        reconcile_artwork()
+        reconcile_artwork(candidate.media_identity_id)
     except ValueError as exc:
         flash(str(exc), "danger")
     if request.form.get("back") == "title":

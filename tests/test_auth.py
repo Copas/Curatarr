@@ -177,11 +177,12 @@ def test_allowlisted_household_can_review_but_not_administer(secured, client):
     assert setting("household_user_ids") == ["user-demo-viewer"]
     client.post("/logout")
     assert _sign_in(client, "demo-viewer").status_code == 303
-    for path in ("/", "/review", "/titles", "/shows"):
+    for path in ("/", "/review", "/todo", "/todo?show=files", "/titles", "/shows"):
         assert client.get(path).status_code == 200, path
     review = client.get("/review").text
     assert "Never purge" in review
     assert "Approve deletion" not in review
+    assert "Bad files" not in client.get("/todo?show=files").text
     assert "by Avery" not in review and "by Blake" not in review
     shows = client.get("/shows").text
     assert "Reset…" not in shows and "by Avery" not in shows

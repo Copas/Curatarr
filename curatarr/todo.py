@@ -1,4 +1,4 @@
-"""How many things need a person, by kind: the menu's To do number, its tabs'
+"""How many things need a person, by kind: the menu's To do number, its filters'
 numbers and Home's heading all come from here, so they agree.
 
 What Curatarr is already seeing to by itself (a better copy being looked for,
@@ -75,30 +75,52 @@ def missing_episodes() -> list[dict]:
     ]
 
 
+KINDS = ("space", "files", "language", "episodes", "pictures")  # To do's filters
+
+
+def _unasked(rows, column) -> bool:
+    """Whether any of these files still waits for Fix or Keep."""
+    return any(not (getattr(row, column) or {}).get("approved") for row in rows)
+
+
 def count_all() -> dict[str, int]:
-    from . import artwork_jobs, failed_downloads, misfiled, playback_trouble
+    """{kind: how many}, and "failed": the failed jobs. Things done together
+    with one button (failed jobs, each Fix all) count as one."""
+    from . import (
+        artwork_jobs,
+        default_audio,
+        failed_downloads,
+        misfiled,
+        playback_trouble,
+        seek_repair,
+    )
     from .enrichment import identity_issues, maintenance_failed_count
 
+    failed = maintenance_failed_count()
+    flagged = identity_issues()
+    foreign = sum(1 for state in flagged if state.identity_issue.get("kind") == "audio")
     return {
-        "review": decisions(),
-        "problems": len(files())
+        "space": decisions(),
+        "files": len(files())
         + playback_trouble.count()
         + failed_downloads.count()
-        + len(missing_episodes())
+        + _unasked(seek_repair.found_rows(), "seek_layout")
+        + bool(failed),
+        "language": len(dubs())
+        + foreign
+        + _unasked(default_audio.found_rows(), "default_audio"),
+        "episodes": len(missing_episodes())
         + len(wrong_versions())
-        + len(misfiled.needing_a_person()),
-        "dubs": len(dubs()),
-        "identity": len(identity_issues()),
+        + len(misfiled.needing_a_person())
+        + len(flagged)
+        - foreign,
         "pictures": artwork_jobs.overview()["review"],
-        "failed": maintenance_failed_count(),
+        "failed": failed,
     }
 
 
-def total(counts: dict[str, int]) -> int:
-    """Everything, with failed jobs as one thing: they're tried again together."""
-    return sum(n for kind, n in counts.items() if kind != "failed") + bool(
-        counts.get("failed")
-    )
+def total(counts: dict[str, int], kinds=KINDS) -> int:
+    return sum(counts.get(kind, 0) for kind in kinds)
 
 
 def counts() -> dict[str, int]:

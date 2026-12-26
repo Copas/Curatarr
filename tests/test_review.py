@@ -152,3 +152,26 @@ def test_review_queue_shows_section_29_context(app, client):
     # Demo Series 05 stores four Season 1 episodes; the first three are retained.
     assert "Delete 1 episode file outside the retained footprint via Sonarr" in page
     assert "Watched enough to count: No" in page
+
+
+def test_a_decision_only_touches_that_titles_banner(app, client, monkeypatch):
+    """Keep used to check every Leaving Soon title's banner with Jellyfin."""
+    from curatarr import artwork
+    from curatarr.demo import seed_demo
+    from curatarr.models import PosterSnapshot, PurgeCandidate
+
+    app.config["DEMO_MODE"] = True
+    seed_demo()
+    kept, other = db.session.query(PurgeCandidate).limit(2).all()
+    for candidate in (kept, other):
+        candidate.state = "LEAVING_SOON"
+    db.session.commit()
+    artwork.reconcile_artwork()
+    worn = db.session.query(PosterSnapshot).filter_by(active=True)
+    assert worn.filter_by(candidate_id=kept.id).count()
+    checked = []
+    monkeypatch.setattr(artwork, "apply_badge", lambda c: checked.append(c.id))
+    client.post(f"/review/{kept.id}/keep")
+    assert checked == []  # the other title's banner isn't looked at
+    assert not worn.filter_by(candidate_id=kept.id).count()  # and this one's is off
+    assert worn.filter_by(candidate_id=other.id).count()

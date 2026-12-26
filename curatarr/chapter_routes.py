@@ -34,7 +34,6 @@ from .enrichment import (
     form_values,
     global_layer,
     identity_check_enabled,
-    identity_issues,
     intro_comparison,
     job_activity,
     library_layers,
@@ -59,7 +58,7 @@ from .enrichment import (
 from .integrations import IntegrationError
 from .mediafile import MediaToolError
 from .models import ChapterState, Library, MediaIdentity, MediaPart
-from .routes import NAV_SECTIONS, _safe_next, bp
+from .routes import NAV_SECTIONS, _safe_next, bp, render_todo
 from .services import request_reconciliation, setting
 
 NAV_SECTIONS.update(
@@ -70,6 +69,7 @@ NAV_SECTIONS.update(
         "main.chapter_confirm_library": "care",
         "main.chapter_part": "care",
         "main.chapter_markers": "care",
+        "main.chapter_audio": "care",
         "main.chapter_dubs": "todo",
         "main.chapter_subtitle_sync": "care",
         "main.chapter_problems": "todo",
@@ -597,13 +597,8 @@ def chapter_marker_undo(state_id):
 
 @bp.get("/chapters/identity")
 def chapter_identity():
-    """Episodes whose transcript fits another episode, or isn't in English."""
-    return render_template(
-        "chapter_identity.html",
-        states=identity_issues(),
-        file_label=file_label,
-        enabled=identity_check_enabled(),
-    )
+    """To do at Wrong episodes' old address (it held both kinds of flag)."""
+    return render_todo(("episodes", "language"), None)
 
 
 @bp.post("/chapters/identity/<state_id>/dismiss")
@@ -639,22 +634,24 @@ def chapter_identity_fix_audio(state_id):
 
 @bp.get("/chapters/dubs")
 def chapter_dubs():
-    """Films made in another language: is the English audio really English?"""
+    """To do at English dubs' old address."""
+    return render_todo(("language",), "language")
+
+
+@bp.get("/chapters/audio")
+def chapter_audio():
+    """Care → Audio: the labels and defaults put right in films made in
+    another language, and what couldn't be told."""
     from . import dub_jobs
+    from .dubs import name
 
     return render_template(
-        "chapter_dubs.html",
+        "chapter_audio.html",
         found=dub_jobs.review(),
         enabled=dub_jobs.enabled(),
         file_label=file_label,
-        language=_language_name,
+        language=name,
     )
-
-
-def _language_name(value):
-    from .dubs import name
-
-    return name(value)
 
 
 @bp.post("/chapters/dubs/<state_id>/<action>")
@@ -788,38 +785,8 @@ def chapter_failed_action(state_id, action):
 
 @bp.get("/chapters/problems")
 def chapter_problems():
-    """Burned-in subtitles and broken files (filecheck.py)."""
-    from . import (
-        autofix,
-        default_audio,
-        failed_downloads,
-        filecheck_jobs,
-        misfiled,
-        missing_keep,
-        playback_trouble,
-        seek_repair,
-        wrong_version,
-    )
-
-    downloads, download_errors = failed_downloads.review()
-    return render_template(
-        "chapter_problems.html",
-        failed_downloads=downloads,
-        download_errors=download_errors,
-        audio_found=default_audio.found_rows(),
-        seek_found=seek_repair.found_rows(),
-        playback_trouble=playback_trouble.rows(),
-        playback_patterns=playback_trouble.patterns(),
-        misfiled=[r for r in misfiled.rows() if r["plan"] != "wait"],
-        misfiled_waiting=[r for r in misfiled.rows() if r["plan"] == "wait"],
-        misfiled_auto=autofix.automatic("misfiled"),
-        missing_shows=missing_keep.rows(),
-        wrong_shows=wrong_version.rows(),
-        found=filecheck_jobs.review(),
-        enabled=filecheck_jobs.enabled(),
-        describe=filecheck_jobs.describe,
-        file_label=file_label,
-    )
+    """To do at Problems' old address: everything that page listed."""
+    return render_todo(("files", "language", "episodes"), None)
 
 
 @bp.post("/chapters/problems/playback/<trouble_id>/keep")

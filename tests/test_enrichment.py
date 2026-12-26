@@ -1970,7 +1970,9 @@ def test_identity_check_flags_an_episode_that_fits_another_summary(
     assert [(f["filed_as"], f["fits"]) for f in api] == [(4, 3)]
     assert "Possible wrong episodes" in client.get("/chapters").get_data(as_text=True)
     client.post(f"/chapters/identity/{state.id}/dismiss")
-    assert "Nothing flagged" in client.get("/chapters/identity").get_data(as_text=True)
+    assert "Nothing to do here" in client.get("/chapters/identity").get_data(
+        as_text=True
+    )
 
 
 def test_make_english_the_default_from_the_flag(

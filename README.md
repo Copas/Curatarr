@@ -69,7 +69,7 @@ It knows what your household cares about, too:
 
 ![The Leaving Soon collection in Jellyfin, with its own poster, beside posters counting down from 12 days left to the last day](docs/images/leaving-soon-collection.png)
 
-![The review queue: why each title was picked, and what happens next](docs/images/review.png)
+![To do, making space: why each title was picked, and what happens next](docs/images/review.png)
 
 ### 📺 The next episode is already there
 Finish an episode and Curatarr asks Sonarr for the rest of the season, and the next one, before anyone has to. The episodes people are about to watch get their chapters, subtitles and skip markers first, and a film stopped in its end credits counts as watched, so Continue Watching holds only what's really unfinished. Shows nobody continued stop downloading. Every show keeps its first few episodes, so there's always something to start on; if one of those never arrived, Curatarr says so and searches once at a click.
@@ -87,7 +87,7 @@ Curatarr checks every file so you don't find out halfway through a film:
 
 Each problem is listed with a button to fix it, and once you trust a kind of fix, Settings → Automatic lets Curatarr do it by itself whenever it can be sure. Every **Replace** first checks that a better copy actually exists; only then does it blocklist the bad release, delete the file and grab the new one. If nothing better is out there, it keeps what you have and tells you so.
 
-![Problems: each with a fix, and a status once you've clicked](docs/images/problems.png)
+![To do: each thing with its fix, and a status once you've clicked](docs/images/problems.png)
 
 ### ✨ Every file nicer to watch
 - **Chapters** for files that have none, named from what's actually said (*Smart Chapters*, local Whisper + Ollama), or evenly spaced at scene changes.

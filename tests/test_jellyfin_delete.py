@@ -17,7 +17,7 @@ def _post(client, body, token="plugin-token"):
 
 
 def _setup(app, monkeypatch):
-    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda: None)
+    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda *_: None)
     with app.app_context():
         set_setting("webhook_token", "plugin-token")
         media = _film()

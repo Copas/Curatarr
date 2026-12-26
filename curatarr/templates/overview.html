@@ -26,11 +26,11 @@
       </div>
     </li>{% endfor %}
     </ul>
-    {% if nav_counts.todo and nav_counts.todo > needs|length %}<p class="mb-0 mt-2"><a href="{{ url_for('main.review') }}">See everything to do</a></p>{% endif %}
+    {% if nav_counts.todo and nav_counts.todo > needs|length %}<p class="mb-0 mt-2"><a href="{{ url_for('main.todo_list') }}">See everything to do</a></p>{% endif %}
     {% else %}<div class="needs-empty">{{ icon('review', 28) }}<div><strong>Nothing needs you.</strong><br><span class="text-secondary small">Decisions, replacements and problems show up here.</span></div></div>{% endif %}
     {% if handled %}<p class="small text-secondary mb-0 mt-3 pt-3 border-top border-secondary-subtle">{{ icon('tools', 14) }} Handled in the last {{ handled.days }} days:{% set bits = [] %}{% if handled.replaced %}{% set _ = bits.append(handled.replaced ~ ' file' ~ ('s' if handled.replaced != 1 else '') ~ ' replaced') %}{% endif %}{% if handled.searched %}{% set _ = bits.append(handled.searched ~ ' search' ~ ('es' if handled.searched != 1 else '') ~ ' for missing episodes') %}{% endif %}{% if handled.gave_up %}{% set _ = bits.append(handled.gave_up ~ " couldn't be fixed") %}{% endif %} {{ bits|join(' · ') }}. <a href="{{ url_for('main.history') }}">History</a></p>{% endif %}
 </section>
-{% if leaving %}<section aria-labelledby="leaving-heading"><div class="home-heading"><h2 class="section-title" id="leaving-heading">Leaving soon</h2><a href="{{ url_for('main.review') }}#leaving-heading">See dates</a></div>
+{% if leaving %}<section aria-labelledby="leaving-heading"><div class="home-heading"><h2 class="section-title" id="leaving-heading">Leaving soon</h2><a href="{{ url_for('main.todo_list', show='space') }}#leaving-heading">See dates</a></div>
   <p class="text-secondary">{{ leaving.count }} title{{ '' if leaving.count == 1 else 's' }} ({{ leaving.bytes|size }}) go{{ 'es' if leaving.count == 1 else '' }} unless someone watches{% if leaving.first %}, the first on {{ leaving.first|when('date') }}{% endif %}.</p>
   <ul class="home-strip list-unstyled mb-0">{% for c in leaving.next %}<li><a class="reel-link" href="{{ url_for('main.title', media_id=c.media_identity_id) }}"><span class="reel-art">{% call flip(c.media_identity_id) %}<img src="{{ url_for('main.poster', media_id=c.media_identity_id) }}" alt="" loading="lazy" decoding="async">{% endcall %}<span class="reel-fallback" aria-hidden="true">{{ c.media.title }}</span></span><span class="reel-title">{{ c.media.title }}</span></a><small class="reel-meta">{% if c.scheduled_delete_at %}{{ c.scheduled_delete_at|when('date') }} · {% endif %}{{ c.reclaimable_bytes|size }}</small></li>{% endfor %}</ul></section>{% endif %}
 {% if care %}{% set c = care.summary %}{% set a = care.activity %}
@@ -92,6 +92,6 @@
 {% if is_admin and demo_mode %}<div class="card p-3 mt-4"><h2 class="h5">Demo controls</h2><form class="d-flex flex-wrap gap-2" method="post" action="{{ url_for('main.demo_simulate') }}" data-reload><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><select class="form-select w-auto" name="choice">{% for value in ['complete_episode','start_playback','favorite','unfavorite','advance_30_days','add_movie','increase_movie_size','outage_sonarr','outage_radarr','outage_jellyfin','restore_integrations'] %}<option value="{{ value }}">{{ value.replace('_',' ')|title }}</option>{% endfor %}</select><button class="btn btn-outline-secondary">Simulate</button></form></div>{% endif %}
 </div>
 <script src="{{ url_for('static', filename='reconcile-status.js', v='5') }}" defer></script>
-<script src="{{ url_for('static', filename='live-page.js', v='8') }}"></script>
+<script src="{{ url_for('static', filename='live-page.js', v='9') }}"></script>
 <script src="{{ url_for('static', filename='recent-reel.js', v='3') }}"></script>
 {% endblock %}

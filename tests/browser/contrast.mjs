@@ -1,7 +1,7 @@
 // Every visible piece of text on the main pages, in both schemes: its colour
 // against the background behind it, worst first. WCAG 4.5:1 for normal text,
 // 3:1 for large (24px, or 18.66px bold).
-const PAGES = ["/", "/titles", "/search?q=the", "/chapters", "/chapters/problems", "/history",
+const PAGES = ["/", "/titles", "/search?q=the", "/chapters", "/todo", "/todo?show=space", "/history",
   "/library/posters", "/library/posters/gallery", "/settings", "/free-space", "/shows/reset-unwatched"];
 const measure = `(() => {
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });

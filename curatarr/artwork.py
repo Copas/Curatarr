@@ -947,20 +947,26 @@ def _tidy_existing_backdrops():
         db.session.commit()
 
 
-def reconcile_artwork():
-    _repair_suspect_originals()
-    _tidy_existing_backdrops()
-    active = (
-        db.session.query(PurgeCandidate)
-        .filter(PurgeCandidate.state.in_(BADGED_STATES))
-        .all()
-    )
+def reconcile_artwork(media_id=None):
+    """Put Leaving Soon's banners on what's leaving and take them off the rest;
+    with `media_id`, only that title's (someone just decided about it, and is
+    waiting for the page)."""
+    if media_id is None:
+        _repair_suspect_originals()
+        _tidy_existing_backdrops()
+    wanted = db.session.query(PurgeCandidate)
+    worn = db.session.query(PosterSnapshot).filter_by(active=True)
+    if media_id is not None:
+        wanted = wanted.filter(PurgeCandidate.media_identity_id == media_id)
+        worn = worn.filter(
+            PosterSnapshot.candidate_id.in_(wanted.with_entities(PurgeCandidate.id))
+        )
+    active = wanted.filter(PurgeCandidate.state.in_(BADGED_STATES)).all()
     for candidate in active:
         if candidate.target_part_ids:
             continue  # a few episodes are leaving, not the show
         apply_badge(candidate)
-    snapshots = db.session.query(PosterSnapshot).filter_by(active=True).all()
-    for snapshot in snapshots:
+    for snapshot in worn.all():
         candidate = db.session.get(PurgeCandidate, snapshot.candidate_id)
         if candidate and candidate.state in DELETING_STATES:
             continue  # being deleted: the banner stays until the title goes

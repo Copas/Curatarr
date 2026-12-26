@@ -130,7 +130,7 @@ def test_only_once(app, radarr):
 
 
 def test_the_title_page_offers_it(app, client, radarr, monkeypatch):
-    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda: None)
+    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda *_: None)
     with app.app_context():
         media = _film()
         media_id = media.id
@@ -233,7 +233,7 @@ def test_a_show_marked_leaving_soon_is_trimmed_when_its_notice_ends(app, monkeyp
 def test_the_page_marks_ticked_titles_and_keep_comes_back(
     app, client, radarr, monkeypatch
 ):
-    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda: None)
+    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda *_: None)
     with app.app_context():
         first, second = _film().id, _old_unwatched_film().id
     page = client.get("/free-space?watched=unwatched").text
@@ -337,7 +337,7 @@ def test_only_viewing_after_it_was_marked_cancels(app, radarr):
 def test_delete_now_on_the_title_page_deletes_through_radarr(
     app, client, radarr, monkeypatch
 ):
-    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda: None)
+    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda *_: None)
     with app.app_context():
         media_id = _film().id
     page = client.get(f"/titles/{media_id}").text
@@ -362,7 +362,7 @@ def test_delete_now_on_the_title_page_deletes_through_radarr(
 
 
 def test_delete_now_takes_a_film_already_leaving_soon(app, client, radarr, monkeypatch):
-    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda: None)
+    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda *_: None)
     with app.app_context():
         media = _film()
         media_id = media.id
@@ -376,7 +376,7 @@ def test_delete_now_takes_a_film_already_leaving_soon(app, client, radarr, monke
 def test_delete_now_respects_never_purge(app, client, radarr, monkeypatch):
     from curatarr.models import TitleOverride
 
-    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda: None)
+    monkeypatch.setattr("curatarr.artwork.reconcile_artwork", lambda *_: None)
     with app.app_context():
         media = _film()
         media_id = media.id

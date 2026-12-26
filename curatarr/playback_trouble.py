@@ -13,7 +13,7 @@ play, direct stream or transcode, and why) and the file's own formats.
 
 When the audio is one TVs may not play as it is (not AC3, E-AC3 or AAC) and
 TV-friendly audio is on, the file is given an AC3 track first in line.
-Everything else is listed on To do → Problems, with a note when several
+Everything else is listed on To do, with a note when several
 files with the same audio or video share the trouble, so a format nobody
 expected to be hard stands out. Someone trying a show and deciding against
 it looks the same: that's why only the audio is acted on, and Keep dismisses.

@@ -39,6 +39,9 @@ def test_navigation_marks_the_current_section(app, client):
         "/chapters": "Care",
         "/chapters/files": "Care",
         "/chapters/markers": "Care",
+        "/todo": "To do",
+        "/todo?show=files": "To do",
+        "/chapters/audio": "Care",
         "/chapters/dubs": "To do",
         "/chapters/problems": "To do",
         "/library/posters": "Pictures",
@@ -78,12 +81,12 @@ def test_phone_tab_bar_and_more_page(app, client):
     tabs = re.findall(r'class="app-tab( active)?" href="([^"]+)"', page)
     assert [href for _active, href in tabs] == [
         "/",
-        "/review",
+        "/todo",
         "/titles",
         "/library/posters",
         "/more",
     ]
-    assert [href for active, href in tabs if active] == ["/review"]
+    assert [href for active, href in tabs if active] == ["/todo"]
     more = client.get("/more").text
     for href in (
         "/chapters",
@@ -133,21 +136,61 @@ def test_overview_lists_what_needs_someone(app, client):
 
 
 def test_the_to_do_number_counts_what_waits_for_a_person(app, client, monkeypatch):
-    """The menu, its tabs and Home's heading agree; failed jobs count as one."""
+    """The menu, the filters and Home's heading agree."""
     from curatarr import todo
 
     app.config["DEMO_MODE"] = True
     seed_demo()
-    found = {"review": 2, "problems": 3, "dubs": 1, "identity": 0, "pictures": 4}
+    found = {"space": 2, "files": 3, "language": 1, "episodes": 0, "pictures": 4}
     monkeypatch.setattr(todo, "count_all", lambda: {**found, "failed": 40})
     page = client.get("/").text
-    assert '<span class="nav-badge">11</span>' in page
-    assert '<span class="tab-badge">11</span>' in page
-    assert "11 things need you." in page
-    tabs = client.get("/review").text.split('aria-label="To do pages"')[1]
-    tabs = tabs.split("</nav>")[0]
-    assert re.findall(r'nav-badge">(\d+)<', tabs) == ["2", "3", "1", "4", "40"]
-    assert "Wrong episodes" not in tabs
+    assert '<span class="nav-badge">10</span>' in page
+    assert '<span class="tab-badge">10</span>' in page
+    assert "10 things need you." in page
+    chips = client.get("/todo").text.split('aria-label="Show"')[1].split("</nav>")[0]
+    assert re.findall(r'chip-count">(\d+)<', chips) == ["10", "2", "3", "1", "4"]
+    assert "Episodes" not in chips  # nothing there: no filter for it
+    assert "3 to decide" in client.get("/todo?show=files").text
+
+
+def test_to_do_lists_everything_and_filters_it(app, client):
+    app.config["DEMO_MODE"] = True
+    seed_demo()
+    client.post("/reconcile")
+    everything = client.get("/todo").text
+    space = client.get("/todo?show=space").text
+    assert 'id="space"' in everything and 'id="space"' in space
+    # What's settled is a link on the full list, and spelled out on its own.
+    assert 'id="leaving-heading"' not in everything
+    assert "#leaving-heading" in everything and 'id="leaving-heading"' in space
+    assert 'id="space"' not in client.get("/todo?show=episodes").text
+    assert client.get("/todo?show=nonsense").status_code == 404
+    # The addresses these had before open the same list.
+    for old in (
+        "/review",
+        "/chapters/problems",
+        "/chapters/dubs",
+        "/chapters/identity",
+    ):
+        page = client.get(old)
+        assert page.status_code == 200 and "<h1>To do</h1>" in page.text, old
+
+
+def test_the_household_sees_only_titles_on_to_do(app, monkeypatch):
+    """/todo is a household page: what's filtered to is decided here, not by
+    the address."""
+    from curatarr import routes
+
+    app.config["DEMO_MODE"] = True
+    seed_demo()
+    asked = []
+    monkeypatch.setattr(routes, "_admin_here", lambda: False)
+    monkeypatch.setattr(
+        routes, "render_todo", lambda kinds, show: asked.append(kinds) or ""
+    )
+    for address in ("/todo", "/todo?show=files", "/todo?show=language"):
+        app.test_client().get(address)
+    assert asked == [("space",)] * 3
 
 
 def test_the_to_do_number_is_kept_until_something_changes(app, client, monkeypatch):
@@ -155,13 +198,13 @@ def test_the_to_do_number_is_kept_until_something_changes(app, client, monkeypat
 
     counted = []
     monkeypatch.setattr(
-        todo, "count_all", lambda: counted.append(1) or {"review": len(counted)}
+        todo, "count_all", lambda: counted.append(1) or {"space": len(counted)}
     )
     app.testing = False
     with app.app_context():
-        assert todo.counts() == todo.counts() == {"review": 1}
+        assert todo.counts() == todo.counts() == {"space": 1}
         client.post("/preferences/theme", data={"theme": "dark"})
-        assert todo.counts() == {"review": 2}
+        assert todo.counts() == {"space": 2}
 
 
 def test_history_quick_filters(app, client):

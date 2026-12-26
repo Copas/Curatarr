@@ -86,4 +86,20 @@ export default {
     const r = await js("({stayed: window.__stay === 1, notes: [...document.querySelectorAll('.artwork-note')].map(n => n.textContent), busy: document.querySelectorAll('[aria-busy=true]').length, live: !!document.querySelector('[data-live-page]'), stale: document.querySelectorAll('[data-old]').length, menu: !!document.querySelector('.app-nav-desktop .active')})");
     return r.stale === 0 && r.menu && r.stayed && r.live && r.busy === 0 && r.notes.length > 0 ? true : r;
   },
+
+  async "To do: a row goes when it's settled, and an open Why stays with its own row"({ go, js, sleep }) {
+    await go("/todo?show=space");
+    const before = await js(`(() => { window.__stay = 1; const rows = [...document.querySelectorAll('.todo-item')];
+      const keep = rows.findIndex(r => r.querySelector('form[action$="/keep"]'));
+      const open = rows.slice(keep + 1).find(r => r.querySelector('.todo-why')); if (keep < 0 || !open) return null;
+      open.querySelector('.todo-why').open = true;
+      const form = rows[keep].querySelector('form[action$="/keep"]');
+      const out = { rows: rows.length, open: open.querySelector('.todo-why').id, action: form.getAttribute('action'), count: document.querySelector('.app-nav-desktop .nav-badge').textContent };
+      form.requestSubmit(); return out; })()`);
+    if (!before) return "fewer than two titles on To do";
+    for (let n = 0; n < 40 && await js(`!!document.querySelector('form[action="${before.action}"]')`); n++) await sleep(200);
+    const after = await js(`({ stayed: window.__stay === 1, rows: document.querySelectorAll('.todo-item').length, open: [...document.querySelectorAll('.todo-why[open]')].map(d => d.id).join(),
+      gone: !document.querySelector('form[action="${before.action}"]'), count: document.querySelector('.app-nav-desktop .nav-badge')?.textContent || 0, path: location.pathname + location.search })`);
+    return after.stayed && after.gone && after.rows === before.rows - 1 && after.open === before.open && +after.count === +before.count - 1 && after.path === "/todo?show=space" ? true : { before, after };
+  },
 };
