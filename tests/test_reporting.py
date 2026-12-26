@@ -14,7 +14,6 @@ def test_demo_exposes_review_leaving_soon_policy_and_history(app, client):
     overview = client.get("/")
     assert overview.status_code == 200
     assert b"High" in overview.data and b"Low" in overview.data
-    assert b"Recent decisions" in overview.data
     queue = client.get("/review")
     assert queue.status_code == 200
     assert b"Demo Movie 07" in queue.data

@@ -6,7 +6,7 @@ that only points there. Roku players don't follow it, so seeking starts the
 episode over (mediafile.seek_index_hidden). Curatarr's own edits now rebuild
 such files straight away; this finds the ones already like that.
 
-When Settings → Enhance → Seeking on Roku is on (the default), each MKV file's
+When Settings → Care → Seeking on Roku is on (the default), each MKV file's
 first few hundred kilobytes are read once (again only if the file changes).
 Affected files are listed on Problems with Fix and Keep, unless rebuilding
 is automatic (Settings → Automatic, off by default); either way they're rebuilt

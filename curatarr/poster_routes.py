@@ -21,7 +21,12 @@ from .integrations import IntegrationError
 from .models import CustomPoster, MediaIdentity
 from .routes import NAV_SECTIONS, PUBLIC_ENDPOINTS, UPLOAD_ENDPOINTS, bp
 
-NAV_SECTIONS["main.custom_posters_page"] = "library"
+for _endpoint in (
+    "main.custom_posters_page",
+    "main.custom_posters_gallery",
+    "main.custom_posters_gallery_title",
+):
+    NAV_SECTIONS[_endpoint] = "pictures"
 UPLOAD_ENDPOINTS.update({"main.title_poster_upload", "main.custom_posters_avatar"})
 # The plugin signs these with the webhook token instead of a sign-in.
 PUBLIC_ENDPOINTS.update(

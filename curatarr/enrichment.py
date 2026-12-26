@@ -2722,7 +2722,7 @@ def _set_paused(pause: bool):
         _log("chapters_paused" if pause else "chapters_resumed")
     elif not pause and setting("chapters_paused_since"):
         # Left by a worker that stopped while paused: a new one starts unpaused,
-        # so Overview kept saying "Paused" with nobody watching.
+        # so Home kept saying "Paused" with nobody watching.
         set_setting("chapters_paused_since", None)
 
 
@@ -2808,7 +2808,7 @@ def dispatch(*, synchronous=False, llm=None) -> int:
     )
     sessions = playback_sessions()
     # The media share is watched whenever someone plays something, work or
-    # not, so Overview can say how it's keeping up.
+    # not, so Home can say how it's keeping up.
     share, need, share_slow = _share_reading(
         sessions, paused=adaptive.controller.paused_until is not None
     )
@@ -3358,7 +3358,7 @@ FAILURE_KINDS = (
     (
         "settings",
         "Settings problem",
-        "Fix the chapter settings in Settings → Enhance, then try again.",
+        "Fix the chapter settings in Settings → Care, then try again.",
         ("Invalid chapter settings",),
     ),
     (
@@ -4842,7 +4842,7 @@ INTRO_DIFFERS = 5.0  # seconds an edge may differ and still agree
 
 def skip_lead(start: float) -> float:
     """Where a skip marker Curatarr writes starts: a few seconds before the
-    part it skips (Settings → Enhance), so the Skip button is up in time to
+    part it skips (Settings → Care), so the Skip button is up in time to
     pick up the remote. Credits don't get it: the button would skip the end
     of the story."""
     try:
@@ -5033,7 +5033,7 @@ def _add_intro(ep, plugin, item_id, own, hidden) -> str | None:
         _log("intro_unread", state_id=ep.state.id, error=str(exc))
         return None
     if why is None:
-        # Kept beside Intro Skipper's for Enhance → Skip markers → Intro
+        # Kept beside Intro Skipper's for Care → Skip markers → Intro
         # comparison, which says why it wasn't added.
         ep.state.intro_found = {**(ep.state.intro_found or {}), "not_titles": True}
         _log("intro_not_titles", state_id=ep.state.id, start=own[0], end=own[1])
@@ -5069,7 +5069,7 @@ def _add_intro(ep, plugin, item_id, own, hidden) -> str | None:
 
 def _record_own_intro(ep, intros) -> tuple | None:
     """Note Curatarr's own intro (footage.own_intro) beside Intro Skipper's,
-    for Enhance → Skip markers → Intro comparison, and return it (or None)."""
+    for Care → Skip markers → Intro comparison, and return it (or None)."""
     from . import footage
 
     theirs = [[round(i["Start"], 1), round(i["End"], 1)] for i in intros]

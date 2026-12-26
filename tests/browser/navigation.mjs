@@ -27,4 +27,28 @@ export default {
     const r = await js("[...document.styleSheets].some(s => { try { return [...s.cssRules].some(rule => rule.cssText.includes('@view-transition') || (rule.cssRules && [...rule.cssRules].some(x => x.cssText.includes('@view-transition')))); } catch { return false; } })");
     return r === true ? true : "no @view-transition rule";
   },
+  async "a menu down the side on a wide screen, a tab bar on a narrow one"({ go, js, send }) {
+    const look = `(() => { const shown = (s) => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; };
+      const menu = document.querySelector('.app-header').getBoundingClientRect(), main = document.querySelector('main').getBoundingClientRect();
+      return { side: shown('.app-nav-desktop'), tabs: shown('.app-tabbar'), clear: main.left >= menu.right - 1 || main.top >= menu.bottom - 1,
+        over: document.documentElement.scrollWidth > innerWidth }; })()`;
+    const out = {};
+    try {
+      for (const [name, width, height] of [["wide", 1280, 800], ["just wide", 992, 700], ["short", 1280, 360], ["narrow", 991, 700], ["phone", 390, 844]]) {
+        await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+        for (const page of ["/", "/history", "/titles", "/chapters", "/library/posters", "/rules/retention"]) {
+          await go(page);
+          const r = await js(look), wide = width >= 992;
+          if (r.side !== wide || r.tabs === wide || !r.clear || r.over) out[name + " " + page] = r;
+        }
+        if (name === "short") {
+          const reached = await js("(() => { const b = [...document.querySelectorAll('.theme-toggle')].find(b => b.offsetParent); b.focus(); const r = b.getBoundingClientRect(); return r.bottom <= innerHeight + 1; })()");
+          if (!reached) out.short = "the foot of the menu can't be reached";
+        }
+      }
+    } finally {
+      await send("Emulation.clearDeviceMetricsOverride");
+    }
+    return Object.keys(out).length ? out : true;
+  },
 };

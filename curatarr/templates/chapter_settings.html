@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Enhance settings · Curatarr{% endblock %}
+{% block title %}Care settings · Curatarr{% endblock %}
 {% macro yes_no(name, label, help=none) %}
   {% set current = values[name] %}
   <div class="setting">
@@ -21,7 +21,7 @@
 </details>
 {% endmacro %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow">Settings</div><h1>Enhance{% if library %} · {{ library.name }}{% endif %}</h1><p class="text-secondary mb-0">How Curatarr improves your files: chapters, subtitles, skip markers and English dubs. Files are edited in place without re-encoding, and nothing in your existing library is processed until you start it from <a href="{{ url_for('main.chapter_files') }}">Enhance → Files</a>.</p></div></header>
+<header class="page-heading"><div><div class="eyebrow">Settings</div><h1>Care{% if library %} · {{ library.name }}{% endif %}</h1><p class="text-secondary mb-0">How Curatarr improves your files: chapters, subtitles, skip markers and English dubs. Files are edited in place without re-encoding, and nothing in your existing library is processed until you start it from <a href="{{ url_for('main.chapter_files') }}">Care → Files</a>.</p></div></header>
 <nav class="chip-row mb-3" aria-label="Settings scope">
   <a class="chip-link{% if not library %} active{% endif %}" href="{{ url_for('main.chapter_settings', scope='global') }}">All libraries</a>
   {% for other in libraries %}<a class="chip-link{% if library and other.id == library.id %} active{% endif %}" href="{{ url_for('main.chapter_settings', scope=other.id) }}">{{ other.name }}</a>{% endfor %}
@@ -75,7 +75,7 @@
 {% call card('processing', 'files', 'When to run', ('New imports' if effective.processing.new_media else 'Only when you start it') ~ (' · existing library too' if effective.processing.existing_library else '') ~ (' · dry run' if effective.processing.dry_run else '')) %}
   <div class="setting-grid">
     {{ yes_no('new_media', 'Process newly imported files') }}
-    {{ yes_no('existing_library', 'Work through the existing library on its own', 'Off by default: Enhance → Files shows counts first and runs only what you choose.') }}
+    {{ yes_no('existing_library', 'Work through the existing library on its own', 'Off by default: Care → Files shows counts first and runs only what you choose.') }}
     {{ yes_no('dry_run', 'Dry run', 'Plan chapters and show them on each file\'s page without changing any file.') }}
   </div>
 {% endcall %}
@@ -85,7 +85,7 @@
 <h2 class="section-title">This server <small>(every library)</small></h2>
 <div class="setting-cards mb-4">
 {% call card('skip-markers', 'skip', 'Skip markers', ('Movies have no skip markers' if opts.movie_credits_only else 'Movies keep every marker') ~ (' · episode check on' if opts.episode_identity_check else ''), opts.movie_credits_only, toggles='movie_credits_only') %}
-  <p class="form-text mt-0">Recaps, previews and fixes to Intro Skipper's markers come from Smart Chapters transcripts; start a check from <a href="{{ url_for('main.chapter_maintenance') }}">Enhance → Progress</a> and review changes under <a href="{{ url_for('main.chapter_markers') }}">Skip markers</a>.</p>
+  <p class="form-text mt-0">Recaps, previews and fixes to Intro Skipper's markers come from Smart Chapters transcripts; start a check from <a href="{{ url_for('main.chapter_maintenance') }}">Care → Progress</a> and review changes under <a href="{{ url_for('main.chapter_markers') }}">Skip markers</a>.</p>
   <div class="setting-grid">
     {{ option('movie_credits_only', 'Movies have no skip markers', 'Hides the intros, recaps, previews and credits Intro Skipper guesses on movies, checked again each day. Markers someone added by hand stay.') }}
     {{ option('finish_at_credits', 'Count something stopped in its credits as watched', 'Jellyfin counts a film as watched only past 90%, and long end credits keep finished films in Continue Watching. When someone stops a film or episode in its credits, or after its last line of dialogue with only a few minutes left, it\'s marked watched for them.') }}

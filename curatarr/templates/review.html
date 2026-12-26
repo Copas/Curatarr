@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from '_signals.html' import flip with context %}
-{% block title %}Review · Curatarr{% endblock %}
+{% block title %}Making space · To do · Curatarr{% endblock %}
 {% block content %}
 {% from '_menu.html' import action_menu %}{% from '_signals.html' import household_notes with context %}{% from '_shrink.html' import shrink_actions with context %}
 {% macro card(row) %}{% set candidate = row.candidate %}
@@ -14,7 +14,7 @@
 </article>
 {% endmacro %}
 {% set decide = rows|selectattr('candidate.state', 'equalto', 'REVIEW')|list %}{% set recommended = rows|selectattr('candidate.state', 'equalto', 'ELIGIBLE')|list %}{% set waiting = rows|selectattr('candidate.state', 'in', ['SNOOZED', 'APPROVED'])|list %}{% set leaving = rows|selectattr('candidate.state', 'equalto', 'LEAVING_SOON')|list %}
-<header class="page-heading"><div><div class="eyebrow">Decisions</div><h1>Review queue</h1><p class="text-secondary mb-0">See why a title was selected and choose what happens next.</p></div><span class="status-pill">{{ decide|length }} to decide</span></header>
+<header class="page-heading"><div><div class="eyebrow">To do</div><h1>Making space</h1><p class="text-secondary mb-0">See why a title was selected and choose what happens next.</p></div><span class="status-pill">{{ decide|length }} to decide</span></header>
 {% if decide %}<div class="d-grid gap-3">{% for row in decide %}{{ card(row) }}{% endfor %}</div>
 {% else %}<div class="empty-state"><h2 class="h5">Nothing needs a decision</h2><p class="mb-0">New cleanup candidates appear here when the rules select them.</p></div>{% endif %}
 {% if recommended %}<section class="mt-4" aria-labelledby="recommended-heading"><h2 class="section-title" id="recommended-heading">Recommended · {{ recommended|length }}</h2><p class="text-secondary small">From libraries set to recommend only: nothing happens to these unless you choose to.</p><div class="d-grid gap-3">{% for row in recommended %}{{ card(row) }}{% endfor %}</div></section>{% endif %}

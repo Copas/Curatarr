@@ -172,7 +172,7 @@ def _search_missing() -> int:
 
 
 def summary(days=SUMMARY_DAYS) -> dict | None:
-    """What was handled lately, for Overview's one line (None: nothing)."""
+    """What was handled lately, for Home's one line (None: nothing)."""
     from sqlalchemy import func
 
     from .models import LifecycleAction, utcnow

@@ -71,7 +71,7 @@ def test_wrong_episodes_reach_overview_and_get_a_tab(app, client, monkeypatch):
     page = client.get("/").text
     assert "Filed as E01, but sounds like E02" in page
     assert f"/chapters/identity/{state.id}/dismiss" in page
-    assert ">Wrong episodes" in client.get("/chapters").text
+    assert ">Wrong episodes" in client.get("/chapters/problems").text
     response = client.post(
         f"/chapters/identity/{state.id}/dismiss", data={"back": "overview"}
     )

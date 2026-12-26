@@ -4,7 +4,7 @@ Roku players, many smart TVs and their soundbars can't decode DTS, TrueHD,
 FLAC or Opus, so Jellyfin converts the audio while it plays. Some clients handle that
 badly: the Roku app can get stuck restarting the stream at one spot.
 
-When Settings → Enhance → TV-friendly audio is on (off by default), Curatarr
+When Settings → Care → TV-friendly audio is on (off by default), Curatarr
 adds an AC3 copy of the main audio track (5.1 at most), first and default,
 beside the original, which is kept. Only that new track is encoded: picture,
 other tracks, subtitles and chapters are copied untouched, and the file is

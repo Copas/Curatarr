@@ -81,7 +81,7 @@ Chapters, subtitles, recap and preview detection, and dub checks need a few more
    sudo EXTRAS=chapters-gpu ./scripts/install.sh   # NVIDIA GPU: adds the CUDA libraries
    sudo EXTRAS=chapters ./scripts/install.sh       # CPU only (much slower)
    ```
-   Not sure which? The installer says when it finds an NVIDIA card, and **Settings → Enhance → Paths & tools** shows the card and whether transcription uses it (Enhance also points out a card going unused). Upgrades keep the choice, remembered in `/opt/curatarr/extras`; give `EXTRAS` only to change it. The model (about 1.6 GB for the default, `turbo`) downloads to `/var/lib/curatarr/models` on first use.
+   Not sure which? The installer says when it finds an NVIDIA card, and **Settings → Care → Paths & tools** shows the card and whether transcription uses it (it also points out a card going unused). Upgrades keep the choice, remembered in `/opt/curatarr/extras`; give `EXTRAS` only to change it. The model (about 1.6 GB for the default, `turbo`) downloads to `/var/lib/curatarr/models` on first use.
 3. **Ollama** with a model, for Smart Chapters' chapter names and recap endings:
    ```bash
    curl -fsSL https://ollama.com/install.sh | sh
@@ -93,7 +93,7 @@ Chapters, subtitles, recap and preview detection, and dub checks need a few more
    sudo systemctl restart curatarr-worker
    ```
 
-Then switch it on per library in **Settings → Enhance**. If Sonarr and Radarr see the files under a different path than this machine does, add a path mapping there (for example `/tv => /mnt/media/tv`).
+Then switch it on per library in **Settings → Care**. If Sonarr and Radarr see the files under a different path than this machine does, add a path mapping there (for example `/tv => /mnt/media/tv`).
 
 ### Optional: generating artwork
 
@@ -209,7 +209,7 @@ services:
               capabilities: [gpu]
 ```
 
-Then run `docker compose up -d --build`. Only the worker needs the media. In Settings → Enhance, add a path mapping from how Sonarr and Radarr see the files to `/media` (for example `/tv => /media/tv`), and point the Ollama URL at an Ollama the container can reach (for Ollama on the host, `http://host.docker.internal:11434` with `extra_hosts: ["host.docker.internal:host-gateway"]` on the worker, or the host's LAN address). Transcription models download to `/config/models`.
+Then run `docker compose up -d --build`. Only the worker needs the media. In Settings → Care, add a path mapping from how Sonarr and Radarr see the files to `/media` (for example `/tv => /media/tv`), and point the Ollama URL at an Ollama the container can reach (for Ollama on the host, `http://host.docker.internal:11434` with `extra_hosts: ["host.docker.internal:host-gateway"]` on the worker, or the host's LAN address). Transcription models download to `/config/models`.
 
 ---
 
@@ -319,10 +319,10 @@ Logs: `docker compose logs --tail=100 web worker`. Don't use `docker compose dow
    Without the webhook, the hourly sync still picks up playback, just later.
 
    **Optional: the Curatarr plugin for Jellyfin.** With it, Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs: a film is marked Leaving Soon (deleting it again deletes it now), a show is removed through Sonarr. In Settings → Integrations, under *Curatarr plugin for Jellyfin*, click **Install in Jellyfin**. Curatarr installs it, restarts Jellyfin and sets it up when Jellyfin is back, so there's nothing to type or copy. See [jellyfin-plugin](../jellyfin-plugin/README.md).
-4. **Sync.** Click **Sync now** on Overview. It runs in the background; a large library takes about a minute. Settings → Operations shows when it's done.
+4. **Sync.** Click **Sync now** on Home. It runs in the background; a large library takes about a minute. Settings → Operations shows when it's done.
 5. **Review the rules.** Look over Settings → Acquisition and Settings → Retention. Every library starts in **dry run**: Curatarr goes through the whole process and records what it *would* remove in History, but deletes nothing. Turn dry run off globally or per library when you're happy.
-6. **Look at what it finds.** The checks (problem files, wrong dubs, the wrong show, files Roku can't seek in, …) start straight away, and what they find waits on **Enhance → Problems** with a button to fix each one. Once you trust a kind of fix, switch it on in **Settings → Automatic** and Curatarr does it by itself from then on. Find Favorites, which adds the rest of a favourite film's series to Radarr, is there too.
-7. **Optional:** switch on chapters per library in Settings → Enhance, allow household members in Settings → Integrations → Household access, connect Seerr on the same page, and look over Settings → Household choices (requests, import lists, seasonal shelves).
+6. **Look at what it finds.** The checks (problem files, wrong dubs, the wrong show, files Roku can't seek in, …) start straight away, and what they find waits on **To do → Problems** with a button to fix each one. Once you trust a kind of fix, switch it on in **Settings → Automatic** and Curatarr does it by itself from then on. Find Favorites, which adds the rest of a favourite film's series to Radarr, is there too.
+7. **Optional:** switch on chapters per library in Settings → Care, allow household members in Settings → Integrations → Household access, connect Seerr on the same page, and look over Settings → Household choices (requests, import lists, seasonal shelves).
 
 ---
 

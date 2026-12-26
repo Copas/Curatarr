@@ -58,7 +58,7 @@ export default {
     return "still loading after 10 s: " + (await js("document.getElementById('said').innerText.slice(0, 200)"));
   },
 
-  async "Enhance's activity card redraws in place, keeping open sections"({ go, js, sleep }) {
+  async "Care's activity card redraws in place, keeping open sections"({ go, js, sleep }) {
     await go("/chapters");
     const r = await js(`(async () => {
       window.__stay = 1;
@@ -77,13 +77,13 @@ export default {
     return r.replaced && r.kept !== false && r.stayed && later ? true : { r, later };
   },
 
-  async "Overview's buttons work in place (search for the show)"({ go, js, sleep }) {
+  async "Home's buttons work in place, the menu's number with them"({ go, js, sleep }) {
     await go("/");
     const form = await js("!!document.querySelector('[data-live-page] form[action$=\"/search\"]')");
-    if (!form) return "no in-place button on Overview";
-    await js("window.__stay = 1; window.scrollTo(0, 300); document.querySelector('[data-live-page] form[action$=\"/search\"]').requestSubmit()");
+    if (!form) return "no in-place button on Home";
+    await js("window.__stay = 1; document.querySelectorAll('.app-nav-desktop, .app-tabbar').forEach(n => n.dataset.old = '1'); window.scrollTo(0, 300); document.querySelector('[data-live-page] form[action$=\"/search\"]').requestSubmit()");
     await sleep(2500);
-    const r = await js("({stayed: window.__stay === 1, notes: [...document.querySelectorAll('.artwork-note')].map(n => n.textContent), busy: document.querySelectorAll('[aria-busy=true]').length, live: !!document.querySelector('[data-live-page]')})");
-    return r.stayed && r.live && r.busy === 0 && r.notes.length > 0 ? true : r;
+    const r = await js("({stayed: window.__stay === 1, notes: [...document.querySelectorAll('.artwork-note')].map(n => n.textContent), busy: document.querySelectorAll('[aria-busy=true]').length, live: !!document.querySelector('[data-live-page]'), stale: document.querySelectorAll('[data-old]').length, menu: !!document.querySelector('.app-nav-desktop .active')})");
+    return r.stale === 0 && r.menu && r.stayed && r.live && r.busy === 0 && r.notes.length > 0 ? true : r;
   },
 };

@@ -5,7 +5,7 @@ narrator describing the picture, for blind viewers) the default audio track,
 so that's what Jellyfin plays. When the default track is one of those, by its
 flags or its name, and the file has its own soundtrack in the same language,
 that soundtrack becomes the default instead: in place, with mkvpropedit, no
-re-encode (Settings → Enhance). Unless the fix is automatic (Settings →
+re-encode (Settings → Care). Unless the fix is automatic (Settings →
 Automatic, off by default), a file found like this is listed on Problems with
 Fix and Keep, and changed only once Fix is pressed.
 

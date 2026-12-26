@@ -62,7 +62,7 @@ def test_rebuilds_without_a_pace_are_named(app, monkeypatch):
     assert result["time_left"] is None
 
 
-def test_overview_puts_ongoing_work_at_the_top(app, client, monkeypatch):
+def test_home_puts_ongoing_work_after_what_needs_someone(app, client, monkeypatch):
     from test_enrichment import _movie
 
     from curatarr import db
@@ -89,8 +89,10 @@ def test_overview_puts_ongoing_work_at_the_top(app, client, monkeypatch):
     )
     page = client.get("/").get_data(as_text=True)
     assert "Everything Curatarr is working through" in page
-    assert page.index("Everything Curatarr is working through") < page.index(
-        'id="needs-heading"'
+    assert (
+        page.index('id="needs-heading"')
+        < page.index("Everything Curatarr is working through")
+        < page.index('id="space-heading"')
     )
 
 

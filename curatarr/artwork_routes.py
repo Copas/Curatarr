@@ -47,15 +47,17 @@ WORKER_ENDPOINTS = {
 PUBLIC_ENDPOINTS.update(WORKER_ENDPOINTS)
 for _endpoint in (
     "main.artwork_generate",
+    "main.artwork_looks",
     "main.artwork_jobs",
     "main.artwork_job",
     "main.artwork_review",
     "main.artwork_batches",
     "main.artwork_workers",
     "main.artwork_benchmarks",
+    "main.artwork_benchmark_compare",
     "main.artwork_compare",
 ):
-    NAV_SECTIONS[_endpoint] = "library"
+    NAV_SECTIONS[_endpoint] = "pictures"
 PER_PAGE = 20
 
 

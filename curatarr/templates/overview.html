@@ -1,26 +1,16 @@
 {% extends 'base.html' %}
 {% from '_signals.html' import flip with context %}
 {% from '_replace_actions.html' import replace_actions, search_actions with context %}
+{% block title %}Home · Curatarr{% endblock %}
 {% block content %}<div data-live-page>
 {% from '_overall_progress.html' import overall_bar with context %}
-<div class="page-heading">
-  <div><div class="eyebrow">Home</div><h1>Overview</h1></div>
-  {% if is_admin %}
-  <div class="d-flex gap-2">
-    <form method="post" action="{{ url_for('main.reconcile_route') }}" data-reload><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-primary" data-tip="Syncs with Jellyfin, Sonarr and Radarr now and re-checks every title against the rules, instead of waiting for the next scheduled run. New libraries and titles are found too.">Sync now</button></form>
-  </div>
-  {% endif %}
-</div>
-{% if is_admin %}
-{% set r = reconciliation %}
-{% include '_reconcile_status.html' %}
-{% endif %}
-{% if care and care.activity.overall %}<a class="card p-3 mb-3 d-block text-reset text-decoration-none" href="{{ url_for('main.chapter_maintenance') }}" aria-label="Ongoing work, on Enhance">{{ overall_bar(care.activity.overall) }}{% set a = care.activity %}<span class="small text-secondary">{% if a.paused_since %}Paused, making room for people watching{% elif a.running %}{{ a.running|length }} job{{ '' if a.running|length == 1 else 's' }} running now{% endif %}</span></a>{% endif %}
-{% if leaving %}<section class="card p-3 mb-3 leaving-card" aria-labelledby="leaving-heading"><div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2"><h2 class="section-label mb-0" id="leaving-heading">{{ icon('calendar', 14) }} Leaving soon</h2><a class="small" href="{{ url_for('main.review') }}">See them</a></div>
-  <p class="mb-0 mt-2">{{ leaving.count }} title{{ '' if leaving.count == 1 else 's' }} ({{ leaving.bytes|size }}) go{{ 'es' if leaving.count == 1 else '' }} unless someone watches{% if leaving.first %}, the first on {{ leaving.first|when('date') }}{% endif %}.</p></section>{% endif %}
-<div class="row g-3 mb-4">
-  <section class="{{ 'col-lg-7' if care else 'col-12' }}" aria-labelledby="needs-heading"><div class="card p-3 h-100">
-    <div class="d-flex justify-content-between align-items-baseline mb-2"><h2 class="section-label mb-0" id="needs-heading">Needs you</h2>{% if needs %}<span class="chip chip-accent">{{ needs|length }}</span>{% endif %}</div>
+{% set waiting = nav_counts.todo or 0 %}{% set r = reconciliation %}{% set sync_news = r.state in ('queued', 'running', 'failed', 'interrupted') %}
+<header class="page-heading">
+  <div><h1>Home</h1><p class="text-secondary mb-0">{% if waiting == 1 %}One thing needs you.{% elif waiting %}{{ waiting|commas }} things need you.{% elif needs %}Something needs a look.{% else %}Nothing needs you.{% endif %}</p></div>
+  {% if is_admin %}<form method="post" action="{{ url_for('main.reconcile_route') }}" data-reload><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-outline-secondary" data-tip="Syncs with Jellyfin, Sonarr and Radarr now and re-checks every title against the rules, instead of waiting for the next scheduled run. New libraries and titles are found too.">Sync now</button></form>{% endif %}
+</header>
+{% if is_admin and sync_news %}{% include '_reconcile_status.html' %}{% endif %}
+<section class="card p-3" aria-labelledby="needs-heading"><h2 class="section-label mb-2" id="needs-heading">Needs you</h2>
     {% if needs %}<ul class="needs-list list-unstyled mb-0">
     {% for n in needs %}<li class="needs-item{{ ' tone-' ~ n.tone if n.tone }}">
       <span class="needs-icon">{{ icon(n.icon) }}</span>
@@ -36,12 +26,18 @@
       </div>
     </li>{% endfor %}
     </ul>
+    {% if nav_counts.todo and nav_counts.todo > needs|length %}<p class="mb-0 mt-2"><a href="{{ url_for('main.review') }}">See everything to do</a></p>{% endif %}
     {% else %}<div class="needs-empty">{{ icon('review', 28) }}<div><strong>Nothing needs you.</strong><br><span class="text-secondary small">Decisions, replacements and problems show up here.</span></div></div>{% endif %}
-    {% if handled %}<p class="small text-secondary mb-0 mt-3 pt-3 border-top border-secondary-subtle">{{ icon('tools', 14) }} Handled in the last {{ handled.days }} days:{% set bits = [] %}{% if handled.replaced %}{% set _ = bits.append(handled.replaced ~ ' file' ~ ('s' if handled.replaced != 1 else '') ~ ' replaced') %}{% endif %}{% if handled.searched %}{% set _ = bits.append(handled.searched ~ ' search' ~ ('es' if handled.searched != 1 else '') ~ ' for missing episodes') %}{% endif %}{% if handled.gave_up %}{% set _ = bits.append(handled.gave_up ~ " couldn't be fixed") %}{% endif %} {{ bits|join(' · ') }}. <a href="{{ url_for('main.history') }}">Activity</a></p>{% endif %}
-  </div></section>
-  {% if care %}{% set c = care.summary %}{% set a = care.activity %}
-  <section class="col-lg-5" aria-labelledby="care-heading"><a class="card p-3 care-card text-reset text-decoration-none" href="{{ url_for('main.chapter_maintenance') }}">
-    <div class="d-flex justify-content-between align-items-baseline mb-3"><h2 class="section-label mb-0" id="care-heading">Library care</h2><span class="small text-secondary">Enhance {{ icon('chevron', 14) }}</span></div>
+    {% if handled %}<p class="small text-secondary mb-0 mt-3 pt-3 border-top border-secondary-subtle">{{ icon('tools', 14) }} Handled in the last {{ handled.days }} days:{% set bits = [] %}{% if handled.replaced %}{% set _ = bits.append(handled.replaced ~ ' file' ~ ('s' if handled.replaced != 1 else '') ~ ' replaced') %}{% endif %}{% if handled.searched %}{% set _ = bits.append(handled.searched ~ ' search' ~ ('es' if handled.searched != 1 else '') ~ ' for missing episodes') %}{% endif %}{% if handled.gave_up %}{% set _ = bits.append(handled.gave_up ~ " couldn't be fixed") %}{% endif %} {{ bits|join(' · ') }}. <a href="{{ url_for('main.history') }}">History</a></p>{% endif %}
+</section>
+{% if leaving %}<section aria-labelledby="leaving-heading"><div class="home-heading"><h2 class="section-title" id="leaving-heading">Leaving soon</h2><a href="{{ url_for('main.review') }}#leaving-heading">See dates</a></div>
+  <p class="text-secondary">{{ leaving.count }} title{{ '' if leaving.count == 1 else 's' }} ({{ leaving.bytes|size }}) go{{ 'es' if leaving.count == 1 else '' }} unless someone watches{% if leaving.first %}, the first on {{ leaving.first|when('date') }}{% endif %}.</p>
+  <ul class="home-strip list-unstyled mb-0">{% for c in leaving.next %}<li><a class="reel-link" href="{{ url_for('main.title', media_id=c.media_identity_id) }}"><span class="reel-art">{% call flip(c.media_identity_id) %}<img src="{{ url_for('main.poster', media_id=c.media_identity_id) }}" alt="" loading="lazy" decoding="async">{% endcall %}<span class="reel-fallback" aria-hidden="true">{{ c.media.title }}</span></span><span class="reel-title">{{ c.media.title }}</span></a><small class="reel-meta">{% if c.scheduled_delete_at %}{{ c.scheduled_delete_at|when('date') }} · {% endif %}{{ c.reclaimable_bytes|size }}</small></li>{% endfor %}</ul></section>{% endif %}
+{% if care %}{% set c = care.summary %}{% set a = care.activity %}
+<section aria-labelledby="care-heading"><div class="home-heading"><h2 class="section-title" id="care-heading">Working on now</h2><a href="{{ url_for('main.chapter_maintenance') }}">Care</a></div>
+  <div class="card p-3">{% if a.overall %}{{ overall_bar(a.overall) }}{% endif %}
+    <p class="care-now mb-0">{% if a.paused_since %}<span class="chip">Paused</span> making room for people watching{% elif a.running %}<span class="chip chip-on">{{ a.running|length }} running</span>{% elif a.queued_total %}<span class="chip">{{ a.queued_total|commas }} jobs queued</span>{% else %}<span class="chip">Idle</span>{% endif %}{% if c.generated %} · {{ c.generated|commas }} chapters added so far{% endif %}</p>
+    <details class="mt-3" id="care-coverage"><summary>How far each job has got</summary><div class="care-rows mt-3">
     {% set rows = [('Files with chapters', c.chapters_have, c.chapters_possible), ('Files with English subtitles', c.subtitles_have, c.subtitles_possible), ('Episodes checked for skip markers', c.markers_checked, c.markers_possible)] %}{% if care.quality %}{% set rows = rows + [('Chapter quality checks', care.quality.checked, care.quality.total)] %}{% endif %}{% if care.english %}{% set rows = rows + [('English audio', care.english.checked, care.english.total)] %}{% endif %}{% if care.compat %}{% set rows = rows + [('Playable audio: films', care.compat.films.done, care.compat.films.total), ('Playable audio: episodes', care.compat.episodes.done, care.compat.episodes.total)] %}{% endif %}{% if care.seek %}{% set rows = rows + [('Seeking on Roku', care.seek.checked, care.seek.total)] %}{% endif %}{% if care.subtitle_tracks %}{% set rows = rows + [('Subtitle tracks in other languages', care.subtitle_tracks.checked, care.subtitle_tracks.total)] %}{% endif %}
     {% for label, have, total in rows %}{% if total %}
     <div class="care-row"><div class="d-flex justify-content-between small"><span>{{ label }}</span><span class="text-secondary">{{ (have * 100 / total)|round|int }}%</span></div><progress class="care-bar" value="{{ have }}" max="{{ total }}">{{ (have * 100 / total)|round|int }}%</progress></div>
@@ -49,22 +45,13 @@
     {% for f, what in [(a.forecast, 'chapter jobs'), (a.marker_forecast, 'skip-marker checks')] %}{% if f %}
     <div class="care-row"><div class="d-flex justify-content-between small"><span>{{ f.remaining|commas }} {{ what }} to go</span><span class="text-secondary">{% if f.left %}about {{ f.left }} left{% else %}measuring the pace…{% endif %}</span></div><progress class="care-bar" value="{{ f.done }}" max="{{ f.done + f.remaining }}">{{ f.percent }}%</progress></div>
     {% endif %}{% endfor %}
-    <p class="care-now small mb-0">{% if a.paused_since %}<span class="chip">Paused</span> making room for people watching{% elif a.running %}<span class="chip chip-on">{{ a.running|length }} running</span>{% elif a.queued_total %}<span class="chip">{{ a.queued_total|commas }} jobs queued</span>{% else %}<span class="chip">Idle</span>{% endif %}{% if c.generated %} · {{ c.generated|commas }} chapters added so far{% endif %}</p>
-  </a></section>
-  {% endif %}
-</div>
-{% if recently_watched %}<section class="mb-4" aria-labelledby="watched-heading"><h2 class="section-title" id="watched-heading">Recently watched</h2>
-<div class="recent-columns">{% for person in recently_watched %}<div class="card p-3"><h3 class="section-label mb-1">{{ icon('user', 14) }} {{ person.name }}</h3>
-  <ul class="recent-scroll list-unstyled mb-0">{% for p in person.plays %}<li class="recent-item"><div class="needs-text"><span>{% if p.finished is not none %}<span class="recent-state{{ ' is-finished' if p.finished }}" title="{{ 'Watched' if p.finished else 'Not finished' }}" aria-label="{{ 'Watched' if p.finished else 'Not finished' }}">{{ icon('done' if p.finished else 'activity', 14) }}</span>{% endif %}{% if p.media_id %}<a href="{{ url_for('main.title', media_id=p.media_id) }}">{{ p.title }}</a>{% else %}<strong>{{ p.title }}</strong>{% endif %}</span>{% if p.episode or p.device %}<small>{{ p.episode or '' }}{{ ' · ' if p.episode and p.device }}{{ p.device or '' }}</small>{% endif %}</div><span class="recent-when">{{ p.at|when('ago') }}</span></li>{% endfor %}</ul>
-</div>{% endfor %}</div></section>{% endif %}
-{% macro reel(items, label) %}<h3 class="section-label mb-2">{{ label }}</h3>
-<poster-reel class="reel card mb-3" tabindex="0" aria-label="{{ label }}, recently added"><ul class="reel-track list-unstyled mb-0">{% for t in items %}<li class="reel-item"><a class="reel-link" href="{{ url_for('main.title', media_id=t.media_id) }}"><span class="reel-art">{% call flip(t.media_id) %}<img src="{{ url_for('main.poster', media_id=t.media_id) }}" alt="" decoding="async">{% endcall %}<span class="reel-fallback" aria-hidden="true">{{ t.title }}</span></span><span class="reel-title">{{ t.title }}</span></a><small class="reel-meta">{% if t.episodes == 1 %}{{ t.first }}{% elif t.episodes %}{{ t.episodes }} episodes{% else %}New{% endif %} · {{ t.at|when('ago') }}</small>{% if t.origin %}<small class="reel-meta reel-origin" title="Where it came from">{{ t.origin }}</small>{% endif %}</li>{% endfor %}</ul></poster-reel>{% endmacro %}
-{% if recently_added.shows or recently_added.films %}<section class="mb-4" aria-labelledby="added-heading"><h2 class="section-title" id="added-heading">Recently added</h2>
-{% if recently_added.shows %}{{ reel(recently_added.shows, 'Shows') }}{% endif %}{% if recently_added.films %}{{ reel(recently_added.films, 'Movies') }}{% endif %}</section>{% endif %}
-<h2 class="section-title">Libraries</h2>
-<div class="row g-3 mb-4">
+    </div></details>
+  </div></section>
+{% endif %}
+<section aria-labelledby="space-heading"><div class="home-heading"><h2 class="section-title" id="space-heading">Space</h2>{% if is_admin %}<a href="{{ url_for('main.free_space') }}">Free up space</a>{% endif %}</div>
+<div class="row g-3 mb-3">
 {% for report in library_reports %}
-  <div class="col-md-6"><div class="card p-3 h-100"><h3 class="h5">{{ report.library.name }}</h3>
+  <div class="col-md-6"><div class="card p-3 h-100"><h3 class="h6 mb-1 fw-semibold">{{ report.library.name }}</h3>
     <p class="mb-1">{{ {'tv': 'TV', 'movies': 'Movies'}.get(report.library.media_type, report.library.media_type|title) }} · {{ report.size|size }} stored</p>
     {% if is_admin %}{% if report.high is not none %}<p class="mb-1">Quota: <span class="{{ 'text-warning' if report.pressure != 'normal' else 'text-success' }}">{{ report.pressure|title }}</span> · High {{ report.high|size }} / Low {{ report.low|size }}</p>
     {% else %}<p class="mb-1 text-secondary">No library-size quota configured</p>{% endif %}{% endif %}
@@ -74,15 +61,16 @@
 </div>
 {% if is_admin and unmanaged_libraries %}<p class="text-secondary small" id="unmanaged-libraries">Not managed: {{ unmanaged_libraries|join(', ') }}. Curatarr only tracks Jellyfin TV and movie libraries, which Sonarr and Radarr manage; other library types are left untouched and their size is not counted.</p>{% endif %}
 {% if is_admin and forecast and forecast.disks %}
-<h2 class="section-title">Disk forecast</h2>
+<h3 class="section-label" id="forecast-heading">Disk forecast</h3>
 <div class="row g-3 mb-4">
 {% for disk in forecast.disks %}
   <div class="col-lg-6"><div class="card p-3 h-100 forecast-card">
-    <h3 class="h6 mb-1">{{ disk.libraries|join(' · ') }}</h3>
+    <h4 class="h6 mb-1 fw-semibold">{{ disk.libraries|join(' · ') }}</h4>
     <p class="mb-2"><strong>{{ disk.free|size }}</strong> free of {{ disk.total|size }}.
     {% if disk.days == 0 %}<span class="text-warning">Below the low-space mark ({{ disk.low|size }} free) now.</span>
     {% elif disk.days is none %}Nothing new arrived this week, so it isn't filling up.
     {% else %}At this week's pace, about {{ disk.per_day|size }} a day, it reaches the low-space mark ({{ disk.low|size }} free) in {% if disk.days > 60 %}more than two months{% elif disk.days < 1.5 %}about a day{% else %}about <strong>{{ disk.days|round|int }} days</strong>{% endif %}.{% endif %}</p>
+    {% if disk.total %}<progress class="care-bar disk-bar{{ ' is-low' if disk.days == 0 }} mb-3" value="{{ [disk.total - disk.free, 0]|max }}" max="{{ disk.total }}" aria-label="Space used">{{ ((disk.total - disk.free) * 100 / disk.total)|round|int }}% used</progress>{% endif %}
     {% if disk.picks %}<p class="small text-secondary mb-1">{{ 'Next to go' if disk.days == 0 else 'Then these would go first' }}, freeing {{ disk.freed|size }}:</p>
     <ol class="forecast-list small mb-0">{% for pick in disk.picks %}<li><a href="{{ url_for('main.title', media_id=pick.id) }}">{{ pick.title or 'Unknown title' }}</a> <span class="text-secondary">{{ pick.size|size }}</span></li>{% endfor %}</ol>
     {% else %}<p class="small text-secondary mb-0">Nothing is eligible for cleanup yet.</p>{% endif %}
@@ -91,24 +79,16 @@
 </div>
 <p class="small text-secondary mt-n2 mb-4">Updated {{ forecast.at|when }}. Requested, seasonal and recently added titles are left out; rewatched ones come last.</p>
 {% endif %}
-{% if is_admin %}
-<h2 class="section-title">Scheduled cleanup</h2>
-<div class="table-responsive mb-4"><table class="table table-stack"><thead><tr><th>Date</th><th>Title</th><th>State</th><th>Size</th><th>Reason</th></tr></thead><tbody>
-{% for candidate in scheduled %}<tr><td data-label="Date">{{ candidate.scheduled_delete_at|when('date') }}</td><td data-label="Title"><a href="{{ url_for('main.title', media_id=candidate.media_identity_id) }}">{{ media_titles.get(candidate.media_identity_id, 'Unknown title') }}</a>{{ jellyfin_link_for(candidate.media_identity_id) }}</td><td data-label="State">{{ candidate.state.replace('_',' ')|title }}</td><td data-label="Size">{{ candidate.reclaimable_bytes|size }}</td><td data-label="Reason">{{ candidate.reason_text }}</td></tr>{% else %}<tr><td colspan="5">No cleanup is scheduled.</td></tr>{% endfor %}
-</tbody></table></div>
-<h2 class="section-title">Recent cleanup</h2>
-<div class="table-responsive mb-4"><table class="table table-stack"><thead><tr><th>When</th><th>Title</th><th>Outcome</th><th>Freed</th></tr></thead><tbody>
-{% for action, candidate in cleanup %}<tr><td data-label="When">{{ action.completed_at|when if action.completed_at else '—' }}</td><td data-label="Title"><a href="{{ url_for('main.history_detail', action_id=action.id) }}">{{ media_titles.get(candidate.media_identity_id, 'Unknown title') }}</a>{{ jellyfin_link_for(candidate.media_identity_id) }}</td><td data-label="Outcome">{{ action_name(action) }}</td><td data-label="Size">{{ candidate.reclaimable_bytes|size }}</td></tr>{% else %}<tr><td colspan="4">No cleanup has run yet.</td></tr>{% endfor %}
-</tbody></table></div>
-<details class="mb-4"><summary class="section-title">Recent activity</summary><div class="pt-3"><h3 class="h5">Downloads requested</h3>
-<div class="table-responsive mb-4"><table class="table"><thead><tr><th>When</th><th>What happened</th><th>Status</th></tr></thead><tbody>
-{% for action in acquisitions %}<tr><td class="text-nowrap">{{ action.created_at|when }}</td><td><a href="{{ url_for('main.history_detail', action_id=action.id) }}">{{ action.reason_text }}</a>{{ jellyfin_link_for(action.media_identity_id) if action.media_identity_id }}</td><td class="text-nowrap">{{ {'PENDING': 'Queued', 'RUNNING': 'Sending', 'SUCCEEDED': 'Sent to Sonarr', 'FAILED_RETRYABLE': 'Retrying', 'FAILED_FINAL': 'Failed', 'UNKNOWN_RECONCILE': 'Checking', 'CANCELLED': 'Cancelled'}.get(action.state, action.state) }}</td></tr>{% else %}<tr><td colspan="3">Nothing requested yet.</td></tr>{% endfor %}
-</tbody></table></div>
-<h3 class="h5">Recent decisions</h3>
-<div class="table-responsive"><table class="table"><thead><tr><th>When</th><th>Title</th><th>Action</th><th>Result</th><th>Reason</th></tr></thead><tbody>
-{% for action in actions %}<tr><td>{{ action.created_at|when }}</td><td>{{ media_titles.get(action.media_identity_id, '—') }}{{ jellyfin_link_for(action.media_identity_id) if action.media_identity_id }}</td><td><a href="{{ url_for('main.history_detail', action_id=action.id) }}">{{ action_name(action) }}</a></td><td>{{ action.state }}</td><td>{{ action.reason_text }}</td></tr>{% else %}<tr><td colspan="5">No decisions yet.</td></tr>{% endfor %}
-</tbody></table></div></div></details>
-{% endif %}
+</section>
+{% macro reel(items, label) %}<h3 class="section-label mb-2">{{ label }}</h3>
+<poster-reel class="reel card mb-3" tabindex="0" aria-label="{{ label }}, recently added"><ul class="reel-track list-unstyled mb-0">{% for t in items %}<li class="reel-item"><a class="reel-link" href="{{ url_for('main.title', media_id=t.media_id) }}"><span class="reel-art">{% call flip(t.media_id) %}<img src="{{ url_for('main.poster', media_id=t.media_id) }}" alt="" decoding="async">{% endcall %}<span class="reel-fallback" aria-hidden="true">{{ t.title }}</span></span><span class="reel-title">{{ t.title }}</span></a><small class="reel-meta">{% if t.episodes == 1 %}{{ t.first }}{% elif t.episodes %}{{ t.episodes }} episodes{% else %}New{% endif %} · {{ t.at|when('ago') }}</small>{% if t.origin %}<small class="reel-meta reel-origin" title="Where it came from">{{ t.origin }}</small>{% endif %}</li>{% endfor %}</ul></poster-reel>{% endmacro %}
+{% if recently_added.shows or recently_added.films %}<section class="mb-4" aria-labelledby="added-heading"><h2 class="section-title" id="added-heading">Just added</h2>
+{% if recently_added.shows %}{{ reel(recently_added.shows, 'Shows') }}{% endif %}{% if recently_added.films %}{{ reel(recently_added.films, 'Movies') }}{% endif %}</section>{% endif %}
+{% if recently_watched %}<section class="mb-4" aria-labelledby="watched-heading"><h2 class="section-title" id="watched-heading">Recently watched</h2>
+<div class="recent-columns">{% for person in recently_watched %}<div class="card p-3"><h3 class="section-label mb-1">{{ icon('user', 14) }} {{ person.name }}</h3>
+  <ul class="recent-scroll list-unstyled mb-0">{% for p in person.plays %}<li class="recent-item"><div class="needs-text"><span>{% if p.finished is not none %}<span class="recent-state{{ ' is-finished' if p.finished }}" title="{{ 'Watched' if p.finished else 'Not finished' }}" aria-label="{{ 'Watched' if p.finished else 'Not finished' }}">{{ icon('done' if p.finished else 'activity', 14) }}</span>{% endif %}{% if p.media_id %}<a href="{{ url_for('main.title', media_id=p.media_id) }}">{{ p.title }}</a>{% else %}<strong>{{ p.title }}</strong>{% endif %}</span>{% if p.episode or p.device %}<small>{{ p.episode or '' }}{{ ' · ' if p.episode and p.device }}{{ p.device or '' }}</small>{% endif %}</div><span class="recent-when">{{ p.at|when('ago') }}</span></li>{% endfor %}</ul>
+</div>{% endfor %}</div></section>{% endif %}
+{% if is_admin and not sync_news %}<footer class="mt-4">{% include '_reconcile_status.html' %}</footer>{% endif %}
 {% if is_admin and demo_mode %}<div class="card p-3 mt-4"><h2 class="h5">Demo controls</h2><form class="d-flex flex-wrap gap-2" method="post" action="{{ url_for('main.demo_simulate') }}" data-reload><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><select class="form-select w-auto" name="choice">{% for value in ['complete_episode','start_playback','favorite','unfavorite','advance_30_days','add_movie','increase_movie_size','outage_sonarr','outage_radarr','outage_jellyfin','restore_integrations'] %}<option value="{{ value }}">{{ value.replace('_',' ')|title }}</option>{% endfor %}</select><button class="btn btn-outline-secondary">Simulate</button></form></div>{% endif %}
 </div>
 <script src="{{ url_for('static', filename='reconcile-status.js', v='5') }}" defer></script>

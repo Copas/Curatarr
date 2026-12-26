@@ -1855,7 +1855,7 @@ def unwatched_reset_plan(skip_recent_days=30, library_id=None):
 
 
 # What the Review page asks someone to decide (its count, the Review badge and
-# Overview's line all count these). Recommendations (ELIGIBLE, from libraries
+# Home's line all count these). Recommendations (ELIGIBLE, from libraries
 # set to recommend only), snoozed and approved titles are listed too, but
 # nothing is asked of anyone about them.
 DECIDE_STATES = ("REVIEW",)
@@ -2069,11 +2069,47 @@ def settings_view():
     }
 
 
+CLEANUP_ACTIONS = ("delete_media", "would_delete", "delete_blocked", "shrunk")
+FAILED_STATES = ("FAILED_RETRYABLE", "FAILED_FINAL", "UNKNOWN_RECONCILE")
+# History's quick filters: what each one lists.
+HISTORY_SHOWS = {
+    "cleanup": lambda: LifecycleAction.action_type.in_(CLEANUP_ACTIONS),
+    "downloads": lambda: LifecycleAction.action_type == "sonarr_season_search",
+    "failed": lambda: LifecycleAction.state.in_(FAILED_STATES),
+}
+
+
+def freed_by(rows) -> dict:
+    """{history entry: bytes} for the cleanups among them: what each freed, or
+    (a dry run) would have."""
+    cleanups = {
+        row.id: row.candidate_id
+        for row in rows
+        if row.candidate_id
+        and (
+            row.action_type == "would_delete"
+            or (row.action_type == "delete_media" and row.state == "SUCCEEDED")
+        )
+    }
+    sizes = dict(
+        db.session.query(PurgeCandidate.id, PurgeCandidate.reclaimable_bytes).filter(
+            PurgeCandidate.id.in_(set(cleanups.values()))
+        )
+    )
+    return {
+        action_id: sizes[candidate_id]
+        for action_id, candidate_id in cleanups.items()
+        if sizes.get(candidate_id)
+    }
+
+
 def history_actions(filters, limit=200):
     """Filtered audit history; raises ValueError for malformed dates."""
     from datetime import date, timedelta
 
     query = db.session.query(LifecycleAction)
+    if filters.get("show") in HISTORY_SHOWS:
+        query = query.filter(HISTORY_SHOWS[filters["show"]]())
     if filters.get("type"):
         query = query.filter(LifecycleAction.action_type == filters["type"])
     if filters.get("state"):
@@ -2557,7 +2593,7 @@ def app_version():
 
 
 def operational_status(*, demo_mode=False):
-    """Non-secret operational state for /api/v1/status and Overview."""
+    """Non-secret operational state for /api/v1/status and Home."""
     integrations = dict.fromkeys(CLIENTS, "unconfigured")
     for row in db.session.query(Integration).all():
         integrations[row.kind] = row.health_state

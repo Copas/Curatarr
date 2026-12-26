@@ -1,4 +1,4 @@
-{# One file's subtitles on Enhance → Subtitles: what the sync check found and
+{# One file's subtitles on Care → Subtitles: what the sync check found and
    did, with Undo / Bring back / Check again. Redrawn in place after those. #}
 {% set labels = {'in_sync': 'In sync', 'resynced': 'Re-timed', 'set_aside': 'Set aside', 'unknown': "Couldn't tell", 'unchecked': "Couldn't check", 'undone': 'Re-timing undone by you', 'kept': 'Brought back by you'} %}
 <div class="card p-3 mb-2 subtitle-card" id="subs-{{ state.id }}" data-live="card" data-live-id="{{ state.id }}" data-live-url="{{ url_for('main.chapter_subtitle_card', state_id=state.id) }}">

@@ -1,4 +1,4 @@
-// <poster-reel>: Overview's Recently added. Each reel of posters drifts
+// <poster-reel>: Home's Recently added. Each reel of posters drifts
 // slowly from right to left, round and round, and has an ordinary scroll bar.
 // The drift is the reel scrolling itself, so the bar, a swipe or the mouse
 // wheel all work and the drift carries on from wherever they leave it. The

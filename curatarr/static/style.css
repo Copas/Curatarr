@@ -28,17 +28,17 @@
   }
   .app-nav-desktop, .app-header-actions { display: flex; align-items: center; gap: .3rem; }
   .app-header-actions { margin-left: auto; gap: .65rem; }
-  .app-nav-link.active { color: var(--app-strong); background: var(--app-bg); box-shadow: inset 0 -2px 0 var(--app-accent); }
+  .app-nav-link.active { color: var(--app-strong); background: color-mix(in srgb, var(--app-accent) 13%, var(--app-surface)); font-weight: 650; }
+  .app-nav-link.active .icon { color: var(--app-accent); }
   .user-name { font-size: .875rem; color: var(--app-muted); }
   /* Theme switch: an icon button (sun in dark mode, moon in light mode). */
   .theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; padding: 0; }
   .app-header { background: var(--app-surface); border-bottom: 1px solid var(--app-border); position: sticky; top: 0; z-index: 1030; backdrop-filter: saturate(1.4) blur(8px); }
   .app-header-inner { display: flex; align-items: center; min-height: 4rem; gap: 1.25rem; flex-wrap: nowrap; }
-  .app-nav-desktop { gap: .15rem; }
-  .app-nav-link { color: var(--app-muted); text-decoration: none; border-radius: .55rem; font-weight: 550; padding: .55rem .75rem; }
+  .app-nav-link { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; padding: .45rem .7rem; color: var(--app-text); text-decoration: none; border-radius: .6rem; font-weight: 550; }
   .header-search {
-    display: flex; align-items: center; gap: .4rem; background: var(--app-bg); border: 1px solid var(--app-border); border-radius: 999px; padding: .3rem .8rem; color: var(--app-muted); width: 13rem; transition: width .15s, border-color .15s;
-    &:focus-within { border-color: var(--app-accent); width: 17rem; }
+    display: flex; align-items: center; gap: .4rem; background: var(--app-bg); border: 1px solid var(--app-border); border-radius: .6rem; padding: .5rem .7rem; color: var(--app-muted); width: 100%;
+    &:focus-within { border-color: var(--app-accent); outline: 2px solid var(--app-accent); }
     input { border: 0; background: transparent; color: var(--app-text); outline: none; width: 100%; font-size: .9rem; }
     @media (pointer: coarse) { input { font-size: 1rem; } }  /* under 16px, iPhones zoom on tap */
     input::placeholder { color: var(--app-muted); }
@@ -66,6 +66,20 @@
     .app-header-actions { gap: .3rem; }
     .user-name { display: none; }
     .app-header-inner { gap: .5rem; padding-top: 0; }
+  }
+  /* On a wide screen the header is a menu down the side; on a narrow one it's
+     a bar across the top, with the sections in a tab bar at the bottom. */
+  @media (min-width: 992px) {
+    .has-menu { padding-left: 15.5rem; }
+    .has-menu .app-header { position: fixed; inset: 0 auto 0 0; width: 15.5rem; overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--app-border); }
+    .has-menu .app-header-inner { flex-direction: column; align-items: stretch; gap: 1rem; min-height: 100%; max-width: none; padding: 1.1rem .85rem; }
+    .has-menu .navbar-brand { padding: .1rem .6rem; }
+    .has-menu .app-nav-desktop { flex-direction: column; align-items: stretch; gap: .2rem; }
+    .app-nav-link .nav-badge { margin: 0 0 0 auto; min-width: 1.6rem; font-size: .8rem; }
+    .has-menu .app-header-actions { flex-wrap: wrap; margin: auto 0 0; padding: .75rem .1rem 0; border-top: 1px solid var(--app-border); }
+    .has-menu .header-user { flex: 1; min-width: 0; justify-content: space-between; }
+    .has-menu .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .has-menu .app-main { padding: 1.75rem 2rem 3rem; }
   }
   @media (max-width: 991.98px) {
     .app-nav-desktop, .header-search, .header-user { display: none; }
@@ -510,11 +524,26 @@
     .table-stack tr { padding: .6rem 0; border-bottom: 1px solid var(--app-border); }
     .table-stack td { border: 0; padding: .1rem 0; }
     .table-stack td[data-label]::before { content: attr(data-label) " · "; color: var(--app-muted); font-size: .8rem; }
+    .table-stack td.is-blank { display: none; }
     .table-stack td[colspan] { padding: .5rem 0; }
   }
 
-  /* Care cards */
-  .care-card:hover { border-color: var(--app-accent); }
+  /* Home: each part's heading with its link, and Leaving soon's posters */
+  .home-heading {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 2.2rem 0 .75rem;
+    .section-title { margin: 0; }
+  }
+  .home-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 1rem; }
+  .home-strip li { min-width: 0; max-width: 11rem; }
+  .history-filters > summary { color: var(--app-link); }
+
+  /* Care progress */
+  .care-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .9rem 2rem; }
+  .care-rows .care-row + .care-row { margin-top: 0; }
+  .disk-bar::-webkit-progress-value { background: var(--app-accent); }
+  .disk-bar::-moz-progress-bar { background: var(--app-accent); }
+  .disk-bar.is-low::-webkit-progress-value { background: var(--app-warning); }
+  .disk-bar.is-low::-moz-progress-bar { background: var(--app-warning); }
   .care-row + .care-row { margin-top: .8rem; }
   .care-bar {
     display: block; width: 100%; height: .5rem; margin-top: .3rem; appearance: none; -webkit-appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: rgba(127, 127, 127, .22);
@@ -522,7 +551,7 @@
     &::-webkit-progress-value { background: var(--app-success); border-radius: 999px; }
     &::-moz-progress-bar { background: var(--app-success); border-radius: 999px; }
   }
-  .care-now { margin-top: 1.1rem; color: var(--app-muted); }
+  .care-now { margin-top: .6rem; color: var(--app-muted); }
 
   /* Recently added */
   /* Recently watched (a box per person) and Recently added. */
@@ -906,7 +935,7 @@
   }
 
   /* Reels */
-  /* Overview's Recently added: slow, endless reels of posters (recent-reel.js),
+  /* Home's Recently added: slow, endless reels of posters (recent-reel.js),
      moved by scrolling them, so the scroll bar works as usual. */
   .reel {
     padding: 1rem 0 .6rem 1rem; overflow-x: auto; overflow-y: hidden; scroll-behavior: auto; scrollbar-color: var(--app-muted) transparent;

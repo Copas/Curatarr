@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Posters · Library · Curatarr{% endblock %}
+{% block title %}Pictures · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow">Library</div><h1>Custom posters</h1><p class="text-secondary mb-0">Pictures chosen for titles instead of Jellyfin's own: their posters, and their wide tiles, backgrounds, logos and banners. Upload one on a title's page, or drop pictures in an import folder. The picture each one replaced is kept, so it can be restored.</p></div><a class="btn btn-primary" href="{{ url_for('main.artwork_generate') }}">Generate with AI</a></header>
+<header class="page-heading"><div><div class="eyebrow">Pictures</div><h1>Custom posters</h1><p class="text-secondary mb-0">Pictures chosen for titles instead of Jellyfin's own: their posters, and their wide tiles, backgrounds, logos and banners. Upload one on a title's page, or drop pictures in an import folder. The picture each one replaced is kept, so it can be restored.</p></div><a class="btn btn-primary" href="{{ url_for('main.artwork_generate') }}">Generate with AI</a></header>
 {% set here = 'main.custom_posters_page' %}{% include '_posters_nav.html' %}
 
 <section class="card p-3 mb-4"><h2 class="h5">Import folder</h2>

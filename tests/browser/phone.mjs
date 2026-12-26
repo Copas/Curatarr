@@ -15,7 +15,7 @@ export default {
   async "a table that scrolls sideways shows where there's more"({ go, js, send, sleep }) {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
-    await go("/history");
+    await go("/shows");
     const edges = (x) => js(`(async () => { const t = [...document.querySelectorAll('.table-responsive')].find(t => t.scrollWidth > t.clientWidth);
       if (!t) return 'no table wider than the screen';
       t.scrollLeft = ${x}; await new Promise(r => setTimeout(r, 400));

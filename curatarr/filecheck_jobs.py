@@ -6,7 +6,7 @@ same disks people are watching from). Films are checked first. A file is
 checked again when it's replaced, and a film the subtitle test was unsure of
 when that test changes (filecheck.SUBTITLE_RULE). Files checked before blank stretches
 were looked for (BLANK_SCAN) are read for them afterwards, a few at a time,
-what's about to be watched first. What's found is listed on Enhance →
+what's about to be watched first. What's found is listed on To do →
 Problems, where a file can be replaced through Radarr or Sonarr (its release
 blocklisted, the file deleted, a new search started) or kept.
 """
@@ -477,7 +477,7 @@ def _needs_action(result) -> bool:
 
 
 def describe(result) -> list[str]:
-    """What's wrong, in words, for the review page and Overview."""
+    """What's wrong, in words, for the review page and Home."""
     lines = []
     subtitles = result.get("subtitles") or {}
     if subtitles.get("verdict") == "burned":

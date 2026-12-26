@@ -1,4 +1,4 @@
-// Buttons on a page marked data-live-page (Problems, Overview) work in place: the click is sent in
+// Buttons on a page marked data-live-page (Problems, Home) work in place: the click is sent in
 // the background, only that button shows it's working, and the page's content
 // is then redrawn where it is (scroll kept, details left open stay open). So
 // several things can be clicked one after another without waiting for a reload.
@@ -52,7 +52,7 @@
     var x = window.scrollX, y = window.scrollY;
     here.replaceWith(fresh);
     fresh.querySelectorAll("details").forEach(function (d, n) { if (open[n]) d.open = true; });
-    ["nav.section-nav", ".app-nav"].forEach(function (selector) {
+    ["nav.section-nav", ".app-nav-desktop", ".app-tabbar"].forEach(function (selector) {
       var a = document.querySelector(selector), b = doc.querySelector(selector);
       if (a && b) a.replaceWith(b);
     });

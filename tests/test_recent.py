@@ -296,7 +296,7 @@ def test_overview_shows_both_lists(app, client, jellyfin):
     jellyfin(FakeJellyfin(log, played={"u1": {"heat"}}))
 
     page = client.get("/").text
-    assert "Recently watched</h2>" in page and "Recently added</h2>" in page
+    assert "Recently watched</h2>" in page and "Just added</h2>" in page
     assert "Alex" in page and ">Heat</a>" in page
     assert 'class="reel-title">Heat</span>' in page and "/posters/" in page
     assert ">Movies</h3>" in page and ">Shows</h3>" not in page  # no new shows

@@ -1,4 +1,4 @@
-{# Overview's reconciliation line: a <reconcile-status> element, which updates itself in place while one runs (reconcile-status.js), however it got on the page. Needs `r`. #}
+{# Home's reconciliation line: a <reconcile-status> element, which updates itself in place while one runs (reconcile-status.js), however it got on the page. Needs `r`. #}
 <reconcile-status class="status-line status-{{ r.state or 'idle' }}" id="reconcile-status" data-status-url="{{ url_for('main.reconcile_status_line') }}"{% if r.state in ('queued', 'running') %} data-active="1"{% endif %}>
 {% if r.state == 'queued' %}<strong>Sync queued</strong> at {{ r.requested_at|when('seconds') }}; the worker picks it up within 15 seconds. Queued work appears here until it starts, and this line updates on its own.
 {% elif r.state == 'running' %}<strong>Syncing</strong> since {{ r.started_at|when('seconds') }} ({{ r.elapsed_seconds // 60 }} min {{ r.elapsed_seconds % 60 }} s). This line updates on its own.

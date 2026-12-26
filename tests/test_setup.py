@@ -49,23 +49,24 @@ def test_setup_steps_follow_stored_state(app, client):
     assert b"Deletion is enabled for: Movies" in setup_page.data
 
 
-def test_overview_lists_scheduled_and_recent_cleanup(app, client):
+def test_cleanup_is_listed_before_and_after_it_happens(app, client):
     app.config["DEMO_MODE"] = True
     seed_demo()
     page = client.get("/")
     assert b"Continue setup" not in page.data
-    assert b"Demo Series 05" in page.data
-    assert b"No cleanup has run yet." in page.data
+    assert b"Demo Series 05" in page.data  # Leaving soon
+    assert b"Demo Series 05" in client.get("/review").data
+    assert b"No matching history." in client.get("/history?show=cleanup").data
     candidate = db.session.query(PurgeCandidate).filter_by(state="LEAVING_SOON").one()
     candidate.scheduled_delete_at = utcnow() - timedelta(seconds=1)
     db.session.commit()
     assert expire_notices() == 1
-    page = client.get("/")
+    page = client.get("/history?show=cleanup")
     # A series is never deleted: cleanup removes its later episodes.
     assert candidate.media.media_type == "series"
     assert b"Dry run: would reset" in page.data
     assert b"Deleted" not in page.data
-    assert b"No cleanup is scheduled." in page.data
+    assert b'id="leaving-heading"' not in client.get("/").data
 
 
 def test_unmanaged_libraries_are_named_not_shown_as_empty(app, client):
@@ -80,8 +81,8 @@ def test_unmanaged_libraries_are_named_not_shown_as_empty(app, client):
     db.session.commit()
     page = client.get("/").text
     assert "Not managed: Collections, Curated Adult." in page
-    assert '<h3 class="h5">Curated Adult</h3>' not in page
-    assert '<h3 class="h5">Shows</h3>' in page
+    assert ">Curated Adult</h3>" not in page
+    assert ">Shows</h3>" in page
     rules = client.get("/rules/retention").text
     assert ">Shows</a>" in rules and ">Curated Adult</a>" not in rules
     assert 'title="Nothing is deleted in: Shows"' in page  # the header's dry-run pill

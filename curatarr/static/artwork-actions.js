@@ -2,7 +2,7 @@
 // picture's buttons, and Approve all on this page) and a job's page
 // (Approve, Turn down, Make it again, the job's own buttons), so going
 // through many pictures is quick, Jobs (Cancel, Cancel all waiting) and
-// Enhance → Subtitles. On Review, a picture that's dealt with folds to a
+// Care → Subtitles. On Review, a picture that's dealt with folds to a
 // one-line note and the next moves up, and when none are left the next
 // pictures load in; on a job's page, just that picture
 // (and the top of the page) is redrawn. If the background request fails,

@@ -1,17 +1,21 @@
 {% extends 'base.html' %}
+{% block title %}History · Curatarr{% endblock %}
 {% block content %}
-<div class="eyebrow">Activity</div><h1>History</h1><p class="text-secondary">Observed events, decisions, external requests, and outcomes. Filter to follow a particular title or period.</p>
-<form method="get" class="row g-2 mb-4">
+<h1>History</h1><p class="text-secondary">Everything Curatarr has done and why, newest first.</p>
+<nav class="chip-row mb-3" aria-label="Show">{% for value, label in [('', 'Everything'), ('cleanup', 'Cleanup'), ('downloads', 'Downloads'), ('failed', 'Went wrong')] %}<a href="{{ url_for('main.history', show=value or none) }}" class="chip-link{% if filters.show == value %} active{% endif %}"{% if filters.show == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% set narrowed = filters.q or filters.library or filters.type or filters.state or filters['from'] or filters.to or filters.user %}
+<details class="history-filters mb-4" id="history-filters"{% if narrowed %} open{% endif %}><summary>More filters</summary>
+<form method="get" class="row g-2 mt-1">{% if filters.show %}<input type="hidden" name="show" value="{{ filters.show }}">{% endif %}
   <div class="col-md-3"><label class="form-label w-100">Title<input class="form-control" name="q" value="{{ filters.q }}"></label></div>
   <div class="col-md-3"><label class="form-label w-100">Library<select class="form-select" name="library"><option value="">All libraries</option>{% for library in libraries %}<option value="{{ library.id }}" {% if library.id == filters.library %}selected{% endif %}>{{ library.name }}</option>{% endfor %}</select></label></div>
   <div class="col-md-3"><label class="form-label w-100">Action type<select class="form-select" name="type"><option value="">All actions</option>{% for value in types %}<option value="{{ value }}" {% if value == filters.type %}selected{% endif %}>{{ value.replace('_',' ')|title }}</option>{% endfor %}</select></label></div>
-  <div class="col-md-3"><label class="form-label w-100">State<select class="form-select" name="state"><option value="">All states</option>{% for value in states %}<option value="{{ value }}" {% if value == filters.state %}selected{% endif %}>{{ value.replace('_',' ')|title }}</option>{% endfor %}</select></label></div>
+  <div class="col-md-3"><label class="form-label w-100">Result<select class="form-select" name="state"><option value="">All results</option>{% for value in states %}<option value="{{ value }}" {% if value == filters.state %}selected{% endif %}>{{ state_name(value) }}</option>{% endfor %}</select></label></div>
   <div class="col-md-3"><label class="form-label w-100">From<input class="form-control" type="date" name="from" value="{{ filters['from'] }}"></label></div>
   <div class="col-md-3"><label class="form-label w-100">To<input class="form-control" type="date" name="to" value="{{ filters.to }}"></label></div>
   <div class="col-md-3"><label class="form-label w-100">Jellyfin user<select class="form-select" name="user"><option value="">All users</option>{% for user_id, name in users %}<option value="{{ user_id }}" {% if user_id == filters.user %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></div>
   <div class="col-md-3 align-self-end"><button class="btn btn-outline-secondary w-100">Filter</button></div>
-</form>
-<div class="table-responsive"><table class="table"><thead><tr><th>When</th><th>Title</th><th>Action</th><th>State</th><th>Reason</th></tr></thead><tbody>
-{% for action in actions %}<tr><td>{{ action.created_at|when }}</td><td>{{ media_titles.get(action.media_identity_id, '—') }}{{ jellyfin_link_for(action.media_identity_id) if action.media_identity_id }}</td><td><a href="{{ url_for('main.history_detail', action_id=action.id) }}">{{ action_name(action) }}</a></td><td>{{ action.state }}</td><td>{{ action.reason_text }}</td></tr>{% else %}<tr><td colspan="5">No matching history.</td></tr>{% endfor %}
+</form></details>
+<div class="table-responsive"><table class="table table-stack"><thead><tr><th>When</th><th>Title</th><th>What happened</th><th>Result</th><th>Why</th></tr></thead><tbody>
+{% for action in actions %}<tr><td data-label="When" class="text-nowrap">{{ action.created_at|when }}</td><td data-label="Title"{% if not media_titles.get(action.media_identity_id) %} class="is-blank"{% endif %}>{{ media_titles.get(action.media_identity_id, '—') }}{{ jellyfin_link_for(action.media_identity_id) if action.media_identity_id }}</td><td><a href="{{ url_for('main.history_detail', action_id=action.id) }}">{{ action_name(action) }}</a>{% if freed.get(action.id) %} <small class="text-secondary text-nowrap">{{ freed[action.id]|size }}</small>{% endif %}</td><td data-label="Result">{{ state_name(action.state) }}</td><td data-label="Why">{{ action.reason_text }}</td></tr>{% else %}<tr><td colspan="5">No matching history.</td></tr>{% endfor %}
 </tbody></table></div>
 {% endblock %}

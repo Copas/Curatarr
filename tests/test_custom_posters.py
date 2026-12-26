@@ -396,7 +396,7 @@ def test_the_page_title_is_only_words(app, client):
 
     page = client.get("/library/posters").text
     title = re.search(r"<title>(.*?)</title>", page, re.DOTALL).group(1)
-    assert "<" not in title and "Posters" in title
+    assert "<" not in title and "Pictures" in title
 
 
 def test_an_accounts_poster_carries_the_leaving_soon_banner(app, client, monkeypatch):

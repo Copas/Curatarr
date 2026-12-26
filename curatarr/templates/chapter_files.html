@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Files · Enhance · Curatarr{% endblock %}
+{% block title %}Files · Care · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow">Enhance</div><h1>Files without chapters</h1><p class="text-secondary mb-0">Preview what would be added to a file, or process the ones you pick. Scanning only reads files.</p></div>{% set label = 'Process this library…' if library_id else 'Process all…' %}{% include '_process_all.html' %}</header>
+<header class="page-heading"><div><div class="eyebrow">Care</div><h1>Files without chapters</h1><p class="text-secondary mb-0">Preview what would be added to a file, or process the ones you pick. Scanning only reads files.</p></div>{% set label = 'Process this library…' if library_id else 'Process all…' %}{% include '_process_all.html' %}</header>
 {% set endpoint = 'main.chapter_files' %}{% include '_library_filter.html' %}
 {% if candidates %}
 <form method="post" action="{{ url_for('main.chapter_queue') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="library" value="{{ library_id or '' }}">

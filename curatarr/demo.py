@@ -209,7 +209,7 @@ SIMULATIONS = {
 
 
 def simulate(choice):
-    """Apply one Overview demo control; raises ValueError for unknown choices."""
+    """Apply one Home demo control; raises ValueError for unknown choices."""
     from .services import ingest_event, process_pending_events, set_setting
 
     if choice not in SIMULATIONS:

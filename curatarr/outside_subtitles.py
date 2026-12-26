@@ -1,5 +1,5 @@
 """English subtitle files beside the video that Curatarr didn't write: the
-background pass that checks their sync, what Enhance → Subtitles shows, and
+background pass that checks their sync, what Care → Subtitles shows, and
 its buttons.
 
 Files checked before the sync check existed were recorded as having English
@@ -235,7 +235,7 @@ def _queue(state):
     state.next_attempt_at = None
 
 
-# --- What Enhance → Subtitles shows -----------------------------------------
+# --- What Care → Subtitles shows -----------------------------------------
 
 
 def _checked_states():

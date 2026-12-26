@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Subtitles · Curatarr{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="eyebrow">Enhance</div><h1>Subtitles</h1><p class="text-secondary mb-0">Downloaded English subtitles are often timed for another release of the film, so lines turn up early or late. Curatarr listens to a few minutes of each film and matches what's said to the subtitle lines: ones off by a steady amount are re-timed (the original kept as “.unsynced”), and ones that can't be fixed that way are set aside (“.out-of-sync”) while Curatarr makes its own.</p></div></header>
+<header class="page-heading"><div><div class="eyebrow">Care</div><h1>Subtitles</h1><p class="text-secondary mb-0">Downloaded English subtitles are often timed for another release of the film, so lines turn up early or late. Curatarr listens to a few minutes of each film and matches what's said to the subtitle lines: ones off by a steady amount are re-timed (the original kept as “.unsynced”), and ones that can't be fixed that way are set aside (“.out-of-sync”) while Curatarr makes its own.</p></div></header>
 {% if not summary.files %}<div class="alert alert-info">No file locations are recorded yet.</div>{% endif %}
 {% include '_subtitle_summary.html' %}
 {% set groups = [
@@ -19,6 +19,6 @@
   {% set seen = [] %}{% for state, _name, _entry in items %}{% if state.id not in seen %}{% set _ = seen.append(state.id) %}{% include '_subtitle_card.html' %}{% endif %}{% endfor %}
 </details>
 {% endif %}{% endfor %}
-{% if not (found.counts.values()|sum) %}<div class="empty-state"><p class="mb-0">Nothing checked yet. Files with English subtitles beside them are checked in the background, a few at a time, when subtitles are on for their library (Settings → Enhance → Subtitles).</p></div>{% endif %}
+{% if not (found.counts.values()|sum) %}<div class="empty-state"><p class="mb-0">Nothing checked yet. Files with English subtitles beside them are checked in the background, a few at a time, when subtitles are on for their library (Settings → Care → Subtitles).</p></div>{% endif %}
 <script src="{{ url_for('static', filename='artwork-actions.js', v='8') }}"></script>
 {% endblock %}

@@ -34,7 +34,7 @@ One word or phrase per line, matched as a whole word with its capitals as writte
 
 ## Demo mode
 
-Demo mode uses synthetic adapters and never contacts private services. After creating the database, set `CURATARR_DEMO_MODE=true` and run `flask --app curatarr demo-seed`. Sign in as `demo-admin` with password `demo`, and enable `demo-viewer` from the household list to try that view. The overview includes controls for playback, favorites, time and size changes, and simulated outages. Run `flask --app curatarr worker --once` or use Sync now on Overview to evaluate the sample libraries.
+Demo mode uses synthetic adapters and never contacts private services. After creating the database, set `CURATARR_DEMO_MODE=true` and run `flask --app curatarr demo-seed`. Sign in as `demo-admin` with password `demo`, and enable `demo-viewer` from the household list to try that view. The overview includes controls for playback, favorites, time and size changes, and simulated outages. Run `flask --app curatarr worker --once` or use Sync now on Home to evaluate the sample libraries.
 
 ## Tests
 
@@ -86,4 +86,4 @@ GitHub runs the tests and linters on every push (`.github/workflows/tests.yml`),
 
 ## Screenshots
 
-The Overview, Review, Problems and phone images in `docs/images/` come from demo mode, dressed for the purpose: on a scratch database, run `db upgrade`, `demo-seed` and `worker --once` with `CURATARR_DEMO_MODE=true`, then `python scripts/stage_screenshots.py`, which gives some demo titles made-up names and posters, keeps a three-title review queue and adds one example of each problem. Capture at 1280 px wide (432 px for the phone) with a device scale of 1.25. Demo mode has no media files, so the Enhance progress image shows counts from a library, with its names changed.
+The Home, To do, Problems and phone images in `docs/images/` come from demo mode, dressed for the purpose: on a scratch database, run `db upgrade`, `demo-seed` and `worker --once` with `CURATARR_DEMO_MODE=true`, then `python scripts/stage_screenshots.py`, which gives some demo titles made-up names and posters, keeps a three-title review queue and adds one example of each problem. Capture at 1280 px wide (432 px for the phone) with a device scale of 1.25. Demo mode has no media files, so the Care progress image shows counts from a library, with its names changed.

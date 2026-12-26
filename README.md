@@ -40,7 +40,7 @@ That's all you need to get started. Add these when you want more:
 
 Everything runs on your own server. No cloud service, no account, no tracking. Free and open source (MIT).
 
-![Overview: everything that needs you, in one list](docs/images/overview.png)
+![Home: everything that needs you, in one list](docs/images/overview.png)
 
 ## Why you'll want it
 
@@ -56,7 +56,7 @@ It knows what your household cares about, too:
 - **Halloween films stay through October** (and Christmas ones through December), and can even come back before their season.
 - **Shrink instead of delete:** swap a 25 GB copy of a film you keep for a 6 GB one, only if one exists.
 - **A disk forecast** says when you'll run low at this week's pace, and what would go first.
-- **Recently watched and added** on Overview: what each person watched lately, and what just arrived.
+- **Recently watched and added** on Home: what each person watched lately, and what just arrived.
 
 #### How Leaving Soon works
 
@@ -105,7 +105,7 @@ Each problem is listed with a button to fix it, and once you trust a kind of fix
 
 The picture is never re-encoded; the only thing ever encoded is an extra audio track, with the original kept beside it. Chapters and subtitles wait until you switch them on. The checks run from the start, but anything that would change a file waits for your OK until you make that fix automatic.
 
-![Enhance: what Curatarr has done for your library so far](docs/images/chapters.png)
+![Care: what Curatarr has done for your library so far](docs/images/chapters.png)
 
 ### 🖼️ Posters starring your household
 Give any title your own poster: upload one, or drop a folder of pictures and Curatarr matches each to its title. Curatarr can even write the prompts for an image-making AI to make them, in batches, with the two of you cast as the leads of your favourite films. With the Curatarr plugin, a poster can be for chosen accounts only: you see yourselves on the Roku, the kids' account sees the usual art. Each title's original art is handed to the AI as a reference, so the new pictures keep the film's feel. And favourite ribbons put a gold star and Sam's face on the posters of what someone else in the house loves. The original is always kept, one click away, and the **Gallery** lays every picture out, title by title, with a slideshow for showing them off.

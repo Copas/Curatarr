@@ -175,8 +175,7 @@ def test_requests_explain_who_watched_what_and_what_happens(app, client):
     assert action.reason_text == (
         "Alex finished S01E01 of XYZ, so Curatarr is searching for Season 2."
     )
-    page = client.get("/").text
-    assert "Downloads requested" in page
+    page = client.get("/history?show=downloads").text
     assert "Alex finished S01E01 of XYZ, so Curatarr is searching for Season 2." in page
 
 

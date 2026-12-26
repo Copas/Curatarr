@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="eyebrow">Manage · Global defaults</div><h1>Automatic fixes</h1>
-<p class="text-secondary">Fixes Curatarr starts by itself as soon as it finds the problem, instead of listing it for you. Each is tried once: if it doesn't work (no better copy exists, or the episodes are still missing after searching) the item is dropped quietly and Activity says so. Overview shows one line about what was handled.</p>
+<p class="text-secondary">Fixes Curatarr starts by itself as soon as it finds the problem, instead of listing it for you. Each is tried once: if it doesn't work (no better copy exists, or the episodes are still missing after searching) the item is dropped quietly and History says so. Home shows one line about what was handled.</p>
 <form method="post" class="card p-4"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="d-grid gap-3">
   {% for kind, label in kinds.items() %}

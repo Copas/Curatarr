@@ -22,7 +22,7 @@ from flask import (
 from markupsafe import Markup
 from sqlalchemy import func, or_
 
-from . import better_copy, db, flags, icons, jellyfin_links, recent
+from . import better_copy, db, flags, icons, jellyfin_links, recent, todo
 from .auth import (
     SignInError,
     current_user,
@@ -43,7 +43,6 @@ from .models import (
 )
 from .policy import effective_policy
 from .services import (
-    DECIDE_STATES,
     RoutineWebhookEvent,
     UnsupportedWebhookEvent,
     _as_datetime,
@@ -52,6 +51,7 @@ from .services import (
     api_key_valid,
     audit,
     dry_run_by_library,
+    freed_by,
     hidden_accounts,
     history_actions,
     history_filter_options,
@@ -609,9 +609,9 @@ def choice_label(value):
 
 
 NAV_SECTIONS = {
-    "main.overview": "overview",
-    "main.review": "review",
-    "main.review_delete_confirm": "review",
+    "main.overview": "home",
+    "main.review": "todo",
+    "main.review_delete_confirm": "todo",
     "main.titles": "library",
     "main.title": "library",
     "main.title_reset": "library",
@@ -620,8 +620,8 @@ NAV_SECTIONS = {
     "main.shows": "library",
     "main.reset_unwatched": "library",
     "main.search": "library",
-    "main.history": "activity",
-    "main.history_detail": "activity",
+    "main.history": "history",
+    "main.history_detail": "history",
     "main.settings": "settings",
     "main.setup": "settings",
     "main.library_policy": "settings",
@@ -729,6 +729,10 @@ def action_name(action):
 
 
 ACTION_WORDS = {
+    "candidate_created": "Suggested for cleanup",
+    "leaving_soon_applied": "Leaving Soon poster put on",
+    "leaving_soon_removed": "Leaving Soon poster taken off",
+    "sonarr_season_search": "Episodes requested",
     "auto_fix_started": "Searched automatically",
     "auto_fix_gave_up": "Couldn't be fixed; stopped trying",
     "shrunk": "Shrunk to a smaller copy",
@@ -747,6 +751,23 @@ ACTION_WORDS = {
     "protected_file_changed": "A Never compress file changed",
     "cleanup_held_for_compression": "Cleanup held for compression",
 }
+
+
+STATE_WORDS = {
+    "PENDING": "Queued",
+    "RUNNING": "Under way",
+    "SUCCEEDED": "Done",
+    "DRY_RUN": "Dry run",
+    "FAILED_RETRYABLE": "Trying again",
+    "FAILED_FINAL": "Failed",
+    "UNKNOWN_RECONCILE": "Checking",
+    "CANCELLED": "Cancelled",
+}
+
+
+def state_name(state):
+    """How a history entry ended, in words."""
+    return STATE_WORDS.get(state) or (state or "").replace("_", " ").capitalize()
 
 
 def _nav_section():
@@ -774,6 +795,7 @@ def template_values():
         "jellyfin_link": jellyfin_links.link,
         "jellyfin_link_for": jellyfin_links.link_for,
         "action_name": action_name,
+        "state_name": state_name,
         "better_copy_status": better_copy.status,
         "better_copy_checked": better_copy.checked_at,
         "jellyfin_part_link": jellyfin_links.part_link,
@@ -817,49 +839,20 @@ def _plugin_notice():
 
 
 def _nav_counts(signed_in_user, is_admin) -> dict:
-    """Small attention badges for the navigation (one cheap query each)."""
+    """The menu's To do number ("todo") and its tabs' (todo.counts)."""
     if not (signed_in_user or current_app.config["ALLOW_UNAUTHENTICATED"]):
         return {}
     if request.endpoint in (None, "static") or request.path.startswith("/api/"):
         return {}
-    counts = {
-        "review": db.session.query(PurgeCandidate)
-        .filter(PurgeCandidate.state.in_(DECIDE_STATES))
-        .count()
-    }
-    if is_admin and _nav_section() == "enhance":
-        from . import dub_jobs
-        from .enrichment import maintenance_failed_count
-
-        counts["dubs"] = dub_jobs.counts()["dubs_to_act"]
-        counts["problems"] = problems_count()
-        counts["failed"] = maintenance_failed_count()
-        from .enrichment import identity_issues
-
-        counts["identity"] = len(identity_issues())
-    return counts
+    counts = todo.counts() if is_admin else {"review": todo.decisions()}
+    return {**counts, "todo": todo.total(counts)}
 
 
-def problems_count() -> int:
-    """Everything on Enhance → Problems to act on: the tab's badge and the
-    page's own count."""
-    from . import (
-        failed_downloads,
-        filecheck_jobs,
-        misfiled,
-        missing_keep,
-        playback_trouble,
-        wrong_version,
-    )
-
-    return (
-        filecheck_jobs.counts()["problems_to_act"]
-        + playback_trouble.count()
-        + failed_downloads.count()
-        + missing_keep.count()
-        + wrong_version.count()
-        + misfiled.count()
-    )
+@bp.after_app_request
+def recount_after_changes(response):
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        todo.forget()
+    return response
 
 
 def _dry_run_status():
@@ -1053,22 +1046,27 @@ def overview():
         reconciliation=reconciliation_state(),
         setup_incomplete=setup_incomplete,
         demo_mode=current_app.config["DEMO_MODE"],
-        needs=_needs_you(status, data["scheduled"], setup_incomplete, admin),
+        needs=_needs_you(status, setup_incomplete, admin),
         care=_library_care() if admin else None,
         handled=_handled_summary() if admin else None,
-        leaving=_leaving_summary(data["scheduled"]),
+        leaving=_leaving_summary(),
         recently_watched=recent.watched(),
         recently_added=recent.added(),
         **data,
     )
 
 
-def _leaving_summary(_scheduled=None):
-    """How many titles are Leaving Soon, how much they free, and the first date.
-    All of them: Overview's upcoming list stops at five."""
+LEAVING_SHOWN = 8  # posters under Home's Leaving soon
+
+
+def _leaving_summary():
+    """How many titles are Leaving Soon, how much they free, the first date,
+    and the next few to go."""
     leaving = (
         db.session.query(PurgeCandidate)
         .filter(PurgeCandidate.state == "LEAVING_SOON")
+        .order_by(PurgeCandidate.scheduled_delete_at.is_(None))
+        .order_by(PurgeCandidate.scheduled_delete_at)
         .all()
     )
     if not leaving:
@@ -1078,6 +1076,7 @@ def _leaving_summary(_scheduled=None):
         "count": len(leaving),
         "bytes": sum(c.reclaimable_bytes or 0 for c in leaving),
         "first": min(dates) if dates else None,
+        "next": leaving[:LEAVING_SHOWN],
     }
 
 
@@ -1087,11 +1086,11 @@ def _handled_summary():
     return autofix.summary()
 
 
-NEEDS_SHOWN = 4  # of each kind of problem listed individually on Overview
+NEEDS_SHOWN = 4  # of each kind of problem listed individually on Home
 
 
-def _needs_you(status, scheduled, setup_incomplete, admin) -> list[dict]:
-    """Everything waiting on someone, newest decisions first, for Overview."""
+def _needs_you(status, setup_incomplete, admin) -> list[dict]:
+    """Everything waiting on someone, newest decisions first, for Home."""
     # Leaving Soon titles are decided (they go unless someone watches): they
     # get a line of their own under the list (_leaving_summary), not a row here.
     needs = []
@@ -1156,20 +1155,10 @@ def _needs_you(status, scheduled, setup_incomplete, admin) -> list[dict]:
                 "href": url_for("main.artwork_review"),
             }
         )
-    from . import autofix, better_copy, dub_jobs
+    from . import better_copy
     from .enrichment import file_label, maintenance_failed_count
 
-    auto = autofix.enabled()
-
-    def handled(status, kind):
-        """Being worked on, or about to be: not something that needs you."""
-        return status == "pending" or (status is None and auto[kind])
-
-    for state in [
-        s
-        for s in dub_jobs.review()["to_act"]
-        if not handled(better_copy.status(s, "dub"), "dubs")
-    ][:NEEDS_SHOWN]:
+    for state in todo.dubs()[:NEEDS_SHOWN]:
         needs.append(
             {
                 "icon": "audio",
@@ -1185,11 +1174,7 @@ def _needs_you(status, scheduled, setup_incomplete, admin) -> list[dict]:
         )
     from . import filecheck_jobs
 
-    for state in [
-        s
-        for s in filecheck_jobs.review()["to_act"]
-        if not handled(better_copy.status(s, "file"), "files")
-    ][:NEEDS_SHOWN]:
+    for state in todo.files()[:NEEDS_SHOWN]:
         needs.append(
             {
                 "icon": "subtitles"
@@ -1205,11 +1190,7 @@ def _needs_you(status, scheduled, setup_incomplete, admin) -> list[dict]:
                 "href": url_for("main.chapter_problems"),
             }
         )
-    from . import missing_keep, wrong_version
-
-    for row in [
-        r for r in wrong_version.rows() if not handled(r["status"], "wrong_show")
-    ][:NEEDS_SHOWN]:
+    for row in todo.wrong_versions()[:NEEDS_SHOWN]:
         needs.append(
             {
                 "icon": "tools",
@@ -1224,11 +1205,7 @@ def _needs_you(status, scheduled, setup_incomplete, admin) -> list[dict]:
                 "href": url_for("main.chapter_problems"),
             }
         )
-    for row in [
-        r
-        for r in missing_keep.rows()
-        if r["state"] != "waiting" and not (r["state"] == "new" and auto["missing"])
-    ][:NEEDS_SHOWN]:
+    for row in todo.missing_episodes()[:NEEDS_SHOWN]:
         needs.append(
             {
                 "icon": "tools",
@@ -1282,6 +1259,31 @@ def _needs_you(status, scheduled, setup_incomplete, admin) -> list[dict]:
                 "href": url_for("main.chapter_identity"),
             }
         )
+    from . import failed_downloads, playback_trouble
+
+    stuck = failed_downloads.count()
+    if stuck:
+        needs.append(
+            {
+                "icon": "files",
+                "tone": "warning",
+                "title": f"{stuck} download{'s' if stuck != 1 else ''} didn't import",
+                "detail": "Finished, but stuck in Sonarr or Radarr",
+                "href": url_for("main.chapter_problems") + "#failed-downloads",
+            }
+        )
+    troubled = playback_trouble.count()
+    if troubled:
+        needs.append(
+            {
+                "icon": "tools",
+                "tone": "warning",
+                "title": f"{troubled} file{'s' if troubled != 1 else ''} "
+                "someone had trouble playing",
+                "detail": "Started, then stopped again and again",
+                "href": url_for("main.chapter_problems"),
+            }
+        )
     failed = maintenance_failed_count()
     if failed:
         needs.append(
@@ -1291,7 +1293,7 @@ def _needs_you(status, scheduled, setup_incomplete, admin) -> list[dict]:
                 "title": f"{failed} chapter job"
                 + ("s" if failed != 1 else "")
                 + " failed",
-                "detail": "See why on Enhance → Progress",
+                "detail": "See why on Care → Progress",
                 "href": url_for("main.chapter_maintenance") + "#failed",
             }
         )
@@ -1299,7 +1301,7 @@ def _needs_you(status, scheduled, setup_incomplete, admin) -> list[dict]:
 
 
 def _library_care() -> dict | None:
-    """Coverage and what's running, for Overview's Library care card."""
+    """Coverage and what's running, for Home's Library care card."""
     from .enrichment import job_activity, maintenance_summary
 
     summary = maintenance_summary()
@@ -1321,7 +1323,7 @@ def _library_care() -> dict | None:
 
 @bp.get("/overview/reconcile-status")
 def reconcile_status_line():
-    """Overview's reconciliation line alone, for it to update in place."""
+    """Home's reconciliation line alone, for it to update in place."""
     return render_template("_reconcile_status.html", r=reconciliation_state())
 
 
@@ -1889,7 +1891,7 @@ POSTERS_KEPT = 400  # in memory, about 40 KB each
 
 def _poster_bytes(item_id):
     """A title's poster, small, as Jellyfin scales it. Pages show dozens at
-    once (Overview's reels), so they're kept a few minutes: fetching and
+    once (Home's reels), so they're kept a few minutes: fetching and
     re-encoding full-size posters on every request held up every page."""
     import time
 
@@ -2135,7 +2137,7 @@ def title_request_now(media_id):
     return redirect(url_for("main.title", media_id=media.id))
 
 
-HISTORY_FILTERS = ("type", "state", "q", "library", "user", "from", "to")
+HISTORY_FILTERS = ("show", "type", "state", "q", "library", "user", "from", "to")
 
 
 @bp.get("/history")
@@ -2148,6 +2150,7 @@ def history():
     return render_template(
         "history.html",
         actions=rows,
+        freed=freed_by(rows),
         filters=filters,
         media_titles=media_titles_for(rows),
         **history_filter_options(),

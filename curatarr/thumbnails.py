@@ -153,7 +153,7 @@ def room(*, leave: int = 0) -> bool:
 
 
 def status() -> dict | None:
-    """For Enhance: how many rebuilt files await thumbnails (no Jellyfin call)."""
+    """For Care: how many rebuilt files await thumbnails (no Jellyfin call)."""
     from .services import setting
 
     if not enabled():

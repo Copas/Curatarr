@@ -1,4 +1,4 @@
-// <reconcile-status>: Overview's sync line (templates/_reconcile_status.html).
+// <reconcile-status>: Home's sync line (templates/_reconcile_status.html).
 // While a sync runs it updates itself in place every few seconds (the rest
 // of the page is left alone, so nothing opened closes), and when it
 // finishes it offers the new numbers rather than reloading the page. It

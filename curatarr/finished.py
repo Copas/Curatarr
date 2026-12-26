@@ -14,7 +14,7 @@ counts as finished when it was stopped:
   the end (forced and partial ones don't).
 
 It's marked watched for that person only, which also clears the resume point
-(Settings → Enhance, on by default). Anything still playing is left alone,
+(Settings → Care, on by default). Anything still playing is left alone,
 and something stopped mid-film is never touched: those are Jellyfin's to keep.
 """
 

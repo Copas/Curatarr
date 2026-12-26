@@ -113,7 +113,7 @@ def worker_cycle():
 
 
 def _forecast():
-    """Overview's disk forecast; a failure leaves the last one."""
+    """Home's disk forecast; a failure leaves the last one."""
     from .lifecycle import update_forecast
 
     try:

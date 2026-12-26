@@ -131,7 +131,7 @@ def measure(
     sessions: list[dict], paused: bool, now=None
 ) -> tuple[float | None, float, bool]:
     """While someone watches: (MB/s read, MB/s the streams need, too slow),
-    noted for Overview (the latest reading and the week's slowest)."""
+    noted for Home (the latest reading and the week's slowest)."""
     from .services import _as_datetime, set_setting, setting, watching
 
     playing = [s for s in sessions if watching(s)]

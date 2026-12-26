@@ -65,22 +65,22 @@ from .services import request_reconciliation, setting
 NAV_SECTIONS.update(
     {
         "main.chapter_settings": "settings",
-        "main.chapter_maintenance": "enhance",
-        "main.chapter_files": "enhance",
-        "main.chapter_confirm_library": "enhance",
-        "main.chapter_part": "enhance",
-        "main.chapter_markers": "enhance",
-        "main.chapter_dubs": "enhance",
-        "main.chapter_subtitle_sync": "enhance",
-        "main.chapter_problems": "enhance",
-        "main.chapter_identity": "enhance",
+        "main.chapter_maintenance": "care",
+        "main.chapter_files": "care",
+        "main.chapter_confirm_library": "care",
+        "main.chapter_part": "care",
+        "main.chapter_markers": "care",
+        "main.chapter_dubs": "todo",
+        "main.chapter_subtitle_sync": "care",
+        "main.chapter_problems": "todo",
+        "main.chapter_identity": "todo",
         "main.transcript_search": "library",
     }
 )
 
 
 def _gpu_hint():
-    """For Enhance: the extra to install, and a graphics card going unused
+    """For Care: the extra to install, and a graphics card going unused
     (an install with faster-whisper but without the CUDA libraries)."""
     from .transcribe import available, cuda_libraries, nvidia_gpu, recommended_extras
 
@@ -115,7 +115,7 @@ def chapter_settings():
             db.session.rollback()
             flash(str(exc), "danger")
         else:
-            flash("Enhance settings saved", "success")
+            flash("Care settings saved", "success")
         return redirect(request.full_path.rstrip("?"))
     inherited = effective_config(global_layer()) if library else DEFAULTS
     effective = (
@@ -184,7 +184,7 @@ def _library_arg():
 
 @bp.get("/chapters")
 def chapter_maintenance():
-    """Enhance → Progress: what's been done, what's left, what's running."""
+    """Care → Progress: what's been done, what's left, what's running."""
     library_id = _library_arg()
     return render_template(
         "chapters.html",
@@ -213,7 +213,7 @@ def chapter_maintenance():
 
 @bp.get("/chapters/files")
 def chapter_files():
-    """Enhance → Files: files without chapters, to preview or process."""
+    """Care → Files: files without chapters, to preview or process."""
     library_id = _library_arg()
     candidates = (
         needs_chapters_query(library_id)
@@ -289,7 +289,7 @@ def chapter_subtitles():
     return redirect(url_for("main.chapter_maintenance", library=library_id))
 
 
-# --- Enhance → Subtitles -------------------------------------------------------
+# --- Care → Subtitles -------------------------------------------------------
 
 
 def _answer(message, category="success"):

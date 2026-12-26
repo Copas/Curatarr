@@ -719,7 +719,7 @@ def sweep(now=None, *, force=False, fix_any=True) -> int:
 
 
 def rows() -> list[dict]:
-    """Findings for Problems and Overview, with how each would be fixed."""
+    """Findings for Problems and Home, with how each would be fixed."""
     from .services import setting
 
     found = {

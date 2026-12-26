@@ -2,7 +2,7 @@
 
 Releases often carry a dozen subtitle tracks (Chinese, Arabic, Portuguese…).
 Jellyfin lists them all, and a player set to pick subtitles by itself can pick
-the wrong one. When Settings → Enhance → Subtitle tracks is on (it's off by
+the wrong one. When Settings → Care → Subtitle tracks is on (it's off by
 default), each MKV file is looked at once (again only if it changes), and the
 subtitle tracks not in a kept language are removed: a copy without them,
 checked, then moved over the original, so nothing is re-encoded and video,

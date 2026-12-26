@@ -7,7 +7,10 @@ from curatarr.models import LifecycleAction, MediaIdentity
 
 def _active(page):
     return re.findall(
-        r'class="app-nav-link active" href="[^"]*" aria-current="page">(\w+)<', page
+        r'class="app-nav-link active" href="[^"]*" aria-current="page">'
+        r"<svg.*?</svg><span>([^<]+)<",
+        page,
+        re.DOTALL,
     )
 
 
@@ -19,24 +22,28 @@ def test_navigation_marks_the_current_section(app, client):
     action = db.session.query(LifecycleAction).first()
     library = media.library
     expected = {
-        "/": "Overview",
+        "/": "Home",
         "/rules/acquisition": "Settings",
         f"/rules/acquisition?scope={library.id}": "Settings",
         "/rules/retention": "Settings",
         f"/libraries/{library.id}/policy": "Settings",
-        "/review": "Review",
+        "/review": "To do",
         "/titles": "Library",
         f"/titles/{media.id}": "Library",
-        "/history": "Activity",
-        f"/history/{action.id}": "Activity",
+        "/history": "History",
+        f"/history/{action.id}": "History",
         "/settings": "Settings",
         "/setup": "Settings",
         "/operations": "Settings",
         "/chapters/settings": "Settings",
-        "/chapters": "Enhance",
-        "/chapters/files": "Enhance",
-        "/chapters/markers": "Enhance",
-        "/chapters/dubs": "Enhance",
+        "/chapters": "Care",
+        "/chapters/files": "Care",
+        "/chapters/markers": "Care",
+        "/chapters/dubs": "To do",
+        "/chapters/problems": "To do",
+        "/library/posters": "Pictures",
+        "/library/posters/gallery": "Pictures",
+        "/library/posters/looks": "Pictures",
         "/search?q=demo": "Library",
     }
     for url, label in expected.items():
@@ -73,12 +80,13 @@ def test_phone_tab_bar_and_more_page(app, client):
         "/",
         "/review",
         "/titles",
-        "/chapters",
+        "/library/posters",
         "/more",
     ]
     assert [href for active, href in tabs if active] == ["/review"]
     more = client.get("/more").text
     for href in (
+        "/chapters",
         "/history",
         "/settings",
         "/chapters/settings",
@@ -87,7 +95,7 @@ def test_phone_tab_bar_and_more_page(app, client):
         "/rules/automatic",
     ):
         assert f'href="{href}"' in more
-    # Activity and Settings live under More on a phone.
+    # Care, History and Settings live under More on a phone.
     assert 'class="app-tab active" href="/more"' in client.get("/history").text
 
 
@@ -122,3 +130,54 @@ def test_overview_lists_what_needs_someone(app, client):
     assert f"{waiting} titles waiting for a decision" in needs
     response = client.post(f"/review/{leaving.id}/keep", data={"back": "overview"})
     assert response.headers["Location"] == "/"
+
+
+def test_the_to_do_number_counts_what_waits_for_a_person(app, client, monkeypatch):
+    """The menu, its tabs and Home's heading agree; failed jobs count as one."""
+    from curatarr import todo
+
+    app.config["DEMO_MODE"] = True
+    seed_demo()
+    found = {"review": 2, "problems": 3, "dubs": 1, "identity": 0, "pictures": 4}
+    monkeypatch.setattr(todo, "count_all", lambda: {**found, "failed": 40})
+    page = client.get("/").text
+    assert '<span class="nav-badge">11</span>' in page
+    assert '<span class="tab-badge">11</span>' in page
+    assert "11 things need you." in page
+    tabs = client.get("/review").text.split('aria-label="To do pages"')[1]
+    tabs = tabs.split("</nav>")[0]
+    assert re.findall(r'nav-badge">(\d+)<', tabs) == ["2", "3", "1", "4", "40"]
+    assert "Wrong episodes" not in tabs
+
+
+def test_the_to_do_number_is_kept_until_something_changes(app, client, monkeypatch):
+    from curatarr import todo
+
+    counted = []
+    monkeypatch.setattr(
+        todo, "count_all", lambda: counted.append(1) or {"review": len(counted)}
+    )
+    app.testing = False
+    with app.app_context():
+        assert todo.counts() == todo.counts() == {"review": 1}
+        client.post("/preferences/theme", data={"theme": "dark"})
+        assert todo.counts() == {"review": 2}
+
+
+def test_history_quick_filters(app, client):
+    from curatarr.services import audit
+
+    audit("would_delete", None, "Nobody watched it", "a")
+    audit(
+        "sonarr_season_search", None, "Alex finished S01E01", "b", state="FAILED_FINAL"
+    )
+    db.session.commit()
+
+    def listed(show):
+        page = client.get(f"/history?show={show}").text
+        return ["Nobody watched it" in page, "Alex finished S01E01" in page]
+
+    assert listed("") == [True, True]
+    assert listed("cleanup") == [True, False]
+    assert listed("downloads") == listed("failed") == [False, True]
+    assert ">Failed</td>" in client.get("/history?show=failed").text

@@ -6,7 +6,8 @@
 <div class="more-list mb-4">
   {{ row(url_for('main.search'), 'search', 'Search', 'Titles, and what was said in them') }}
   {% if is_admin %}
-  {{ row(url_for('main.history'), 'activity', 'Activity', 'Everything Curatarr has done') }}
+  {{ row(url_for('main.chapter_maintenance'), 'enhance', 'Care', 'Chapters, subtitles, skip markers and file checks') }}
+  {{ row(url_for('main.history'), 'activity', 'History', 'Everything Curatarr has done') }}
   {% endif %}
 </div>
 {% if is_admin %}<h2 class="section-title">Settings</h2>
@@ -16,7 +17,7 @@
   {{ row(url_for('main.rules', section='retention'), 'shield', 'Retention', 'Cleanup rules and dry run') }}
   {{ row(url_for('main.rules', section='household'), 'heart', 'Household choices', 'Requests, seasonal shelves, Leaving Soon, posters') }}
   {{ row(url_for('main.rules', section='automatic'), 'progress', 'Automatic', 'Fixes and Find Favorites Curatarr does by itself') }}
-  {{ row(url_for('main.chapter_settings'), 'enhance', 'Enhance', 'Chapters, subtitles, skip markers, dubs') }}
+  {{ row(url_for('main.chapter_settings'), 'enhance', 'Care', 'Chapters, subtitles, skip markers, dubs') }}
   {{ row(url_for('main.operations'), 'gauge', 'Operations', 'Health, jobs and metrics') }}
   {{ row(url_for('main.setup'), 'tools', 'Setup', 'First-run checklist') }}
 </div>{% endif %}

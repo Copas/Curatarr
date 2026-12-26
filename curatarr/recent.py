@@ -1,4 +1,4 @@
-"""Overview's Recently watched and Recently added lists.
+"""Home's Recently watched and Recently added lists.
 
 Recently watched is Jellyfin's own activity log: every time someone stops
 playing something, with the device. A box per person, each play a line, as
@@ -19,7 +19,7 @@ from .services import _as_datetime, account_names, client, episode_label
 
 WINDOW = timedelta(days=14)
 SHOWN = 10
-ADDED_SHOWN = 16  # Overview's poster reel
+ADDED_SHOWN = 16  # Home's poster reel
 # Opening something by mistake, or to check it plays, isn't watching it.
 SHORTEST_PLAY = timedelta(minutes=2)
 FRESH_FOR = timedelta(
