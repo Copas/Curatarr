@@ -4185,6 +4185,9 @@ class _Episode:
                 if h.get("type") == "Introduction" and not h.get("added")
             ]
             theirs[state.media_part_id] = intros
+        # The query wrote the job's changes so far; reading the pictures and
+        # the sound takes minutes, and nothing else could save meanwhile.
+        _save_before_slow_work()
         paired = [
             (other, theirs.get(part_id, []))
             for other, part_id in zip(others, self._season_parts, strict=True)
@@ -4323,6 +4326,7 @@ def _check_recap(ep: _Episode, fields) -> str:
 
         state.recap_source = unclear_source(state, ep.part)
     if found and curatarr_wrote(state, ep.info):
+        _save_before_slow_work()  # the file is rewritten next
         _add_recap_chapter(state, ep.part, ep.media, ep.info, found, fields)
     if found and found.source == "closing line" and previously is None:
         _recheck_siblings(state)
@@ -4557,6 +4561,7 @@ def _check_markers(ep: _Episode) -> str:
     if not getattr(ep, "redo_failed", False):
         state.intro_rule = INTRO_RULE
     state.markers_hidden = hidden or None
+    _save_before_slow_work()  # Jellyfin is asked next
     try:
         recap = _settle_recap_guesses(ep)
     except IntegrationError as exc:
@@ -5995,22 +6000,67 @@ def fix_default_audio(state) -> str:
 # --- Searching what was said ----------------------------------------------------
 
 
-def search_transcripts(query: str, limit: int = 10) -> list[dict]:
-    """Episodes and films whose transcript has the words, best match first."""
-    from .search import index
+INDEX_SECONDS = 20  # adding transcripts to the search, per worker cycle
+INDEX_EVERY = 300  # seconds between looks for new ones, once all are in
+SEARCH_ADDS = 25  # new transcripts a search adds itself, before looking
+_indexed = {"at": None}
 
+
+def _search_index():
+    from .search import TranscriptIndex
+
+    return TranscriptIndex(cache_dir() / "search.db")
+
+
+def _spoken():
+    """{transcript key: the file's ChapterState id}, for files still there."""
     rows = (
-        db.session.query(ChapterState.id, ChapterState.transcript_key)
+        db.session.query(ChapterState.transcript_key, ChapterState.id)
         .join(MediaPart, ChapterState.media_part_id == MediaPart.id)
         .filter(ChapterState.transcript_key.isnot(None), MediaPart.has_file.is_(True))
-        .all()
     )
-    index.refresh(rows, _transcript)
+    return {key: state_id for key, state_id in rows}
+
+
+def _transcript_stamp(key) -> str:
+    """Changes when a transcript is made again under the same name."""
+    try:
+        stat = (cache_dir() / "transcripts" / f"{key}.json").stat()
+    except OSError:
+        return "missing"
+    return f"{stat.st_mtime_ns}:{stat.st_size}"
+
+
+def index_transcripts(seconds=INDEX_SECONDS) -> int:
+    """Add new transcripts to the search (worker cycle); returns how many are
+    still to add."""
+    now = time.monotonic()
+    if _indexed["at"] is not None and now - _indexed["at"] < INDEX_EVERY:
+        return 0
+    keys = list(_spoken())
+    db.session.rollback()  # read the transcripts outside any transaction
+    left = _search_index().update(keys, _transcript, _transcript_stamp, seconds)
+    _indexed["at"] = None if left else time.monotonic()
+    return left
+
+
+def transcripts_to_index() -> int:
+    """Transcripts a search can't find anything in yet."""
+    return len(_search_index().missing(_spoken()))
+
+
+def search_transcripts(query: str, limit: int = 10) -> list[dict]:
+    """Episodes and films whose transcript has the words, best match first."""
+    spoken = _spoken()
+    index = _search_index()
+    waiting = index.missing(spoken)
+    if 0 < len(waiting) <= SEARCH_ADDS:  # more than a few: left to the worker
+        index.update(spoken, _transcript, _transcript_stamp)
     results = []
     from .search import highlight
 
-    for hit in index.search(query, limit):
-        state = db.session.get(ChapterState, hit["key"])
+    for hit in index.search(query, _transcript, limit, among=spoken):
+        state = db.session.get(ChapterState, spoken[hit["key"]])
         if state is None or state.part is None:
             continue
         part, media = state.part, state.part.media

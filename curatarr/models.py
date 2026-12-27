@@ -391,11 +391,13 @@ class LifecycleEvent(db.Model, Timed):
     event_type = db.Column(db.String(40), nullable=False)
     occurred_at = db.Column(db.DateTime(timezone=True), nullable=False)
     received_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
-    media_identity_id = db.Column(db.String(36), db.ForeignKey("media_identities.id"))
+    media_identity_id = db.Column(
+        db.String(36), db.ForeignKey("media_identities.id"), index=True
+    )
     jellyfin_user_id = db.Column(db.String(100))
     payload_hash = db.Column(db.String(64), nullable=False)
     normalized_json = db.Column(db.JSON, nullable=False)
-    processed_at = db.Column(db.DateTime(timezone=True))
+    processed_at = db.Column(db.DateTime(timezone=True), index=True)
 
 
 class LifecycleAction(db.Model, Timed):
@@ -403,10 +405,16 @@ class LifecycleAction(db.Model, Timed):
     id = db.Column(db.String(36), primary_key=True, default=uuid)
     idempotency_key = db.Column(db.String(255), unique=True, nullable=False)
     action_type = db.Column(db.String(50), nullable=False)
-    state = db.Column(db.String(30), default="PENDING", nullable=False)
-    media_identity_id = db.Column(db.String(36), db.ForeignKey("media_identities.id"))
-    candidate_id = db.Column(db.String(36), db.ForeignKey("purge_candidates.id"))
-    event_id = db.Column(db.String(36), db.ForeignKey("lifecycle_events.id"))
+    state = db.Column(db.String(30), default="PENDING", nullable=False, index=True)
+    media_identity_id = db.Column(
+        db.String(36), db.ForeignKey("media_identities.id"), index=True
+    )
+    candidate_id = db.Column(
+        db.String(36), db.ForeignKey("purge_candidates.id"), index=True
+    )
+    event_id = db.Column(
+        db.String(36), db.ForeignKey("lifecycle_events.id"), index=True
+    )
     reason_text = db.Column(db.Text, nullable=False)
     payload_json = db.Column(db.JSON, default=dict, nullable=False)
     attempts = db.Column(db.Integer, default=0, nullable=False)
@@ -414,6 +422,9 @@ class LifecycleAction(db.Model, Timed):
     started_at = db.Column(db.DateTime(timezone=True))
     completed_at = db.Column(db.DateTime(timezone=True))
     last_error = db.Column(db.Text)
+
+
+Index("ix_lifecycle_actions_created_at", LifecycleAction.created_at)
 
 
 class WatchStateSnapshot(db.Model, Timed):
@@ -469,10 +480,12 @@ class ChapterState(db.Model, Timed):
     attempts = db.Column(db.Integer, default=0, nullable=False)
     next_attempt_at = db.Column(db.DateTime(timezone=True))
     written_fingerprint = db.Column(db.String(64))
-    written_chapters_json = db.Column(db.JSON)
+    # Large, and only wanted for one file at a time: read when asked for, not
+    # with every row (the previews are most of the database's size).
+    written_chapters_json = db.deferred(db.Column(db.JSON))
     # Chapters that were in the file before Curatarr replaced them, as XML.
-    original_chapters_xml = db.Column(db.Text)
-    last_preview_json = db.Column(db.JSON)
+    original_chapters_xml = db.deferred(db.Column(db.Text))
+    last_preview_json = db.deferred(db.Column(db.JSON))
     # Generated English subtitles (a .en.Curatarr.srt beside the video). The
     # file is Curatarr's only while its contents still hash to the fingerprint.
     subtitle_status = db.Column(db.String(30))

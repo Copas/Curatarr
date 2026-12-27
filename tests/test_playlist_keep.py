@@ -85,3 +85,20 @@ def test_the_title_page_says_it_is_kept(app, client):
     page = client.get(f"/titles/{film.id}").text
     assert "In a playlist: kept from automatic cleanup" in page
     assert "Sam&#39;s watchlist" in page or "Sam's watchlist" in page
+
+
+def test_a_private_playlists_owner_is_asked_first_next_time(app, monkeypatch):
+    show, _parts = _show("Tasks", [(1, 1, True)])
+    jellyfin, asked = Jellyfin(show.jellyfin_id), []
+    read = jellyfin.playlist_items
+    jellyfin.playlist_items = lambda playlist, user: (
+        asked.append((playlist, user)) or read(playlist, user)
+    )
+    monkeypatch.setattr("curatarr.services.client", lambda _kind: jellyfin)
+    set_setting("picks", {"u1": {"playlist": "picks"}})
+    playlist_keep.sweep(now=NOW)
+    assert asked == [("watch", "u1"), ("watch", "u2")]
+    asked.clear()
+    playlist_keep.sweep(now=NOW + timedelta(hours=1))
+    assert asked == [("watch", "u2")]
+    assert list(playlist_keep.kept()) == [show.id]

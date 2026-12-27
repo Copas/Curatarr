@@ -53,6 +53,7 @@ from .enrichment import (
     smart_chapters_blocked,
     state_for,
     transcripts_searchable,
+    transcripts_to_index,
     undo_marker,
 )
 from .integrations import IntegrationError
@@ -1028,6 +1029,7 @@ def search_said():
     return render_template(
         "search_said.html",
         results=search_transcripts(query, 15) if query else [],
+        to_index=transcripts_to_index() if query else 0,
         titles_found=request.args.get("titles", "0") not in ("", "0"),
     )
 
@@ -1040,6 +1042,7 @@ def transcript_search():
         "transcript_search.html",
         query=query,
         results=search_transcripts(query, 25) if query else [],
+        to_index=transcripts_to_index() if query else 0,
         searchable=transcripts_searchable(),
     )
 

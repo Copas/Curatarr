@@ -310,6 +310,7 @@ def sweep(now=None, fetch=_fetch) -> int:
                 + (" or without lettering." if kind != "Primary" else "."),
                 f"poster-language:{key}:{now.date().isoformat()}",
             )
+            db.session.commit()  # the next titles' pictures are fetched next
     else:
         state["finished_at"] = now.isoformat()
     state["kept"], state["waiting"] = kept, waiting

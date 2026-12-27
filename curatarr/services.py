@@ -214,17 +214,32 @@ def _match_media(library, media_type, item):
     return media
 
 
-def _upsert_part(media, kind, season, episode, item):
-    part = (
-        db.session.query(MediaPart)
-        .filter_by(
-            media_identity_id=media.id,
-            kind=kind,
-            season_number=season,
-            episode_number=episode,
+def _episodes_of(media) -> dict:
+    """A show's episodes by season and number, read once: looked up one by
+    one, a large library's took most of the hourly sync."""
+    return {
+        (part.season_number, part.episode_number): part
+        for part in db.session.query(MediaPart).filter_by(
+            media_identity_id=media.id, kind="episode"
         )
-        .first()
-    )
+    }
+
+
+def _upsert_part(media, kind, season, episode, item, known=None):
+    """``known``: the show's episodes (_episodes_of), added to."""
+    if known is not None:
+        part = known.get((season, episode))
+    else:
+        part = (
+            db.session.query(MediaPart)
+            .filter_by(
+                media_identity_id=media.id,
+                kind=kind,
+                season_number=season,
+                episode_number=episode,
+            )
+            .first()
+        )
     if not part:
         part = MediaPart(
             media_identity_id=media.id,
@@ -233,6 +248,8 @@ def _upsert_part(media, kind, season, episode, item):
             episode_number=episode,
         )
         db.session.add(part)
+        if known is not None:
+            known[(season, episode)] = part
     part.jellyfin_id = str(item.get("Id")) if item.get("Id") else part.jellyfin_id
     has_file = bool(item.get("HasFile", part.has_file))
     # Sonarr/Radarr report when each file was added; that is the acquisition
@@ -247,7 +264,8 @@ def _upsert_part(media, kind, season, episode, item):
     size = item.get("Size")
     if size is not None:
         part.size_bytes = size if type(size) is int and size >= 0 else 0
-    db.session.flush()
+    if known is None:
+        db.session.flush()
     return part
 
 
@@ -271,6 +289,7 @@ def _sync_series(media, match, sonarr, curation, from_lists):
     media.series_type = match.get("seriesType")
     curation.remember_tags(media, match)
     from_lists.observe(media, match)
+    known = _episodes_of(media)
     for episode in episodes:
         file_entry = episode_files.get(episode.get("episodeFileId"))
         part = _upsert_part(
@@ -282,6 +301,7 @@ def _sync_series(media, match, sonarr, curation, from_lists):
                 "HasFile": episode.get("hasFile", False),
                 "AddedAt": (file_entry or {}).get("dateAdded"),
             },
+            known,
         )
         part.sonarr_episode_id = episode.get("id")
         part.arr_file_id = episode.get("episodeFileId") or None
@@ -502,22 +522,32 @@ def discover():
             offset += len(entries)
             if not entries or offset >= page.get("TotalRecordCount", offset):
                 break
-        for count, item in enumerate(observed_episodes, 1):
+        by_show = {}
+        for item in observed_episodes:
+            by_show.setdefault(str(item.get("SeriesId")), []).append(item)
+        waiting = 0
+        for show_id, items in by_show.items():
             media = (
                 db.session.query(MediaIdentity)
-                .filter_by(library_id=library.id, jellyfin_id=str(item.get("SeriesId")))
+                .filter_by(library_id=library.id, jellyfin_id=show_id)
                 .first()
             )
-            if media:
+            if not media:
+                continue
+            known = _episodes_of(media)
+            for item in items:
                 _upsert_part(
                     media,
                     "episode",
                     item.get("ParentIndexNumber"),
                     item.get("IndexNumber"),
                     item,
+                    known,
                 )
-            if count % 200 == 0:
+            waiting += len(items)
+            if waiting >= 200:
                 db.session.commit()  # thousands of episodes: in short batches
+                waiting = 0
         library.last_scanned_at = utcnow()
         db.session.commit()
     seen |= _discover_sonarr_only(sonarr_series, sonarr, curation, from_lists)
@@ -1263,6 +1293,48 @@ def process_pending_events(limit=100):
     return processed
 
 
+def _titles_and_episodes():
+    """({Jellyfin id: title id}, {(title id, Jellyfin id): episode id},
+    {(title id, season, number): episode id})."""
+    titles, by_item, by_number = {}, {}, {}
+    for media_id, jellyfin_id in db.session.query(
+        MediaIdentity.id, MediaIdentity.jellyfin_id
+    ).filter(MediaIdentity.jellyfin_id.isnot(None)):
+        titles.setdefault(jellyfin_id, media_id)
+    for part_id, media_id, kind, jellyfin_id, season, number in db.session.query(
+        MediaPart.id,
+        MediaPart.media_identity_id,
+        MediaPart.kind,
+        MediaPart.jellyfin_id,
+        MediaPart.season_number,
+        MediaPart.episode_number,
+    ):
+        if jellyfin_id:
+            by_item.setdefault((media_id, jellyfin_id), part_id)
+        if kind == "episode":
+            by_number.setdefault((media_id, season, number), part_id)
+    return titles, by_item, by_number
+
+
+def _watched_by(user_id):
+    """({title id: (favourite, last played)}, {ids of episodes played})."""
+    states = {
+        media_id: (favorite, last)
+        for media_id, favorite, last in db.session.query(
+            UserMediaState.media_identity_id,
+            UserMediaState.favorite,
+            UserMediaState.last_played_at,
+        ).filter_by(jellyfin_user_id=user_id)
+    }
+    played = {
+        part_id
+        for (part_id,) in db.session.query(EpisodeUserState.media_part_id).filter_by(
+            jellyfin_user_id=user_id, played=True
+        )
+    }
+    return states, played
+
+
 def reconcile_user_state():
     """Repair missed playback and favorite changes from Jellyfin user data."""
     jellyfin = client("jellyfin")
@@ -1277,49 +1349,44 @@ def reconcile_user_state():
         setting("jellyfin_user_names", {})
         | {str(user["Id"]): str(user.get("Name") or user["Id"]) for user in users},
     )
+    # Read together: asked for each item of each account, they were hundreds
+    # of thousands of lookups an hour.
+    titles, by_item, by_number = _titles_and_episodes()
+    libraries = [
+        library_id
+        for (library_id,) in db.session.query(Library.jellyfin_library_id).filter_by(
+            enabled=True
+        )
+    ]
     for user in users:
         user_id = str(user["Id"])
-        for library in db.session.query(Library).filter_by(enabled=True).all():
+        for library_id in libraries:
             offset = 0
             while True:
-                page = jellyfin.user_items(
-                    user_id, library.jellyfin_library_id, offset, 100
-                )
+                page = jellyfin.user_items(user_id, library_id, offset, 100)
                 rows = page.get("Items", [])
+                # As they are now: a webhook may have recorded a play since.
+                states, played = _watched_by(user_id)
                 for item in rows:
                     item_id = str(item.get("Id"))
                     kind = item.get("Type")
-                    media = (
-                        db.session.query(MediaIdentity)
-                        .filter_by(jellyfin_id=item_id)
-                        .first()
-                    )
-                    if not media and kind == "Episode":
-                        media = (
-                            db.session.query(MediaIdentity)
-                            .filter_by(jellyfin_id=str(item.get("SeriesId")))
-                            .first()
-                        )
-                    if not media:
+                    media_id = titles.get(item_id)
+                    if not media_id and kind == "Episode":
+                        media_id = titles.get(str(item.get("SeriesId")))
+                    if not media_id:
                         continue
                     user_data = item.get("UserData") or {}
                     count = user_data.get("PlayCount") or 0
-                    key = (media.id, user_id)
+                    key = (media_id, user_id)
                     if kind == "Movie":
                         plays[key] = count if type(count) is int else 0
                     elif kind == "Series":
                         plays.setdefault(key, 0)
                     elif kind == "Episode" and type(count) is int and count >= 2:
                         plays[key] = plays.get(key, 0) + 1
-                    state = (
-                        db.session.query(UserMediaState)
-                        .filter_by(media_identity_id=media.id, jellyfin_user_id=user_id)
-                        .first()
-                    )
+                    was_favorite, last_played = states.get(media_id, (False, None))
                     favorite = bool(user_data.get("IsFavorite", False))
-                    if kind in {"Series", "Movie"} and favorite != (
-                        state.favorite if state else False
-                    ):
+                    if kind in {"Series", "Movie"} and favorite != was_favorite:
                         ingest_event(
                             {
                                 "event_id": f"reconcile-favorite:{user_id}:{item_id}:{utcnow().isoformat()}",
@@ -1333,37 +1400,19 @@ def reconcile_user_state():
                         )
                         generated += 1
                     if kind == "Episode" and favorite:
-                        liked_episodes.setdefault((media.id, user_id), []).append(item)
+                        liked_episodes.setdefault(key, []).append(item)
                     last = _as_datetime(user_data.get("LastPlayedDate"))
-                    current = _as_datetime(state.last_played_at) if state else None
+                    current = _as_datetime(last_played)
                     new_completion = False
                     if kind == "Episode" and user_data.get("Played"):
-                        part = (
-                            db.session.query(MediaPart)
-                            .filter_by(media_identity_id=media.id, jellyfin_id=item_id)
-                            .first()
-                        )
-                        if not part:
-                            part = (
-                                db.session.query(MediaPart)
-                                .filter_by(
-                                    media_identity_id=media.id,
-                                    kind="episode",
-                                    season_number=item.get("ParentIndexNumber"),
-                                    episode_number=item.get("IndexNumber"),
-                                )
-                                .first()
+                        part_id = by_item.get((media_id, item_id)) or by_number.get(
+                            (
+                                media_id,
+                                item.get("ParentIndexNumber"),
+                                item.get("IndexNumber"),
                             )
-                        episode_state = (
-                            db.session.query(EpisodeUserState)
-                            .filter_by(media_part_id=part.id, jellyfin_user_id=user_id)
-                            .first()
-                            if part
-                            else None
                         )
-                        new_completion = bool(
-                            part and (not episode_state or not episode_state.played)
-                        )
+                        new_completion = bool(part_id and part_id not in played)
                     if new_completion or (last and (current is None or last > current)):
                         ingest_event(
                             {

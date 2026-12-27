@@ -17,7 +17,9 @@ from . import db
 from .integrations import IntegrationError
 from .models import MediaIdentity, utcnow
 
-KEY = "playlist_titles"  # {"titles": {media id: [playlist names]}, "at": iso}
+# {"titles": {media id: [playlist names]}, "readers": {playlist id: account id},
+# "at": iso}
+KEY = "playlist_titles"
 EVERY = timedelta(minutes=30)
 
 
@@ -42,15 +44,19 @@ def _ours() -> set[str]:
     }
 
 
-def _items(jellyfin, playlist_id, users):
+def _items(jellyfin, playlist_id, users, readers):
     """A playlist's items, read as the first account allowed to (a private
-    playlist is only readable as its owner); None when none could."""
-    for user in users:
+    playlist is only readable as its owner); None when none could.
+    ``readers`` remembers who could, to be asked first: every other account
+    asked before the owner is an error in Jellyfin's log and Curatarr's."""
+    known = readers.get(playlist_id)
+    for user in sorted(users, key=lambda u: u["Id"] != known):
         try:
             items = jellyfin.playlist_items(playlist_id, user["Id"])
         except IntegrationError:
             continue
         if items:
+            readers[playlist_id] = user["Id"]
             return items
     return None
 
@@ -73,11 +79,13 @@ def sweep(now=None) -> int:
     except IntegrationError:
         return len(state.get("titles") or {})
     ours = _ours()
+    before = state.get("readers") or {}
+    readers = {p["Id"]: before[p["Id"]] for p in playlists if p.get("Id") in before}
     names: dict[str, set] = {}  # jellyfin id of a film or show: playlist names
     for playlist in playlists:
         if _norm(playlist.get("Id")) in ours:
             continue
-        for item in _items(jellyfin, playlist["Id"], users) or []:
+        for item in _items(jellyfin, playlist["Id"], users, readers) or []:
             episode = item.get("Type") in ("Episode", "Season")
             target = _norm(item.get("SeriesId") if episode else item.get("Id"))
             if target:
@@ -93,7 +101,7 @@ def sweep(now=None) -> int:
             found = names.get(_norm(jellyfin_id))
             if found:
                 titles[media_id] = sorted(found)
-    set_setting(KEY, {"titles": titles, "at": now.isoformat()})
+    set_setting(KEY, {"titles": titles, "readers": readers, "at": now.isoformat()})
     db.session.commit()
     return len(titles)
 

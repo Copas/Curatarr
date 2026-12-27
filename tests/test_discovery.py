@@ -374,3 +374,60 @@ def test_a_show_removed_from_sonarr_is_no_longer_sonarrs(app, monkeypatch):
     db.session.refresh(media)
     assert media.sonarr_id is None and media.missing_since is None
     assert "matched to Sonarr" in _skip_reason(media)
+
+
+def test_a_longer_show_takes_no_more_lookups(app, monkeypatch):
+    """Each episode looked up by itself made the hourly sync take minutes."""
+    from sqlalchemy import event
+
+    from curatarr.models import MediaPart
+    from curatarr.services import discover, reconcile_user_state
+
+    class Jellyfin(FakeJellyfin):
+        episodes = 5
+
+        def rows(self):
+            show = {"Id": "show", "Name": "Tasks", "Type": "Series"}
+            return [show | {"ProviderIds": {"Tvdb": "77"}}] + [
+                {"Id": f"e{n}", "Type": "Episode", "SeriesId": "show"}
+                | {"ParentIndexNumber": 1, "IndexNumber": n, "UserData": {}}
+                for n in range(1, self.episodes + 1)
+            ]
+
+        def libraries(self):
+            return [{"ItemId": "tv", "Name": "TV", "CollectionType": "tvshows"}]
+
+        def items(self, *_args):
+            return {"Items": self.rows(), "TotalRecordCount": len(self.rows())}
+
+        def users(self):
+            return [{"Id": "u1", "Name": "Alex"}]
+
+        def user_items(self, *_args):
+            return self.items()
+
+    jellyfin = Jellyfin()
+    monkeypatch.setattr("curatarr.services.client", lambda _kind: jellyfin)
+    monkeypatch.setattr("curatarr.services.configured", lambda _kind: False)
+    reads = []
+
+    def count(_c, _cursor, statement, *_rest):
+        if statement.startswith("SELECT"):
+            reads.append(statement)
+
+    def sync():
+        reads.clear()
+        discover()
+        reconcile_user_state()
+        return len(reads)
+
+    sync()
+    event.listen(db.engine, "before_cursor_execute", count)
+    try:
+        few = sync()
+        jellyfin.episodes = 90
+        sync()
+        assert db.session.query(MediaPart).count() == 90
+        assert sync() == few
+    finally:
+        event.remove(db.engine, "before_cursor_execute", count)

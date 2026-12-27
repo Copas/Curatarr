@@ -2145,8 +2145,6 @@ def test_identity_flags_follow_the_file_not_a_stale_identity(
 def test_search_what_was_said(app, client, media_env):
     import json
 
-    from curatarr import search
-
     files, _arr = media_env
     parts, _rows = _series_with_recaps(files)
     lines = [
@@ -2160,7 +2158,6 @@ def test_search_what_was_said(app, client, media_env):
     state = enrichment.state_for(parts[-1])
     state.transcript_key = "d" * 32
     db.session.commit()
-    search.index._checked = 0  # fresh index for the test
     results = client.get("/api/v1/transcripts/search?q=red stapler").get_json()[
         "results"
     ]
@@ -2175,6 +2172,46 @@ def test_search_what_was_said(app, client, media_env):
     )
     page = client.get("/transcripts?q=red+stapler").get_data(as_text=True)
     assert "Has anyone seen my <mark>red</mark> <mark>stapler</mark>?" in page
+
+
+def test_a_search_says_when_transcripts_are_still_being_added(
+    app, client, media_env, monkeypatch
+):
+    import json
+
+    files, _arr = media_env
+    parts, _rows = _series_with_recaps(files)
+    folder = enrichment.cache_dir() / "transcripts"
+    folder.mkdir(exist_ok=True)
+    line = {"start": 1.0, "end": 2.0, "text": "Mind the flying skillets!"}
+    (folder / f"{'e' * 32}.json").write_text(json.dumps({"segments": [line]}))
+    enrichment.state_for(parts[0]).transcript_key = "e" * 32
+    db.session.commit()
+    monkeypatch.setattr(enrichment, "SEARCH_ADDS", 0)  # many: left to the worker
+    waiting = enrichment.transcripts_to_index()
+    assert waiting >= 1
+    for page in ("/transcripts?q=skillets", "/search/said?q=skillets"):
+        text = client.get(page).get_data(as_text=True)
+        assert "still being added to the search" in text and "flying" not in text
+    monkeypatch.setitem(enrichment._indexed, "at", None)
+    assert enrichment.index_transcripts() == 0
+    assert enrichment.transcripts_to_index() == 0
+    text = client.get("/transcripts?q=skillets").get_data(as_text=True)
+    assert "flying <mark>skillets</mark>" in text and "still being added" not in text
+
+
+def test_listing_files_leaves_their_saved_previews_unread(app, media_env):
+    from sqlalchemy import inspect
+
+    _library, _media, part = _movie()
+    state = enrichment.state_for(part)
+    state.last_preview_json = {"chapters": ["x" * 1000]}
+    db.session.commit()
+    part_id = part.id
+    db.session.expunge_all()
+    row = db.session.query(ChapterState).filter_by(media_part_id=part_id).one()
+    assert "last_preview_json" in inspect(row).unloaded
+    assert row.last_preview_json == {"chapters": ["x" * 1000]}
 
 
 def test_old_transcripts_get_linked_so_search_finds_them(app, client, media_env):

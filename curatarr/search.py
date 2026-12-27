@@ -4,14 +4,23 @@
 windows of a few consecutive lines; an exact phrase match ranks first, then the
 share of the query's words said in that window. Only the best moment of each
 episode is returned.
+
+The words are kept in a small SQLite file of their own (full-text search),
+filled in by the worker. Held in memory, 10,000 transcripts took the web app
+9 GB, and the first search after a restart a minute and a half. The file only
+repeats what the transcripts say: deleted, it's made again.
 """
 
 import math
 import re
-import threading
+import sqlite3
 import time
-from collections.abc import Iterable
-from dataclasses import dataclass
+from array import array
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable
+from contextlib import closing
+from pathlib import Path
 
 WINDOW = 3  # consecutive transcript lines searched together
 # "Exact words" in straight or curly double quotes.
@@ -73,7 +82,7 @@ STOP = frozenset(
         "just",
     ]
 )
-REFRESH_SECONDS = 300
+BATCH = 50  # transcripts added per write, so a search never waits long
 
 
 def words(text: str) -> list[str]:
@@ -106,108 +115,241 @@ def _stem(word: str) -> str:
     return word
 
 
-@dataclass
-class Entry:
-    key: str  # whatever identifies the episode to the caller
-    lines: list  # transcript segments (start, end, text)
-    normalized: list[str]  # each window's text, lower-case words joined by spaces
-    transcript: str = ""  # the transcript it was loaded from
-    vocabulary: frozenset = frozenset()  # every word said in the episode
-
-
 def _windows(lines) -> list[str]:
     flat = [" ".join(words(s.text)) for s in lines]
     return [" ".join(flat[i : i + WINDOW]) for i in range(len(flat))]
 
 
-class TranscriptIndex:
-    """Transcripts held in memory, reloaded when new ones appear."""
+class Query:
+    """What was typed: text in quotes must be said exactly as written (whole
+    words, in order); the rest ranks by how much of it is said."""
 
-    def __init__(self):
-        self._entries: dict[str, Entry] = {}
-        self._lock = threading.Lock()
-        self._checked = 0.0
-
-    def refresh(self, sources: Iterable[tuple[str, str]], load) -> None:
-        """``sources`` are (episode key, transcript key); ``load(transcript key)``
-        returns its segments or None."""
-        with self._lock:
-            if time.monotonic() - self._checked < REFRESH_SECONDS and self._entries:
-                return
-            wanted = dict(sources)
-            for key in list(self._entries):
-                if key not in wanted:
-                    del self._entries[key]
-            for key, transcript in wanted.items():
-                entry = self._entries.get(key)
-                if entry is not None and entry.transcript == transcript:
-                    continue
-                lines = load(transcript)
-                if lines:
-                    normalized = _windows(lines)
-                    vocabulary = frozenset(
-                        stem(w) for window in normalized for w in window.split()
-                    )
-                    self._entries[key] = Entry(
-                        key, lines, normalized, transcript, vocabulary
-                    )
-            self._checked = time.monotonic()
-
-    def __len__(self):
-        return len(self._entries)
-
-    def search(self, query: str, limit: int = 10) -> list[dict]:
-        """Best moment per episode. Text in quotes must be said exactly as
-        written (whole words, in order); the rest ranks as usual."""
-        quoted = [" ".join(words(q)) for q in QUOTED.findall(query) if words(q)]
-        loose = QUOTED.sub(" ", query) if quoted else query
-        phrase = " ".join(words(query))
-        wanted = [stem(w) for w in words(loose) if w not in STOP] or [
-            stem(w) for w in words(loose)
+    def __init__(self, text: str):
+        self.quoted = [" ".join(words(q)) for q in QUOTED.findall(text) if words(q)]
+        loose = words(QUOTED.sub(" ", text) if self.quoted else text)
+        self.phrase = " ".join(words(text))
+        # Only "the", "and" and the like: worth finding as a phrase, not apart.
+        self.common = all(w in STOP for w in loose)
+        self.wanted = [stem(w) for w in loose if w not in STOP] or [
+            stem(w) for w in loose
         ]
-        if not wanted and not quoted:
+        self.need = max(1, math.ceil(MIN_SHARE * len(self.wanted)))
+
+    def best(self, lines) -> tuple[float, int] | None:
+        """(score, first line) of the best moment in one transcript."""
+        best = None
+        for index, window in enumerate(_windows(lines)):
+            padded = f" {window} "
+            if not all(f" {q} " in padded for q in self.quoted):
+                continue
+            if not self.wanted or f" {self.phrase} " in padded:
+                return 2.0, index
+            present = {stem(w) for w in window.split()}
+            share = sum(w in present for w in self.wanted) / len(self.wanted)
+            if share >= MIN_SHARE and (best is None or share > best[0]):
+                best = (share, index)
+        return best
+
+
+class TranscriptIndex:
+    """Which words are said where, in every transcript, in a file on disk."""
+
+    def __init__(self, path: Path | str):
+        self.path = Path(path)
+
+    def _open(self) -> sqlite3.Connection:
+        try:
+            return self._connect()
+        except sqlite3.OperationalError:
+            raise  # busy, or a full disk: nothing wrong with the file
+        except sqlite3.DatabaseError:
+            for suffix in ("", "-wal", "-shm"):  # damaged: made again
+                Path(f"{self.path}{suffix}").unlink(missing_ok=True)
+            return self._connect()
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.path, timeout=20)
+        try:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA synchronous=NORMAL")
+            # AUTOINCREMENT: a replaced transcript's words stay in the index
+            # under its old number, which must never be given to another.
+            db.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS transcripts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE,
+                    stamp TEXT NOT NULL,
+                    starts BLOB NOT NULL
+                );
+                CREATE VIRTUAL TABLE IF NOT EXISTS said USING fts5(
+                    words, stems, content='', tokenize="ascii tokenchars ''''"
+                );
+                CREATE VIRTUAL TABLE IF NOT EXISTS places
+                    USING fts5vocab(said, instance);
+                """
+            )
+        except BaseException:
+            db.close()
+            raise
+        return db
+
+    def missing(self, names: Iterable[str]) -> list[str]:
+        """The transcripts not in the index yet."""
+        with closing(self._open()) as db:
+            have = {name for (name,) in db.execute("SELECT name FROM transcripts")}
+        return [name for name in dict.fromkeys(names) if name not in have]
+
+    def update(
+        self,
+        names: Iterable[str],
+        load: Callable,
+        stamp: Callable[[str], str] = lambda _name: "",
+        seconds: float = math.inf,
+    ) -> int:
+        """Add transcripts that are new or were made again (another ``stamp``),
+        for up to ``seconds``, and forget those no longer there; returns how
+        many are left to add. ``load(name)`` returns its lines or None."""
+        until = time.monotonic() + seconds
+        names = list(dict.fromkeys(names))
+        with closing(self._open()) as db:
+            have = dict(db.execute("SELECT name, stamp FROM transcripts"))
+            gone = have.keys() - set(names)
+            with db:
+                db.executemany(
+                    "DELETE FROM transcripts WHERE name = ?", [(n,) for n in gone]
+                )
+            due = [(n, now) for n in names if have.get(n) != (now := stamp(n))]
+            done = 0
+            while done < len(due) and (done == 0 or time.monotonic() < until):
+                batch = [
+                    (name, now, load(name) or [])
+                    for name, now in due[done : done + BATCH]
+                ]
+                with db:  # read first, then one short write
+                    for name, now, lines in batch:
+                        self._add(db, name, now, lines)
+                done += len(batch)
+            self._tidy(db)
+        return len(due) - done
+
+    @staticmethod
+    def _add(db, name, stamp, lines):
+        starts, said = array("I"), []
+        for line in lines:
+            starts.append(len(said))
+            said += words(line.text)
+        db.execute("DELETE FROM transcripts WHERE name = ?", (name,))
+        number = db.execute(
+            "INSERT INTO transcripts (name, stamp, starts) VALUES (?, ?, ?)",
+            (name, stamp, starts.tobytes()),
+        ).lastrowid
+        db.execute(
+            "INSERT INTO said (rowid, words, stems) VALUES (?, ?, ?)",
+            (number, " ".join(said), " ".join(map(stem, said))),
+        )
+
+    @staticmethod
+    def _tidy(db):
+        """Start again once most of the words are from replaced transcripts."""
+        kept, added = db.execute(
+            "SELECT COUNT(*), COALESCE(MAX(id), 0) - COALESCE(MIN(id), 0) "
+            "FROM transcripts"
+        ).fetchone()
+        if added > 1000 and added > 3 * kept:
+            with db:
+                db.execute("INSERT INTO said (said) VALUES ('delete-all')")
+                db.execute("DELETE FROM transcripts")
+
+    def search(self, text: str, load: Callable, limit: int = 10, among=None):
+        """The best moment of each matching transcript, best first. ``among``
+        limits it to those names."""
+        query = Query(text)
+        if not query.wanted and not query.quoted:
             return []
-        quoted_stems = {stem(w) for q in quoted for w in q.split()}
-        hits = []
-        need = max(1, math.ceil(MIN_SHARE * len(wanted))) if wanted else 0
-        for entry in list(self._entries.values()):
-            # Skip episodes that never say enough of the words (most of them).
-            if not quoted_stems <= entry.vocabulary:
-                continue
-            if sum(w in entry.vocabulary for w in wanted) < need:
-                continue
-            best = None
-            for index, window in enumerate(entry.normalized):
-                padded = f" {window} "
-                if quoted and not all(f" {q} " in padded for q in quoted):
-                    continue
-                if (quoted and not wanted) or (phrase and f" {phrase} " in padded):
-                    score = 2.0
-                else:
-                    present = {stem(w) for w in window.split()}
-                    share = sum(w in present for w in wanted) / len(wanted)
-                    if share < MIN_SHARE:
-                        continue
-                    score = share
-                if best is None or score > best[0]:
-                    best = (score, index)
+        hits, tried = [], set()
+
+        def look(name):
+            tried.add(name)
+            if among is not None and name not in among:
+                return
+            lines = load(name)
+            best = query.best(lines) if lines else None
             if best:
                 score, index = best
-                around = entry.lines[max(index - 1, 0) : index + WINDOW + 1]
+                around = lines[max(index - 1, 0) : index + WINDOW + 1]
                 hits.append(
                     {
-                        "key": entry.key,
+                        "key": name,
                         "score": round(score, 2),
                         "exact": score >= 2.0,
-                        "at": entry.lines[index].start,
+                        "at": lines[index].start,
                         "lines": [s.text.strip() for s in around],
                     }
                 )
+
+        with closing(self._open()) as db:
+            exact = [query.phrase] if query.wanted else query.quoted
+            for name in self._saying(db, exact):
+                look(name)
+                if sum(h["exact"] for h in hits) >= limit:
+                    break
+            else:
+                if not query.common:
+                    # The likeliest first, so few transcripts are read.
+                    for name in self._close(db, query):
+                        if len(hits) >= limit:
+                            break
+                        if name not in tried:
+                            look(name)
         hits.sort(key=lambda h: -h["score"])
         return hits[:limit]
 
+    @staticmethod
+    def _saying(db, phrases) -> list[str]:
+        """Transcripts with every one of these phrases somewhere."""
+        match = " AND ".join(f'words : "{p}"' for p in phrases)
+        return [
+            name
+            for (name,) in db.execute(
+                "SELECT t.name FROM said JOIN transcripts t ON t.id = said.rowid "
+                "WHERE said MATCH ? ORDER BY said.rowid",
+                (match,),
+            )
+        ]
 
-index = TranscriptIndex()
+    def _close(self, db, query) -> list[str]:
+        """Transcripts saying enough of the words close together, those with
+        the most of them first."""
+        weights = Counter(query.wanted)
+        said = defaultdict(list)  # transcript number: [(place, word)]
+        for word in weights:
+            for number, place in db.execute(
+                "SELECT doc, offset FROM places WHERE term = ? AND col = 'stems'",
+                (word,),
+            ):
+                said[number].append((place, word))
+        allowed = set(self._saying(db, query.quoted)) if query.quoted else None
+        found = []
+        for number, places in said.items():
+            if sum(weights[w] for w in {w for _p, w in places}) < query.need:
+                continue
+            row = db.execute(
+                "SELECT name, starts FROM transcripts WHERE id = ?", (number,)
+            ).fetchone()
+            if row is None or (allowed is not None and row[0] not in allowed):
+                continue
+            starts = array("I")
+            starts.frombytes(row[1])
+            near = defaultdict(set)  # window's first line: the words in it
+            for place, word in places:
+                line = bisect_right(starts, place) - 1
+                for first in range(line - WINDOW + 1, line + 1):
+                    near[first].add(word)
+            most = max(sum(weights[w] for w in there) for there in near.values())
+            if most >= query.need:
+                found.append((-most, number, row[0]))
+        return [name for _most, _number, name in sorted(found)]
 
 
 def highlight(line: str, query: str):

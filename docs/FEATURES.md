@@ -302,7 +302,7 @@ The row shows where the request is: "Looking for a better copy…" with **Cancel
 
 ## Search what was said
 
-**Search** (the box in the header, or Library → Search) (and `GET /api/v1/transcripts/search?q=…`) finds an episode or film by a line or what's talked about in it, across every transcript Smart Chapters has made. An exact phrase ranks first, then short windows holding most of the words; each result shows the moment's lines and timestamp, linked to the episode. Words are matched by rough stem ("frying" finds "fry"). Put words in "quotes" for an exact phrase, said as written (whole words, in order). What was searched is highlighted in each result. Household accounts can use it too.
+**Search** (the box in the header, or Library → Search) (and `GET /api/v1/transcripts/search?q=…`) finds an episode or film by a line or what's talked about in it, across every transcript Smart Chapters has made. An exact phrase ranks first, then short windows holding most of the words; each result shows the moment's lines and timestamp, linked to the episode. Words are matched by rough stem ("frying" finds "fry"). Put words in "quotes" for an exact phrase, said as written (whole words, in order). What was searched is highlighted in each result. Household accounts can use it too. The words are kept in an index on disk (`chapters/search.db` in the data folder, about a tenth of the transcripts' size), which the worker fills in as transcripts are made; it can be deleted, and is then made again.
 
 ---
 

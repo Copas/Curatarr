@@ -5,6 +5,7 @@
 <p class="text-secondary">Find an episode or film by a line or what's talked about in it, from the transcripts Smart Chapters made ({{ searchable|commas }} so far).</p>
 <form class="d-flex gap-2 mb-4" method="get" role="search"><label class="visually-hidden" for="q">Words or a line</label><input class="form-control" id="q" name="q" value="{{ query }}" placeholder="e.g. the line about the stapler" autofocus><button class="btn btn-primary">Search</button></form>
 {% if query %}
+{% if to_index %}<p class="text-secondary small">{{ to_index|commas }} transcript{{ 's' if to_index != 1 }} {{ 'are' if to_index != 1 else 'is' }} still being added to the search, so some lines can't be found yet.</p>{% endif %}
 {% if results %}
 <ul class="list-unstyled">
 {% for r in results %}<li class="card p-3 mb-2">

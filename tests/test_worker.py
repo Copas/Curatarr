@@ -152,3 +152,32 @@ def test_worker_survives_a_locked_database(app, monkeypatch):
     result = app.test_cli_runner().invoke(args=["worker"])
     assert isinstance(result.exception, Stop)  # still looping after the error
     assert len(cycles) == 2
+
+
+def test_an_unexpected_error_does_not_stop_the_worker(app, monkeypatch):
+    """Stopping abandoned the chapter jobs it was running."""
+    cycles = []
+
+    def cycle():
+        cycles.append(1)
+        if len(cycles) == 1:
+            raise ValueError("a title without an id")
+        return "idle"
+
+    class Stop(Exception):
+        pass
+
+    def sleep(_seconds):
+        if len(cycles) >= 2:
+            raise Stop
+
+    monkeypatch.setattr("curatarr.commands.worker_cycle", cycle)
+    monkeypatch.setattr("curatarr.commands.time.sleep", sleep)
+    result = app.test_cli_runner().invoke(args=["worker"])
+    assert isinstance(result.exception, Stop)  # still looping after the error
+    assert len(cycles) == 2
+    assert setting("last_reconcile_error")["message"] == "a title without an id"
+    # Asked for one cycle, its error is the answer.
+    cycles.clear()
+    result = app.test_cli_runner().invoke(args=["worker", "--once"])
+    assert isinstance(result.exception, ValueError)

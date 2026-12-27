@@ -1,10 +1,11 @@
 """Operational commands for a single-node worker."""
 
 import time
+from contextlib import suppress
 
 import click
 from flask import current_app
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from . import db
 from .artwork import reconcile_artwork
@@ -292,6 +293,13 @@ def _dispatch_chapters():
     except Exception:
         db.session.rollback()
         current_app.logger.exception("Checking missing files failed")
+    try:
+        from .enrichment import index_transcripts
+
+        index_transcripts()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Adding transcripts to the search failed")
     try:
         from . import trivia
 
@@ -584,16 +592,29 @@ def register_commands(app):
                         RECONCILE_RETRY_SECONDS,
                         exc,
                     )
-                except OperationalError as exc:
-                    # SQLite has one writer; a long discovery transaction can
-                    # outlast the 30-second wait. Restarting the worker would
-                    # also abandon running chapter jobs, so try again shortly.
+                except Exception as exc:
+                    # Restarting the worker would abandon running chapter jobs
+                    # (hours of transcription, some of them), so try again
+                    # shortly. What came after the failed step waits too: a
+                    # deletion never runs on events that couldn't be read.
                     db.session.rollback()
-                    if once or "locked" not in str(exc):
+                    if once:
                         raise
-                    current_app.logger.warning(
-                        "Database busy; retrying the worker cycle in 15 seconds"
-                    )
+                    # SQLite has one writer; a long write can outlast the
+                    # 30-second wait.
+                    if isinstance(exc, OperationalError) and "locked" in str(exc):
+                        current_app.logger.warning(
+                            "Database busy; retrying the worker cycle in 15 seconds"
+                        )
+                    else:
+                        current_app.logger.exception(
+                            "The worker cycle failed; retrying in 15 seconds"
+                        )
+                        with suppress(SQLAlchemyError):  # shown with the sync's state
+                            set_setting(
+                                "last_reconcile_error",
+                                {"at": utcnow().isoformat(), "message": str(exc)[:300]},
+                            )
             if once:
                 break
             time.sleep(15)
