@@ -166,11 +166,11 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [File problems](docs/FEATURES.md#problems-burned-in-subtitles-and-broken-files) | Burned-in subtitles, files cut short or cut off, decoding errors, films that go quiet. | **On** (asks first) |
 | [The wrong show](docs/FEATURES.md#shows-that-are-another-show-with-the-same-name) | A namesake (a remake, a foreign show) filed under your series. | **On** (asks first) |
 | [Misfiled episodes](docs/FEATURES.md#episodes-filed-under-the-wrong-episode) | An episode Sonarr filed in another's slot is moved back, when what's said in it agrees with its download's name. | **On** (asks first) |
-| [Failed imports](docs/FEATURES.md#problems-burned-in-subtitles-and-broken-files) | Completed downloads stuck in Sonarr or Radarr can be blocklisted and retried from Problems. | **On** (manual action) |
+| [Failed imports](docs/FEATURES.md#problems-burned-in-subtitles-and-broken-files) | Completed downloads stuck in Sonarr or Radarr can be blocklisted and retried from To do. | **On** (manual action) |
 | [English dubs](docs/FEATURES.md#english-dubs) | Listens to films sold as English dubs: relabels wrong tracks, makes real English the default, replaces ones with none. | **On** (asks first) |
 | [No English to be found](docs/FEATURES.md#films-with-no-english-audio-that-cant-be-put-right) | A film an import list added with no English audio, and no English copy anywhere, is deleted through Radarr and kept off its lists. | Off |
 | [Wrong episodes](docs/FEATURES.md#recaps-previews-and-skip-markers) | Flags an episode whose dialogue fits another episode's summary. Experimental. | Off |
-| [Automatic fixes](docs/FEATURES.md#automatic-fixes) | The fixes above happen by themselves when Curatarr can be confident, each switchable. Until then, each problem waits on Problems with a button to fix it. | Off |
+| [Automatic fixes](docs/FEATURES.md#automatic-fixes) | The fixes above happen by themselves when Curatarr can be confident, each switchable. Until then, each problem waits on To do with a button to fix it. | Off |
 | [Replace checks first](docs/FEATURES.md#replace-checks-first) | A file is only deleted once a better copy is confirmed to exist. | Always |
 
 ### ✨ Every file nicer to watch
@@ -249,7 +249,7 @@ Quick start on Linux:
 ```bash
 git clone https://github.com/Copas/Curatarr.git curatarr-release
 cd curatarr-release
-git checkout v0.2.0
+git checkout v0.3.0
 sudo EXTRAS=chapters-gpu ./scripts/install.sh   # or leave EXTRAS out for library management only
 ```
 

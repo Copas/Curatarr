@@ -1,6 +1,6 @@
 # Generating artwork with AI
 
-Curatarr can make posters, wide tiles, backgrounds, logos and banners itself (**Library → Posters → Generate**), with your review before anything changes in Jellyfin. This page sets up the **worker** that makes them, and explains what each engine does, what leaves your computer, and what to do when something goes wrong. What the pages do is in [FEATURES.md](FEATURES.md#generate-with-ai).
+Curatarr can make posters, wide tiles, backgrounds, logos and banners itself (**Pictures → Make**), with your review before anything changes in Jellyfin. This page sets up the **worker** that makes them, and explains what each engine does, what leaves your computer, and what to do when something goes wrong. What the pages do is in [FEATURES.md](FEATURES.md#generate-with-ai).
 
 - [How it fits together](#how-it-fits-together)
 - [Setting up a worker](#setting-up-a-worker)
@@ -37,7 +37,7 @@ The worker is part of the Curatarr package (`curatarr-artwork-worker`). On the c
 
    On the Curatarr computer itself, the installed Curatarr already has it: use its `curatarr-artwork-worker`.
 
-2. **Add the worker** in Curatarr under **Library → Posters → Workers**. Curatarr shows one command, with the worker's token in it.
+2. **Add the worker** in Curatarr under **Pictures → Looks and engines → Workers**. Curatarr shows one command, with the worker's token in it.
 
 3. **Paste that command** into a terminal on the worker's computer. It saves the token (in `~/.config/curatarr-artwork-worker/`, readable only by you), finds Codex and ComfyUI (give `--comfyui /path/to/ComfyUI` if yours is somewhere unusual), and starts the worker as a systemd user service, now and whenever you sign in. It looks like:
 
@@ -94,7 +94,7 @@ Check each model's licence before use; FLUX.2 Klein's and InsightFace's model we
 - **Sizes.** FLUX.2 makes a poster at 1024 × 1536 and a wide tile or background at 1920 × 1088 (cropped to 1920 × 1080), a banner at 1728 × 320; SDXL a little under half that. Curatarr's own limits (`normalise`) apply when it goes on.
 - **Sets.** A job's poster is made first; its wide tile, background and banner are given that poster as a reference, so the cast and look match, in their own scenes (they aren't crops of it).
 - **Logos.** The image models can't make transparency, so a logo is made on plain black and the background is keyed out (soft edges, the black taken out of half-transparent pixels); if that leaves too much or too little, it's made again on white. Curatarr refuses a logo without real transparency.
-- **No logos from the film's own art.** A logo made from the original only comes back as the original, so jobs starting from the film's own art leave logos out; **Use the original logos** on the Posters page puts every title back on its own. Batches' *Remake pictures from the old prompts* remakes the rest, oldest first.
+- **No logos from the film's own art.** A logo made from the original only comes back as the original, so jobs starting from the film's own art leave logos out; **Use the original logos** on Pictures → Setup puts every title back on its own. Batches' *Remake pictures from the old prompts* remakes the rest, oldest first.
 - **From the film's own art (ChatGPT).** By default a picture is a new version of the title's own picture of that type, with your cast in place of the actors; the plot isn't sent, because a model illustrates whatever it's told (a film's dog, a minor scene). *Start from: A new scene from the story* (or a title without original art) uses the story for mood and setting only.
 - **Lettering.** The prompts ask for the title in the film's own style, made as part of the picture, never typed on. Image models still misspell sometimes: the worker reads the title back and makes it again (up to twice more) when it's wrong, keeping the best; the review shows what was read. With **Use each title's original art** on, the title's original art is given as a reference: Codex gets its original poster, logo and picture of the type it's making (for the feel and lettering); a local model gets its logo (for the lettering). It's read from beside the title's files when Jellyfin saves art there, else from Jellyfin (the picture from before any custom one).
 
@@ -110,7 +110,7 @@ Where a person's face is small in a photo (under a fifth of its width), the work
 
 ## Benchmarks
 
-**Posters → Benchmarks** asks each engine for the same made-up films and records, for every picture: the engine and its settings, the seed, the time, the graphics card's peak memory, the checks (title read back, stray text, likeness, identity mix, sharpness, shape) and your ratings. *Compare blind* shows two engines' pictures of the same scenario in random order; which was which is shown after you choose. **Set as default** makes an engine the one used for a picture type when a job leaves it to Curatarr.
+**Pictures → Looks and engines → Benchmarks** asks each engine for the same made-up films and records, for every picture: the engine and its settings, the seed, the time, the graphics card's peak memory, the checks (title read back, stray text, likeness, identity mix, sharpness, shape) and your ratings. *Compare blind* shows two engines' pictures of the same scenario in random order; which was which is shown after you choose. **Set as default** makes an engine the one used for a picture type when a job leaves it to Curatarr.
 
 Reference photos: the worker can make photos of two made-up people to benchmark with, so results can be shared:
 

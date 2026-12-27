@@ -1,9 +1,10 @@
 # Curatarr Implementation Status
 
 ## Current Phase
-v0.2.0 released (2026-11-28); running live
+v0.3.0 released (2026-12-26); running live
 
 ## Completed
+- v0.3.0 (2026-12-26): release. Navigation in seven sections (NAV_SECTIONS), todo.py as one list, Library as one page, Pictures opens on the gallery, settings_index; title pages load outside answers late (late-part.js); search.py on SQLite FTS5 (chapters/search.db, enrichment.index_transcripts); discover and reconcile_user_state read in bulk; history indexes, deferred chapter JSON; worker survives unexpected errors; GALLERY random:<seed>; playback trouble names accounts.
 - v0.2.0 (2026-11-28): release. Since rc143: Gallery compare views and keyboard shortcuts, gallery copies made ahead (originals re-asked daily when Jellyfin has none), origin.sweep skips gone titles (origin_gone, retried daily), browse filters and endless scroll, ignored libraries, segment store without Intro Skipper, forced subtitles for partial dubs, playback_trouble, no-English films deleted outright; database held less (no_autoflush reads, SegmentStore commit before credit pictures, nested-savepoint state_for).
 - v0.2.0rc143 (2026-11-19): MediaIdentity.origin (origin.record/sweep); playlist_keep (in_playlist skips eligible()); CollapseBoxSetItems=false for titles_with_posters and unplayed_movies; poster_language RULE 2; MediaSegment store + /api/v1/jellyfin/segments (plugin 0.11.0.0 serves them).
 - v0.2.0rc142 (2026-11-18): recaps quote untranscribed episodes from subtitles (throttled), transcripts in the track's tagged language, RECAP_RULE 4; poster language matches Jellyfin's 1000x1426 crops and all offers; Picks playlists replaced entry by entry (Jellyfin 12.4); forms 16px on touch, no corrections on identifiers; remake_subtitles skips file-less episodes; INTRO_RULE 10 (RUN_ON_PLACES 15).
