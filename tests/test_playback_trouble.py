@@ -172,3 +172,28 @@ def test_the_audio_sweep_takes_a_queued_file_first_even_if_looked_at(app):
     )
     db.session.commit()
     assert [p.id for p in compat_audio._due(set(), set())] == [part.id]
+
+
+def test_it_says_who_gave_up_on_it(app, client):
+    from curatarr.services import set_setting
+
+    _movie()
+    set_setting("jellyfin_user_names", {"U-1": "Alex", "u2": "Sam"})
+    now = utcnow()
+    _try(now, 60)
+    _try(now + timedelta(hours=1), 60)
+    (trouble,) = playback_trouble.find(now + timedelta(hours=2))
+    assert "Alex gave up on it 2 times on" in client.get("/chapters/problems").text
+    # Listed before accounts were noted: the tries still say who.
+    details = dict(trouble.details)
+    assert details.pop("users") == ["u1"]
+    trouble.details = details
+    db.session.commit()
+    assert playback_trouble.rows()[0]["who"] == "Alex"
+    trouble.details = details | {"users": ["u1", "u2"]}
+    db.session.commit()
+    assert playback_trouble.rows()[0]["who"] == "Alex and Sam"
+    # An account that's gone: no name rather than its id.
+    trouble.details = details | {"users": ["gone"]}
+    db.session.commit()
+    assert "Given up on 2 times on" in client.get("/chapters/problems").text

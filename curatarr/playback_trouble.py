@@ -209,7 +209,7 @@ def find(now=None) -> list:
             ),
             found_at=now,
             last_try_at=pair[-1].started_at,
-            details=_diagnosis(recent),
+            details=_diagnosis(recent) | {"users": _accounts(recent)},
         )
         db.session.add(trouble)
         found.append(trouble)
@@ -273,8 +273,34 @@ def _label(part):
     return media.title
 
 
+def _accounts(tries) -> list[str]:
+    """The accounts that tried, in the order they did."""
+    return list(dict.fromkeys(t.user_id for t in tries if t.user_id))
+
+
+def _who(trouble, names) -> str:
+    """Who gave up on it, to ask what went wrong ("Alex and Sam"); empty
+    when that isn't known."""
+    users = trouble.details.get("users")
+    if users is None:  # found before accounts were noted: the tries say
+        users = _accounts(
+            db.session.query(PlaybackTry)
+            .filter_by(item_id=trouble.item_id, device=trouble.device)
+            .filter(PlaybackTry.started_at <= trouble.last_try_at)
+            .order_by(PlaybackTry.started_at)
+        )
+    known = [names[u] for u in users if names.get(u)]
+    return " and ".join(filter(None, [", ".join(known[:-1]), *known[-1:]]))
+
+
 def rows() -> list:
     """The open troubles for Problems, newest first."""
+    from .services import setting
+
+    names = {
+        bare(user_id): name
+        for user_id, name in (setting("jellyfin_user_names", {}) or {}).items()
+    }
     out = []
     for trouble in (
         db.session.query(PlaybackTrouble)
@@ -295,6 +321,7 @@ def rows() -> list:
                 "label": _label(part) or trouble.details.get("name") or trouble.item_id,
                 "last_try_at": trouble.last_try_at,
                 **trouble.details,
+                "who": _who(trouble, names),
             }
         )
     return out
