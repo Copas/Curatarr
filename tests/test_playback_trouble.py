@@ -183,7 +183,7 @@ def test_it_says_who_gave_up_on_it(app, client):
     _try(now, 60)
     _try(now + timedelta(hours=1), 60)
     (trouble,) = playback_trouble.find(now + timedelta(hours=2))
-    assert "Alex gave up on it 2 times on" in client.get("/chapters/problems").text
+    assert "Alex stopped it early 2 times on" in client.get("/chapters/problems").text
     # Listed before accounts were noted: the tries still say who.
     details = dict(trouble.details)
     assert details.pop("users") == ["u1"]
@@ -196,4 +196,57 @@ def test_it_says_who_gave_up_on_it(app, client):
     # An account that's gone: no name rather than its id.
     trouble.details = details | {"users": ["gone"]}
     db.session.commit()
-    assert "Given up on 2 times on" in client.get("/chapters/problems").text
+    assert "Stopped early 2 times on" in client.get("/chapters/problems").text
+
+
+def _web_try(start, seconds, method="DirectPlay", reasons=None):
+    session = _session(seconds, device="Chrome", audio="aac", method=method)
+    session["Client"] = "Jellyfin Web"
+    if reasons:
+        session["TranscodingInfo"] = {"TranscodeReasons": reasons}
+    playback_trouble.record([session], start)
+    playback_trouble.record([], start + timedelta(minutes=3))
+
+
+def test_a_file_sent_as_it_is_isnt_blamed_on_converting(app, client):
+    _movie()
+    now = utcnow()
+    _web_try(now, 201.9, reasons=["VideoCodecNotSupported"])
+    _web_try(now + timedelta(hours=1), 201.9)
+    (trouble,) = playback_trouble.find(now + timedelta(hours=2))
+    assert trouble.details["suspect"] == "video"
+    page = client.get("/chapters/problems").text
+    assert "at the same spot each time (3:21)" in page
+    assert "Curatarr saw no error" in page
+    assert "HEVC video, which a browser can only play on some computers" in page
+    assert page.count("got to 3:21, sent as it is") == 2
+    assert page.count("Jellyfin noted VideoCodecNotSupported") == 1
+    assert "converting it" not in page
+    # One listed by an earlier version is put right from its tries...
+    old = {
+        "tries": 2,
+        "furthest": 201.9,
+        "words": "Jellyfin converting it",
+        "users": [],
+    }
+    trouble.details = old
+    db.session.commit()
+    (row,) = playback_trouble.rows()
+    assert row["suspect"] == "video" and row["same_spot"]
+    # ...and still shows once they're gone.
+    db.session.query(PlaybackTry).delete()
+    db.session.commit()
+    (row,) = playback_trouble.rows()
+    assert row["each"] == [] and not row["same_spot"]
+    assert client.get("/chapters/problems").status_code == 200
+
+
+def test_a_converted_file_says_why_it_was_converted(app):
+    _movie()
+    now = utcnow()
+    _web_try(now, 60, "Transcode", ["ContainerNotSupported"])
+    _web_try(now + timedelta(hours=1), 100, "Transcode", ["ContainerNotSupported"])
+    (trouble,) = playback_trouble.find(now + timedelta(hours=2))
+    assert trouble.details["suspect"] == "conversion"
+    assert "(ContainerNotSupported)" in trouble.details["words"]
+    assert not playback_trouble.rows()[0]["same_spot"]

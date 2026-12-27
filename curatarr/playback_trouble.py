@@ -13,13 +13,14 @@ play, direct stream or transcode, and why) and the file's own formats.
 
 When the audio is one TVs may not play as it is (not AC3, E-AC3 or AAC) and
 TV-friendly audio is on, the file is given an AC3 track first in line.
-Everything else is listed on To do, with a note when several
+Everything else is listed on To do, as what was seen (nobody reported an
+error) and what could be behind it, with a note when several
 files with the same audio or video share the trouble, so a format nobody
 expected to be hard stands out. Someone trying a show and deciding against
 it looks the same: that's why only the audio is acted on, and Keep dismisses.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from flask import current_app
 from sqlalchemy import or_
@@ -41,6 +42,7 @@ WITHIN = timedelta(days=1)  # ...this close together
 KEEP_TRIES = timedelta(days=30)
 PATTERN = 3  # files sharing a format before it's called out
 EASY_AUDIO = {"ac3", "eac3", "aac"}
+SAME_SPOT = 2  # seconds: tries that stopped this close together, stopped at one place
 
 
 def bare(item_id) -> str:
@@ -138,24 +140,43 @@ def _early(try_) -> bool:
     return (try_.furthest or 0) < limit
 
 
+def _converted(try_) -> bool:
+    return try_.play_method == "Transcode"
+
+
+def _same_spot(each) -> bool:
+    """Whether every try stopped at one place, some way in."""
+    ends = [t["furthest"] for t in each]
+    return len(ends) > 1 and min(ends) >= 10 and max(ends) - min(ends) <= SAME_SPOT
+
+
 def _diagnosis(tries) -> dict:
     """What the tries say about why: how it was played, and what the file
     has that the device may not."""
     last = tries[-1]
     method = last.play_method or "unknown"
     reasons = sorted({r for t in tries for r in (t.transcode_reasons or [])})
+    # Jellyfin can name a reason to convert and then send the file as it is.
+    converted = sorted(
+        {r for t in tries if _converted(t) for r in (t.transcode_reasons or [])}
+    )
+    in_browser = "web" in (last.client or "").lower()
+    as_it_is = not _converted(last)
     audio = (last.audio_codec or "").lower()
     suspect = None
     if audio and audio not in EASY_AUDIO and "Audio" not in " ".join(reasons):
         # Sent as it is (or the video converted and the audio passed through).
         suspect = "audio"
-    elif reasons:  # converted while it played: video, bitrate or container
+    elif any(_converted(t) for t in tries):  # video, bitrate or container
         suspect = "conversion"
+    elif in_browser and as_it_is and (last.video_codec or "").lower() == "hevc":
+        suspect = "video"
     words = {
         "audio": f"{audio.upper()} audio sent to the device as it is",
         "conversion": "Jellyfin converting it while it plays"
-        + (f" ({', '.join(reasons)})" if reasons else ""),
-        None: "nothing in how it was played stands out",
+        + (f" ({', '.join(converted)})" if converted else ""),
+        "video": "HEVC video, which a browser can only play on some computers",
+        None: "",
     }[suspect]
     return {
         "device": last.device,
@@ -168,6 +189,15 @@ def _diagnosis(tries) -> dict:
         "furthest": max(t.furthest or 0 for t in tries),
         "suspect": suspect,
         "words": words,
+        "each": [
+            {
+                "at": t.started_at.isoformat(),
+                "method": t.play_method,
+                "reasons": t.transcode_reasons or [],
+                "furthest": t.furthest or 0,
+            }
+            for t in tries
+        ],
     }
 
 
@@ -278,6 +308,32 @@ def _accounts(tries) -> list[str]:
     return list(dict.fromkeys(t.user_id for t in tries if t.user_id))
 
 
+def _tries_of(trouble) -> list:
+    """The tries a trouble was listed for, while they're kept."""
+    tries = (
+        db.session.query(PlaybackTry)
+        .filter_by(item_id=trouble.item_id, device=trouble.device)
+        .filter(
+            PlaybackTry.started_at <= trouble.last_try_at,
+            PlaybackTry.started_at >= trouble.last_try_at - WITHIN,
+        )
+        .order_by(PlaybackTry.started_at)
+    )
+    return [t for t in tries if _early(t)]
+
+
+def _details(trouble) -> dict:
+    """What the card says. A trouble listed before each try was noted (up to
+    0.3.0) is worked out again from its tries."""
+    details = dict(trouble.details)
+    if "each" not in details and (tries := _tries_of(trouble)):
+        details |= _diagnosis(tries)
+    each = [
+        t | {"at": datetime.fromisoformat(t["at"])} for t in details.get("each") or []
+    ]
+    return details | {"each": each, "same_spot": _same_spot(each)}
+
+
 def _who(trouble, names) -> str:
     """Who gave up on it, to ask what went wrong ("Alex and Sam"); empty
     when that isn't known."""
@@ -294,7 +350,7 @@ def _who(trouble, names) -> str:
 
 
 def rows() -> list:
-    """The open troubles for Problems, newest first."""
+    """The open troubles for To do, newest first."""
     from .services import setting
 
     names = {
@@ -320,7 +376,7 @@ def rows() -> list:
                 "part_id": part.id if part else None,
                 "label": _label(part) or trouble.details.get("name") or trouble.item_id,
                 "last_try_at": trouble.last_try_at,
-                **trouble.details,
+                **_details(trouble),
                 "who": _who(trouble, names),
             }
         )
@@ -372,5 +428,7 @@ def keep(trouble_id) -> None:
 def log_found(found) -> None:
     for trouble in found:
         current_app.logger.info(
-            "Playback trouble on %s: %s", trouble.device, trouble.details.get("words")
+            "Possible playback trouble on %s: %s",
+            trouble.device,
+            trouble.details.get("words") or "no likely cause",
         )

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Trouble playing says what was seen, not what's wrong.** To do said a file was "likely" failing, and could blame Jellyfin converting a file that was sent as it is, because it mixed up the tries. Now it says someone stopped early, that no error was seen, how each try went, whether they stopped at the same spot, and what could be behind it, HEVC video in a browser included.
+
 ## 0.3.0 (2026-12-26)
 
 0.2.0 could do a lot, spread over many pages. 0.3.0 makes it easy to find your way around, and much lighter to run.
