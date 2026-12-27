@@ -178,6 +178,22 @@ def test_curatarrs_own_intro_is_the_sound_most_of_the_season_shares():
     assert footage.own_intro(_heard(cued, 1200), episodes[1:3] + plain, 1200.0) is None
 
 
+def test_shared_credits_are_the_last_sound_most_of_the_season_shares():
+    song = _sounds(40, 500)
+    ends = []
+    for n in range(5):
+        sound = _sounds(360, 600 + n)
+        per = len(sound) / 360
+        at = round((300 + n) * per)  # the credits' song, near the end
+        sound[at : at + len(song)] = _noisy(song, n)[: len(sound) - at]
+        ends.append(_heard(sound, 360))
+    start, end = footage.shared_credits(ends[0], ends[1:])
+    assert abs(start - 300) <= 2 and abs(end - 340) <= 2
+    assert footage.shared_credits(ends[0], ends[1:3]) is None  # too few episodes
+    others = [_heard(_sounds(360, 700 + n), 360) for n in range(4)]
+    assert footage.shared_credits(ends[0], others) is None  # nothing shared
+
+
 def test_how_curatarrs_intro_compares_with_intro_skippers():
     assert intro_verdict({"ours": [37, 72], "theirs": [[34.4, 72.4]]}) == "agree"
     assert intro_verdict({"ours": [50, 132], "theirs": [[44.0, 123.1]]}) == "edges"

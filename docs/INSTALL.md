@@ -29,7 +29,7 @@ You need:
 
 - **Jellyfin**, and **Sonarr** and/or **Radarr** (at least one: Sonarr for TV, Radarr for films), reachable from the Curatarr machine, and an administrator login for each to create API keys.
 - A Jellyfin account with the **Administrator** permission to sign in to Curatarr.
-- Optional: Jellyfin's **Webhook** plugin (Dashboard → Plugins → Catalog) for instant playback updates, the **Intro Skipper** plugin if you want recap and preview skip buttons, and **Seerr** (or Jellyseerr/Overseerr) so requested titles are kept until whoever asked has watched them.
+- Optional: Jellyfin's **Webhook** plugin (Dashboard → Plugins → Catalog) for instant playback updates, the **Curatarr** plugin (from Curatarr's Settings) for skip buttons and more, and **Seerr** (or Jellyseerr/Overseerr) so requested titles are kept until whoever asked has watched them.
 
 Always install a **tagged release** (the newest is at the top of [CHANGELOG.md](../CHANGELOG.md), and in the commands below), not the `main` branch.
 

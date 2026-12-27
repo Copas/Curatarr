@@ -49,6 +49,11 @@ sound is where the other episodes' Intro Skipper intros are
 (TITLE_LETTERING). On 24 added intros checked by eye, this kept all 15 title
 sequences and refused 8 of the 9 story scenes (in the ninth, sunlit leaves
 read as lettering).
+
+Shared credits (shared_credits) go by the sound too: the last OWN_MIN seconds
+or more of an episode's final END_SECONDS that OWN_SHARE of the season has.
+They cover what the picture can't read, large titles over the show's pictures
+(credits.py); credits whose music changes every week are the picture's.
 """
 
 import hashlib
@@ -84,6 +89,8 @@ MIN_SIBLINGS = 3
 OWN_SHARE = 0.5  # of the season, typically, has Curatarr's own intro's sound
 OWN_MIN = 15  # seconds; bumpers and stings are shorter
 OWN_BRIDGE = 6  # seconds not shared allowed inside it
+END_SIBLINGS = 6  # other episodes compared for the credits
+END_SECONDS = 360  # the end of an episode looked at for shared credits
 TITLE_PICTURES = 0.1  # of the other episodes show the same pictures there…
 TITLE_IN_INTROS = 0.7  # …or have its sound inside their Intro Skipper intro…
 TITLE_LETTERING = 3  # …or seconds of it show lettering: it's a title sequence
@@ -170,6 +177,61 @@ def fingerprint(path: str, duration: float, cache: Path) -> Print:
     return Print(
         hashes, flat, sound if len(sound) else None, dark_and_plain(thumbnails)
     )
+
+
+def end_fingerprint(path: str, duration: float, cache: Path) -> Print:
+    """The sound of a file's last END_SECONDS, made once and kept in ``cache``
+    (a Print with no pictures)."""
+    import numpy as np
+
+    key = hashlib.sha256(f"end|{path}|{round(duration, 1)}".encode()).hexdigest()[:32]
+    target = cache / f"{key}.npz"
+    seconds = min(END_SECONDS, duration)
+    try:
+        sound = np.load(target)["sound"]
+    except (OSError, ValueError, KeyError):
+        with tempfile.TemporaryDirectory(prefix="curatarr-print-") as folder:
+            out = os.path.join(folder, "s.fp")
+            result = throttle.run(
+                [required_tool("ffmpeg"), "-v", "error", "-nostdin", "-y",
+                 "-ss", f"{duration - seconds:.3f}", "-i", path, "-map", "0:a:0",
+                 "-ac", "1", "-ar", "11025", "-f", "chromaprint",
+                 "-fp_format", "raw", out],
+                timeout=900,
+            )  # fmt: skip
+            if result.returncode != 0:
+                raise MediaToolError(
+                    f"Fingerprinting failed: {result.stderr.strip()[-200:]}"
+                )
+            sound = np.fromfile(out, dtype="<u4")
+        cache.mkdir(parents=True, exist_ok=True)
+        partial = target.with_suffix(".partial.npz")
+        np.savez(partial, sound=sound)
+        os.replace(partial, target)
+    blank = np.zeros(int(seconds), np.uint64)
+    return Print(blank, blank == 0, sound if len(sound) else None)
+
+
+def shared_credits(here: Print, others: list) -> tuple[int, int] | None:
+    """The last stretch of end_fingerprint seconds whose sound the season
+    shares, or None."""
+    import numpy as np
+
+    if len(others) < MIN_SIBLINGS or here.sound is None:
+        return None
+    seconds = range(len(here.hashes))
+    shared = np.zeros(len(seconds))
+    for other in others:
+        for i in _sound_seconds(here, other, seconds):
+            if i < len(shared):
+                shared[i] += 1
+    shared /= len(others)
+    found = [
+        (a, b)
+        for a, b in blocks(shared, OWN_BRIDGE, OWN_MIN)
+        if float(np.median(shared[a:b])) >= OWN_SHARE
+    ]
+    return found[-1] if found else None
 
 
 def dark_and_plain(thumbnails):

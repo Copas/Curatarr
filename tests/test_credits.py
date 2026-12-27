@@ -75,6 +75,7 @@ def test_runs_of_black_are_measured():
 def test_the_earlier_start_wins(monkeypatch):
     monkeypatch.setattr(credits, "snapped", lambda _path, t: (t - 2, "black"))
     monkeypatch.setattr(credits, "lettering_start", lambda _path, _d: 2400.0)
+    monkeypatch.setattr(credits, "starts_later", lambda *_a: False)
     found = credits.credits_start("file", 2500.0, guess=2410.0)
     assert found.start == 2398.0 and "lettering" in found.how
     found = credits.credits_start("file", 2500.0, guess=2390.0)
@@ -96,12 +97,13 @@ class FakePlugin:
         self.restored.append(segment_id)
 
 
-def _ep(duration=2600.0, rule=None, speech=()):
+def _ep(duration=2600.0, rule=None, speech=(), heard=None):
     return SimpleNamespace(
         info=SimpleNamespace(duration=duration, path="file"),
         state=SimpleNamespace(id="state", credits_rule=rule),
         span=lambda a, b: [s for s in speech if a <= s.start < b],
         others=list,
+        shared_credits=lambda: heard,
     )
 
 
@@ -651,3 +653,88 @@ def test_credits_stop_before_a_scene_after_them(monkeypatch):
     assert hidden[0]["new_end"] == 2562.0 and "scene after" in hidden[0]["reason"]
     # no scene: Intro Skipper's marker is left as it is
     assert _place_credits(_ep(), FakePlugin(), "item", [segment], []) is None
+
+
+def _card(level=230, ground=0):
+    pic = np.full((credits.TEXT_H, credits.TEXT_W), ground, np.uint8)
+    for row in range(130, 136):
+        pic[row, 190:290:4] = level
+    return pic
+
+
+def test_faint_lettering_counts_only_on_black():
+    assert credits.credit_score(_card(level=100)) == credits.TEXT
+    assert credits.credit_score(_card(level=100, ground=40)) < credits.TEXT
+
+
+def test_long_credits_on_black_join_across_bright_logos():
+    start, duration = 1000.0, 1180.0
+    # credits on black, 15 s of logos (one on white), then the dubbing credits
+    scores = [0] * 60 + [900] * 60 + [0] * 15 + [900] * 45
+    bright = [80.0] * 60 + [3.0] * 60 + [200.0] * 15 + [3.0] * 45
+    black = [False] * 60 + [True] * 60 + [False] * 15 + [True] * 45
+    assert credits.last_run(scores, start, duration, bright) == start + 135
+    assert credits.last_run(scores, start, duration, bright, black) == start + 60
+    # lettering over a scene before them isn't the credits
+    scene = [False] * 180
+    assert credits.last_run(scores, start, duration, bright, scene) == start + 135
+
+
+def test_credits_run_to_where_the_picture_ends(monkeypatch):
+    # The file's sound runs 90 seconds past its picture.
+    pics = np.stack([np.full_like(_card(), 80)] * 200 + [_card()] * 70)
+    monkeypatch.setattr(credits, "frames", lambda *_a: pics)
+    assert credits.lettering_start("file", 1360.0) == 1200.0
+
+
+def _reel(monkeypatch, pic_at):
+    monkeypatch.setattr(credits, "snapped", lambda _path, t: (t, "black"))
+    monkeypatch.setattr(credits, "lettering_start", lambda _path, _d: 2425.0)
+    monkeypatch.setattr(
+        credits,
+        "frames",
+        lambda _p, start, seconds, *_a: np.stack(
+            [pic_at(start + i) for i in range(int(seconds))]
+        ),
+    )
+    return credits.credits_start("file", 2550.0, guess=2400.0).start
+
+
+def test_a_start_under_the_last_scene_moves_to_the_lettering(monkeypatch):
+    """The credits' music began under a silent last scene, and Skip Credits
+    skipped it."""
+    scene = np.full_like(_card(), 40)
+    assert _reel(monkeypatch, lambda t: _card() if t >= 2425 else scene) == 2425.0
+    # names over the last scene: the credits have started
+    named = _card(ground=40)
+    named[:, 100:300:4] = 230
+    assert _reel(monkeypatch, lambda t: _card() if t >= 2425 else named) == 2400.0
+    # lettering that doesn't start on black: not sure enough
+    assert _reel(monkeypatch, lambda t: named if t >= 2425 else scene) == 2400.0
+
+
+def test_credits_only_the_seasons_sound_shows_are_added(monkeypatch):
+    monkeypatch.setattr(credits, "snapped", lambda _path, t: (t - 1, "black"))
+    monkeypatch.setattr(credits, "credits_start", lambda _p, _d, _g: None)
+    plugin, hidden = FakePlugin(), []
+    ep = _ep(heard=(2541.0, 2598.0))
+    assert _place_credits(ep, plugin, "item", [], hidden) == "credits added"
+    assert plugin.added == [("Credits", 2540.0, 2600.0)]
+    assert "season's credits share" in hidden[0]["reason"]
+    # The sound stops long before the end: so do the credits.
+    plugin = FakePlugin()
+    ep = _ep(heard=(2441.0, 2530.0))
+    assert _place_credits(ep, plugin, "item", [], []) == "credits added"
+    assert plugin.added == [("Credits", 2440.0, 2530.0)]
+    # The picture read only their last part.
+    late = credits.Found(2570.0, "credit lettering")
+    monkeypatch.setattr(credits, "credits_start", lambda _p, _d, _g: late)
+    plugin = FakePlugin()
+    _place_credits(_ep(heard=(2541.0, 2598.0)), plugin, "item", [], [])
+    assert plugin.added == [("Credits", 2540.0, 2600.0)]
+    # Lettering that starts on black needs no second opinion.
+    sure = credits.Found(2570.0, "credit lettering", True)
+    monkeypatch.setattr(credits, "credits_start", lambda _p, _d, _g: sure)
+    plugin = FakePlugin()
+    _place_credits(_ep(heard=(2541.0, 2598.0)), plugin, "item", [], [])
+    assert plugin.added == [("Credits", 2570.0, 2600.0)]

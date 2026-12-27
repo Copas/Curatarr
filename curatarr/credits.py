@@ -20,8 +20,19 @@ dubbing credits) are one stretch when what's between them is a short spell
 of black: the logo breaks the lettering for longer than GAP, and the last
 part alone would start the skip a minute or more late.
 
+Logos in colour or on white (a studio's, a streaming service's) join them too
+when the part before is long and on black: those are the credits themselves,
+and no scene has that much lettering on black.
+
 A card of a name or two on black counts too, though its few small letters
 fall short of TEXT: a frame almost entirely black is no scene from the show.
+So does grey lettering on black, too faint for the usual test. The picture can
+stop well before the file does (a longer soundtrack); the credits then run to
+where the picture ends.
+
+Intro Skipper's start is too early when the credits' music begins under the
+last scene. When the lettering starts on black, some way after it, with none
+seen in between, the credits start with the lettering.
 
 Short end cards with no lettering (a logo, a title) aren't found; Intro
 Skipper's marker is then left as it is.
@@ -38,10 +49,15 @@ TAIL = 360.0  # seconds at the end looked at for lettering
 TEXT = 600  # stroke pixels in a frame with credit lettering
 CARD_TEXT = 100  # …or, on a frame that's black around it, this few (a name card)
 CARD_DARK = 12  # a black ground: nine pixels in ten at most this bright
+FAINT, FAINT_EDGE = 50, 25  # grey lettering on black: this bright, by this much
 GAP = 6  # seconds without, inside the credits (logo cards, a last shot)
 MIN_RUN = 10  # seconds of lettering, at least
 JOIN_GAP = 15  # parts of the credits this far apart are joined…
 JOIN_DARK = 16  # …when the seconds between are mostly this dark (mean brightness)
+LOGO_GAP = 25  # …or this far apart, whatever is between (logos), when the part
+LOGO_AFTER = 15  # before is at least this long and mostly on black
+LATER_MIN = 12.0  # lettering this long after Intro Skipper's start moves it later…
+LATER_MAX = 60.0  # …up to this long
 SPAN_JOIN = 10  # lettering this far apart is one stretch of credits on screen…
 SPAN_PAD = 2  # …taken to start and end this much sooner and later
 END_SLACK = 40.0  # the lettering may stop this short of the end (logos)
@@ -60,6 +76,7 @@ CUT = 28  # mean change from the frame before at a hard cut
 class Found:
     start: float
     how: str  # "lettering" or "Intro Skipper", and the break it moved to
+    on_black: bool = False  # lettering that starts on black: surely the credits
 
 
 def frames(path, start, seconds, fps, width, height):
@@ -96,7 +113,7 @@ def frames(path, start, seconds, fps, width, height):
     return raw[: len(raw) // size * size].reshape(-1, height, width)
 
 
-def strokes(pic):
+def strokes(pic, bright=150, edge=60):
     """Bright pixels with a darker one 1 or 2 pixels away on each side: the
     thin strokes of lettering."""
     import numpy as np
@@ -109,30 +126,39 @@ def strokes(pic):
         for e in (1, 2):
             right = np.zeros_like(p)
             right[:, :-e] = p[:, e:]
-            out |= (p >= 150) & (p - left >= 60) & (p - right >= 60)
+            out |= (p >= bright) & (p - left >= edge) & (p - right >= edge)
     return out
 
 
-def text_score(pic) -> int:
+def text_score(pic, bright=150, edge=60) -> int:
     """Stroke pixels in rows holding at least a few (lines of lettering)."""
-    per_row = strokes(pic).sum(axis=1)
+    per_row = strokes(pic, bright, edge).sum(axis=1)
     return int(per_row[per_row >= 4].sum())
 
 
-def credit_score(pic) -> int:
-    """text_score, with a card of a few names on black counted as lettering."""
+def on_black(pic) -> bool:
     import numpy as np
 
+    return bool(np.percentile(pic, 90) <= CARD_DARK)
+
+
+def credit_score(pic) -> int:
+    """text_score, with a card of a few names on black, or faint lettering
+    there, counted as lettering."""
     score = text_score(pic)
-    if CARD_TEXT <= score < TEXT and np.percentile(pic, 90) <= CARD_DARK:
+    if score >= TEXT or not on_black(pic):
+        return score
+    if score >= CARD_TEXT or text_score(pic, FAINT, FAINT_EDGE) >= CARD_TEXT:
         return TEXT
     return score
 
 
-def last_run(scores, offset, duration, brightness=None) -> float | None:
+def last_run(scores, offset, duration, brightness=None, black=None) -> float | None:
     """The start of the last stretch of lettering (one score a second from
     ``offset``) that runs to within END_SLACK of the end. With each second's
-    ``brightness``, an earlier stretch joins it across a short dark spell."""
+    ``brightness``, an earlier stretch joins it across a short dark spell; with
+    whether each second is on ``black``, a long one on black joins it across
+    logos."""
     runs = []
     for i, score in enumerate(scores):
         if score < TEXT:
@@ -146,8 +172,16 @@ def last_run(scores, offset, duration, brightness=None) -> float | None:
         return None
     last = len(runs) - 1
     while brightness is not None and last > 0:
-        between = sorted(brightness[runs[last - 1][1] + 1 : runs[last][0]])
-        if len(between) > JOIN_GAP or between[len(between) // 2] > JOIN_DARK:
+        a, b = runs[last - 1]
+        between = sorted(brightness[b + 1 : runs[last][0]])
+        dark = len(between) <= JOIN_GAP and between[len(between) // 2] <= JOIN_DARK
+        cards = (
+            black is not None
+            and len(between) <= LOGO_GAP
+            and b - a + 1 >= LOGO_AFTER
+            and sum(black[a : b + 1]) * 2 > b - a + 1
+        )
+        if not (dark or cards):
             break
         last -= 1
     return offset + runs[last][0]
@@ -180,8 +214,23 @@ def lettering_start(path, duration) -> float | None:
     return last_run(
         [credit_score(p) for p in pics],
         start,
-        duration,
+        min(duration, start + len(pics)),  # the picture can end before the file
         [float(p.mean()) for p in pics],
+        [on_black(p) for p in pics],
+    )
+
+
+def starts_later(path, guess, letters) -> bool:
+    """Whether the credits start at ``letters``, not at the earlier ``guess``:
+    the lettering starts on black, and there's none between the two."""
+    if not LATER_MIN <= letters - guess <= LATER_MAX:
+        return False
+    before = frames(path, guess, letters - guess - 1, 1, TEXT_W, TEXT_H)
+    after = frames(path, letters, 5, 1, TEXT_W, TEXT_H)
+    return (
+        len(after) > 0
+        and all(on_black(p) for p in after)
+        and not any(credit_score(p) >= CARD_TEXT for p in before)
     )
 
 
@@ -256,7 +305,8 @@ def snapped(path, t) -> tuple[float, str]:
 
 def credits_start(path, duration, guess=None) -> Found | None:
     """Where the end credits start: the earlier of ``guess`` (Intro Skipper's
-    start) and the lettering's, each moved to its break."""
+    start) and the lettering's, each moved to its break; the lettering's when
+    the guess is plainly early (starts_later)."""
     options = []
     if guess is not None:
         t, kind = snapped(path, guess)
@@ -268,7 +318,13 @@ def credits_start(path, duration, guess=None) -> Found | None:
     letters = lettering_start(path, duration)
     if letters is not None:
         t, kind = snapped(path, letters)
+        if options and starts_later(path, options[0].start, letters):
+            options.clear()
         options.append(
-            Found(t, f"credit lettering, from a {kind}" if kind else "credit lettering")
+            Found(
+                t,
+                f"credit lettering, from a {kind}" if kind else "credit lettering",
+                kind == "black",
+            )
         )
     return min(options, key=lambda f: f.start) if options else None

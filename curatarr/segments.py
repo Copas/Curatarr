@@ -19,7 +19,7 @@ plugin hasn't fetched yet.
 
 import time
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from . import db, integrations
 from .integrations import IntegrationError
@@ -28,7 +28,8 @@ from .models import MediaSegment, utcnow, uuid
 IMPORT_KEY = "segments_import"  # {"after": last part id read, "finished_at", "rule"}
 # Raised when what's read changes, so every item is read again:
 #   2: Intro Skipper's suppressed segments are kept hidden
-IMPORT_RULE = 2
+#   3: episodes Jellyfin has whose file Sonarr doesn't know are read too
+IMPORT_RULE = 3
 IMPORT_BATCH = 100
 IMPORT_SECONDS = 20
 # A refresh after Curatarr rewrites a file makes Jellyfin drop that item's
@@ -245,7 +246,10 @@ def import_sweep(now=None) -> int:
     rows = (
         db.session.query(MediaPart, MediaIdentity)
         .join(MediaIdentity, MediaPart.media_identity_id == MediaIdentity.id)
-        .filter(MediaPart.has_file.is_(True), MediaPart.id > (state.get("after") or ""))
+        .filter(
+            or_(MediaPart.has_file.is_(True), MediaPart.jellyfin_id.isnot(None)),
+            MediaPart.id > (state.get("after") or ""),
+        )
         .order_by(MediaPart.id)
         .limit(IMPORT_BATCH)
         .all()

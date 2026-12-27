@@ -35,7 +35,7 @@ That's all you need to get started. Add these when you want more:
 | The **Curatarr plugin for Jellyfin** ([jellyfin-plugin](jellyfin-plugin/README.md)) | Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs (a film is marked Leaving Soon first, a show is removed), each device plays the copy and audio track it can play without converting, and each account can have posters (and other pictures) of its own |
 | **FFmpeg** and **MKVToolNix** | Chapters, English-dub checks, file problem checks |
 | **Local AI**: Whisper (installed with the `chapters` extra) and **Ollama** with a model (e.g. `qwen3:14b`), ideally on an NVIDIA GPU | Smart Chapters, subtitles, recap and preview detection, Fun facts, search by what was said |
-| Jellyfin **Intro Skipper** plugin | Skip buttons for recaps and previews, clean-up of bad skip markers, and knowing where a film's credits start |
+| Jellyfin **Intro Skipper** plugin | Not needed: Curatarr finds intros, credits, recaps and previews itself, and its own Jellyfin plugin shows the skip buttons. If it's installed, Curatarr reads its finds too and corrects them; films' credits come only from it |
 | **Seerr** (or Jellyseerr/Overseerr) | Requested titles are kept until whoever asked has watched them |
 
 Everything runs on your own server. No cloud service, no account, no tracking. Free and open source (MIT).
@@ -93,7 +93,7 @@ Each problem is listed with a button to fix it, and once you trust a kind of fix
 - **Chapters** for files that have none, named from what's actually said (*Smart Chapters*, local Whisper + Ollama), or evenly spaced at scene changes.
 - **English subtitles** made from the soundtrack, for files that have none, or only picture subtitles a Roku can't draw.
 - **Skip "Previously on…" and "Next time on…"** with Jellyfin's own Skip button.
-- **Better skip markers**: Intro Skipper guesses that are plainly wrong are hidden, each one undoable.
+- **Skip markers of its own**: intros, credits, recaps and previews, found by Curatarr. If you also run Intro Skipper, its plainly wrong guesses are hidden, each one undoable.
 - **The right audio first**: tracks labelled in the wrong language are relabelled, and the real English track becomes the default.
 - **Audio every TV can play**: films and episodes with DTS, TrueHD, FLAC or Opus sound get an AC3 copy beside the original, so a Roku or TV plays them directly instead of stumbling over conversion.
 - **Playback trouble noticed**: when a TV is given up on a few minutes in, more than once, Curatarr lists the file in To do with what's likely wrong, and gives it a TV-friendly audio track when the audio is the cause.

@@ -213,3 +213,14 @@ def test_the_store_stops_forwarding_once_intro_skipper_is_uninstalled(app, monke
         {"Id": sid, "Type": "Introduction", "Start": 10, "End": 40}
     ]
     assert segments.import_sweep() == 0  # nothing to import from
+
+
+def test_an_episode_whose_file_sonarr_doesnt_know_is_read_too(app, monkeypatch):
+    """Jellyfin plays it, so its markers would have gone with Intro Skipper."""
+    _media, parts = _show("Tasks", [(1, 1, False), (1, 2, False)])
+    next(iter(parts.values())).jellyfin_id = "ep1"
+    db.session.commit()
+    monkeypatch.setattr("curatarr.integrations.IntroSkipper", lambda _j: Plugin())
+    monkeypatch.setattr("curatarr.services.client", lambda _kind: object())
+    assert segments.import_sweep() == 1
+    assert {r.id for r in db.session.query(MediaSegment)} == {"is-1"}

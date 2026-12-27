@@ -4215,6 +4215,49 @@ class _Episode:
             return 0
         return footage.run_on(*prints, end)
 
+    def shared_credits(self) -> tuple[float, float] | None:
+        """The end credits the season's sound shows (footage.shared_credits),
+        in seconds, or None. Fewer episodes than for intros: enough to tell."""
+        from . import footage
+
+        cache = cache_dir() / "fingerprints"
+        others = []
+        for path in self.season_files()[: footage.END_SIBLINGS]:
+            try:
+                others.append(
+                    footage.end_fingerprint(path, probe(path).duration, cache)
+                )
+            except (MediaToolError, OSError, ValueError) as exc:
+                _log("fingerprint_failed", file=path, error=str(exc))
+        if len(others) < footage.MIN_SIBLINGS:
+            return None
+        duration = self.info.duration
+        mine = footage.end_fingerprint(self.info.path, duration, cache)
+        found = footage.shared_credits(mine, others)
+        if found is None:
+            return None
+        offset = max(duration - footage.END_SECONDS, 0.0)
+        return offset + found[0], min(offset + found[1], duration)
+
+    def season_files(self) -> list[str]:
+        """The files of the season's other episodes, nearest first."""
+        rows = (
+            db.session.query(MediaPart.file_path, MediaPart.episode_number)
+            .filter(
+                MediaPart.media_identity_id == self.part.media_identity_id,
+                MediaPart.season_number == self.part.season_number,
+                MediaPart.kind == "episode",
+                MediaPart.has_file.is_(True),
+                MediaPart.id != self.part.id,
+            )
+            .all()
+        )
+        db.session.commit()  # reading files takes a while: no lock held
+        here = self.part.episode_number or 0
+        rows.sort(key=lambda r: abs((r.episode_number or 0) - here))
+        paths = [local_path(r.file_path, self.opts["path_mappings"]) for r in rows]
+        return [p for p in paths if p and os.path.exists(p)]
+
     def season_prints(self):
         """(this episode's fingerprint, the nearest episodes'), made the first
         time, or None with too few of them."""
@@ -4582,7 +4625,10 @@ def _check_markers(ep: _Episode) -> str:
 # 5: lines heard while credits are on screen aren't talking, and credits end
 #    before a scene after them; credits hidden or trimmed for talking are
 #    put back and checked again
-CREDITS_RULE = 5
+# 6: credits split by bright logos count from the first part, faint lettering
+#    counts, a start under the last scene moves later, and credits only the
+#    season's sound shows are added
+CREDITS_RULE = 6
 CREDITS_FROM = 0.6  # end credits start in the last 40% of the runtime
 CREDITS_MOVE = 1.0  # a start this close to Intro Skipper's is left alone
 CREDITS_MAX_MOVE = 180.0  # never moved earlier than this
@@ -4695,6 +4741,29 @@ def _settle_recap_guesses(ep) -> str | None:
     return f"{hidden} guessed recap hidden" if hidden else None
 
 
+def _heard_credits(ep, found, duration):
+    """(where the credits start, where they end or None for the file's end)
+    with no marker to go by: ``found`` (the picture's), or the season's shared
+    sound where the picture found nothing or only their last part (large
+    titles over the show's pictures)."""
+    from . import credits as credit_pictures
+
+    if found is not None and found.on_black:
+        return found, None
+    try:
+        heard = ep.shared_credits()
+        if heard is None or (found and not heard[0] < found.start <= heard[1]):
+            return found, None
+        start, kind = credit_pictures.snapped(ep.info.path, heard[0])
+    except (ImportError, MediaToolError, RuntimeError, OSError, ValueError) as exc:
+        _log("credits_unheard", state_id=ep.state.id, error=str(exc))
+        return found, None
+    how = "the sound the season's credits share" + (f", from a {kind}" if kind else "")
+    # Sound that stops well before the end: what follows may be a scene.
+    stops = duration - heard[1] > credit_pictures.END_SLACK and found is None
+    return credit_pictures.Found(start, how), heard[1] if stops else None
+
+
 def _place_credits(ep, plugin, item_id, credits, hidden) -> str | None:
     """Start the end credits where the picture says (credits.py): replace
     Intro Skipper's credits marker with one starting there, or add one where
@@ -4740,6 +4809,9 @@ def _place_credits(ep, plugin, item_id, credits, hidden) -> str | None:
     except (ImportError, MediaToolError) as exc:
         _log("credits_unread", state_id=ep.state.id, error=str(exc))
         return None
+    heard_end = None
+    if current is None:
+        found, heard_end = _heard_credits(ep, found, duration)
     start, how = None, ""
     if (
         found is not None
@@ -4756,7 +4828,7 @@ def _place_credits(ep, plugin, item_id, credits, hidden) -> str | None:
     if current is None and start is None:
         return None
     begin = start if start is not None else current["Start"]
-    end = current["End"] if current else duration
+    end = current["End"] if current else heard_end or duration
     # Heard over the whole of Intro Skipper's marker, as the talking check did.
     cut = _scene_after(ep, current["Start"] if current else begin, end, begin)
     if start is None and cut is None:

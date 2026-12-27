@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Skip Credits no longer needs Intro Skipper.** Curatarr now finds credits it used to miss: ones in faint grey lettering, ones split in two by studio logos (the button came up to a minute and a half late), ones in a file whose picture ends before its sound, and ones in large titles over the show's pictures, by the music the season's credits share. Intro Skipper's markers for episodes whose file Sonarr doesn't know are now kept as well.
+- **Skip Credits no longer skips a silent last scene.** When the credits' music began under the last scene, the button showed there. It now waits for the credits themselves. Every episode's credits are checked again in the background.
 - **Trouble playing says what was seen, not what's wrong.** To do said a file was "likely" failing, and could blame Jellyfin converting a file that was sent as it is, because it mixed up the tries. Now it says someone stopped early, that no error was seen, how each try went, whether they stopped at the same spot, and what could be behind it, HEVC video in a browser included.
 
 ## 0.3.0 (2026-12-26)
