@@ -920,6 +920,55 @@ def test_the_gallery_sorts_as_chosen_and_remembers_it(app, client, monkeypatch):
     assert 'aria-current="true">Title Z–A' in client.get("/library/posters").text
 
 
+def test_random_order_stays_until_random_is_pressed_again(app, client, monkeypatch):
+    import re
+
+    library, first, _part = _movie()
+    _fake(monkeypatch, _picture("#223344"))
+    more = [
+        MediaIdentity(
+            library_id=library.id,
+            media_type="movie",
+            title=f"T{n}",
+            jellyfin_id=f"t{n}",
+        )
+        for n in range(12)
+    ]
+    db.session.add_all(more)
+    db.session.commit()
+    for media in (first, *more):
+        custom_posters.apply(media, _picture("#cc2222"), "Uploaded")
+
+    def order(url):
+        page = client.get(url).text
+        titles = re.findall(
+            r'class="picture-wall-item gallery-item" data-title="(\w+)', page
+        )
+        return titles, re.search(r"sort=(random:\d+)[^>]*>Random", page)[1], page
+
+    gallery = "/library/posters/gallery"
+    newest, link, _page = order(gallery)
+    shuffled, again, page = order(f"{gallery}?sort={link}")
+    assert sorted(shuffled) == sorted(newest) and len(shuffled) == 13
+    assert again != link and re.search(r'aria-current="true"[^>]*>Random', page)
+    assert order(gallery)[0] == shuffled  # remembered, the same order
+    # The titles before and after one on its own page follow it.
+    by_name = {m.title.lower(): m.id for m in (first, *more)}
+    middle = client.get(f"{gallery}/{by_name[shuffled[5]]}").text
+    assert by_name[shuffled[4]] in middle and by_name[shuffled[6]] in middle
+    orders = {tuple(order(f"{gallery}?sort=random:{n}")[0]) for n in range(5)}
+    assert len(orders) > 1
+    # One more title leaves the others in the order they had.
+    before = order(gallery)[0]
+    added = MediaIdentity(
+        library_id=library.id, media_type="movie", title="New", jellyfin_id="new"
+    )
+    db.session.add(added)
+    db.session.commit()
+    custom_posters.apply(added, _picture("#cc2222"), "Uploaded")
+    assert [t for t in order(gallery)[0] if t != "new"] == before
+
+
 def test_pictures_shown_small_get_a_small_copy(app, client, monkeypatch):
     """A background is kept at up to 3840 wide; a gallery tile asks for
     ?w=480 and gets a WebP that wide, made once; without ?w the original."""

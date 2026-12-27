@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Pictures can be shown in random order, the slideshow included. The order stays put while you look through them; press **Random** again to shuffle.
 - To do says who had trouble playing a file, so you can ask them what went wrong. It named only the device. Trouble already listed gets a name too, if it happened in the last 30 days.
 - A clearer menu. Finding things meant knowing whether they were under Overview, Review, Library, Enhance or Activity, with pictures three levels down. The menu now runs down the side with an icon for each part: Home, To do, Library, Pictures, Care, History and Settings (on a phone, tabs along the bottom, with the rest under More). Problems, English dubs and Wrong episodes moved from Enhance to To do, beside the titles waiting for a decision, and custom posters have a place of their own. Every page keeps its address, so bookmarks work.
 - A title's page opens straight away. It waited for Jellyfin's summary, for Radarr's or Sonarr's answer about where the title came from (every ten minutes that meant reading every film on Radarr's import lists) and, after each button press, for a slow count of films with no English audio. It now shows what Curatarr knows at once and fills in the rest as it arrives. Marking a film or deleting it no longer checks every Leaving Soon poster in Jellyfin first, only that film's.

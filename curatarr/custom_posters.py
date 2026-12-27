@@ -24,6 +24,8 @@ imported file says which with a word before its extension
 poster. A logo stays a PNG, keeping its see-through background.
 """
 
+import hashlib
+import random
 import re
 import time
 import unicodedata
@@ -1240,6 +1242,22 @@ GALLERY_SORTS = {
     "za": "Title Z–A",
 }
 GALLERY_SORT_KEY = "poster_gallery_sort"
+# "random:<number>": the number decides the order, so it stays the same through
+# Back, a title's page and the slideshow until Random is pressed again.
+SHUFFLED = re.compile(r"random:\d{1,6}")
+
+
+def _is_sort(sort) -> bool:
+    return sort in GALLERY_SORTS or bool(SHUFFLED.fullmatch(str(sort or "")))
+
+
+def gallery_sorts(sort: str) -> list[tuple[str, str, bool]]:
+    """The sort buttons: (value, label, whether it's the one in use). Random's
+    is a new order each time the page is made."""
+    fresh = f"random:{random.randrange(1_000_000)}"
+    return [(key, label, key == sort) for key, label in GALLERY_SORTS.items()] + [
+        (fresh, "Random", sort.startswith("random:"))
+    ]
 
 
 def gallery_sort(user_id, chosen=None) -> str:
@@ -1248,13 +1266,13 @@ def gallery_sort(user_id, chosen=None) -> str:
     from .services import set_setting, setting
 
     key = f"{GALLERY_SORT_KEY}:{user_id or 'anyone'}"
-    if chosen in GALLERY_SORTS:
+    if _is_sort(chosen):
         if setting(key) != chosen:
             set_setting(key, chosen)
             db.session.commit()
         return chosen
     remembered = setting(key)
-    return remembered if remembered in GALLERY_SORTS else "newest"
+    return remembered if _is_sort(remembered) else "newest"
 
 
 def _sorted(items: list[dict], sort: str) -> list[dict]:
@@ -1264,6 +1282,11 @@ def _sorted(items: list[dict], sort: str) -> list[dict]:
         items.sort(
             key=lambda g: (g["media"].sort_title or g["media"].title).casefold(),
             reverse=sort == "za",
+        )
+    elif sort.startswith("random:"):
+        # Each title's own place: one added later doesn't move the others.
+        items.sort(
+            key=lambda g: hashlib.sha256(f"{sort}:{g['media'].id}".encode()).digest()
         )
     return items
 

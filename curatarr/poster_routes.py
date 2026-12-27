@@ -94,7 +94,7 @@ def custom_posters_gallery():
         compare=compare,
         pieces=PIECE_NAMES,
         sort=sort,
-        sorts=custom_posters.GALLERY_SORTS,
+        sorts=custom_posters.gallery_sorts(sort),
     )
 
 
@@ -219,7 +219,7 @@ def custom_posters_page():
         approaches=APPROACHES,
         groups=custom_posters.gallery_groups(sort),
         sort=sort,
-        sorts=custom_posters.GALLERY_SORTS,
+        sorts=custom_posters.gallery_sorts(sort),
         folder=folder,
         import_accounts=custom_posters.settings().get("accounts") or [],
         unmatched=sorted(state["unmatched"].items()),
