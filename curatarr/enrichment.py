@@ -4458,9 +4458,13 @@ def _check_markers(ep: _Episode) -> str:
             segments = _reset_credits(state, plugin, item_id)
         except IntegrationError as exc:
             return f"markers: {exc}"
+    _save_before_slow_work()  # the credits' pictures are read next
     # Jellyfin can go on listing a segment Curatarr hid until the episode is
     # next refreshed; checked again, it was "replaced" a second time.
     gone = {h.get("id") for h in state.markers_hidden or [] if not h.get("added")}
+    # Curatarr's own markers aren't checked as if they were Intro Skipper's.
+    # It calls them "User"; once it's uninstalled nothing says whose they are.
+    gone |= _own_markers(state.markers_hidden)
     live = [
         s
         for s in segments
@@ -4585,6 +4589,11 @@ def _check_markers(ep: _Episode) -> str:
             | ({"new_end": round(cut, 1)} if cut is not None else {})
         )
         _log("marker_trimmed", state_id=state.id, segment=segment["Id"])
+    # Saved with what was done to them, before the pictures and the sound are
+    # read: unsaved, every other job waited on the database, and a check that
+    # stopped halfway forgot the markers it had added.
+    state.markers_hidden = list(hidden) or None
+    _save_before_slow_work()
     trimmed = {id(trim[0]) for trim in trims}
     left = [c for c in credits if id(c) not in flagged and id(c) not in trimmed]
     # Reading the credits' pictures takes half a minute an episode: skipped
@@ -4597,6 +4606,8 @@ def _check_markers(ep: _Episode) -> str:
     )
     if not getattr(ep, "redo_failed", False):
         state.credits_rule = CREDITS_RULE
+    state.markers_hidden = list(hidden) or None
+    _save_before_slow_work()  # the season's sound is read next
     bad_ids = {id(segment) for segment, _reason in bad}
     widened = _place_intro(
         ep, plugin, item_id, [i for i in intros if id(i) not in bad_ids], hidden
@@ -5188,6 +5199,15 @@ def intro_verdict(found: dict) -> str | None:
     return "edges"
 
 
+def _own_markers(hidden) -> set:
+    """The ids of the markers Curatarr itself placed."""
+    return {
+        h.get("id") if h.get("added") else h.get("replaced_by")
+        for h in hidden or []
+        if h.get("added") or h.get("replaced_by")
+    }
+
+
 def _lost_markers(hidden, segments) -> tuple[bool, bool]:
     """(intro lost, credits lost): a marker Curatarr placed that Jellyfin no
     longer shows. A redo that gave up (Intro Skipper had replaced the
@@ -5196,8 +5216,7 @@ def _lost_markers(hidden, segments) -> tuple[bool, bool]:
     shown = {s.get("Id") for s in segments or [] if not s.get("Suppressed")}
 
     def lost(h):
-        ours = h.get("id") if h.get("added") else h.get("replaced_by")
-        return bool(ours) and ours not in shown
+        return bool(_own_markers([h]) - shown)
 
     hidden = hidden or []
     intro = any(

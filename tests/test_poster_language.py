@@ -44,7 +44,8 @@ class Jellyfin:
     def configuration(self):
         return {"PreferredMetadataLanguage": "en"}
 
-    premiered = "2026-01-01"
+    # Always within poster_language.WINDOW: a fixed date aged out of it.
+    premiered = (utcnow() - timedelta(days=30)).date().isoformat()
 
     def titles_with_posters(self, start=0, limit=200):
         items = [

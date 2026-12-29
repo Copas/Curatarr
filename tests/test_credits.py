@@ -738,3 +738,96 @@ def test_credits_only_the_seasons_sound_shows_are_added(monkeypatch):
     plugin = FakePlugin()
     _place_credits(_ep(heard=(2541.0, 2598.0)), plugin, "item", [], [])
     assert plugin.added == [("Credits", 2570.0, 2600.0)]
+
+
+def _without_intro_skipper(monkeypatch, state, speech=()):
+    """An episode checked once Intro Skipper is uninstalled: only Curatarr's
+    own segment store is left."""
+    from curatarr import enrichment, segments
+
+    monkeypatch.setattr(enrichment, "jellyfin_item_id", lambda _p, _m: "item")
+    monkeypatch.setattr(enrichment, "client", lambda _name: None)
+    monkeypatch.setattr(
+        segments, "store", lambda _j=None: segments.SegmentStore(forward=False)
+    )
+    monkeypatch.setattr(enrichment, "_settle_recap_guesses", lambda _ep: None)
+    monkeypatch.setattr(enrichment, "_lettered_spans", lambda _ep, _seg: [])
+    ep = _ep(speech=speech)
+    ep.state, ep.part, ep.media = state, None, None
+    return ep
+
+
+def _placed_state(**rules):
+    """Credits Curatarr moved from 2553 to 2550."""
+    from curatarr import db
+    from curatarr.models import MediaSegment
+
+    for sid, start, hidden in (("ours-1", 2550.0, False), ("theirs", 2553.0, True)):
+        db.session.add(
+            MediaSegment(
+                id=sid, item_id="item", kind="Credits", start=start, end=2600.0,
+                hidden=hidden,
+            )
+        )  # fmt: skip
+    db.session.commit()
+    return SimpleNamespace(
+        id="state", preview_start=None, preview_end=None,
+        markers_hidden=[
+            {"id": "theirs", "type": "Credits", "start": 2553.0, "end": 2600.0}
+            | {"replaced_by": "ours-1", "placed": True}
+        ],
+        **rules,
+    )  # fmt: skip
+
+
+def _showing():
+    from curatarr import db
+    from curatarr.models import MediaSegment
+
+    return [
+        (s.kind, s.start)
+        for s in db.session.query(MediaSegment).filter_by(hidden=False)
+    ]
+
+
+def test_curatarrs_own_credits_arent_taken_for_intro_skippers(app, monkeypatch):
+    """With Intro Skipper gone nothing says whose a marker is. Curatarr's own,
+    placed by older rules, counted beside the original put back: two to choose
+    from, so neither was placed again."""
+    from curatarr import enrichment
+
+    state = _placed_state(credits_rule=1, intro_rule=enrichment.INTRO_RULE)
+    monkeypatch.setattr(enrichment, "_place_intro", lambda *_a: None)
+    monkeypatch.setattr(
+        credits, "credits_start", lambda _p, _d, _g: credits.Found(2545.0, "lettering")
+    )
+    ep = _without_intro_skipper(monkeypatch, state)
+    assert enrichment._check_markers(ep) == "markers: credits moved"
+    assert _showing() == [("Credits", 2545.0)]
+    assert [h["new_start"] for h in state.markers_hidden] == [2545.0]
+    # checked again under the same rules, nothing changes
+    assert enrichment._check_markers(ep) == "markers: ok"
+    assert _showing() == [("Credits", 2545.0)]
+
+
+def test_the_database_is_free_while_the_intro_is_looked_for(app, monkeypatch):
+    """Moving the credits started a write that was held while the season's
+    sound was read, and other jobs failed with "database is locked"."""
+    from conftest import database_free
+
+    from curatarr import enrichment
+
+    state = _placed_state(credits_rule=1, intro_rule=1)
+    free, saved = [], []
+
+    def intro(*_a):
+        free.append(database_free(app))
+        saved.append([h["new_start"] for h in state.markers_hidden])
+
+    monkeypatch.setattr(enrichment, "_place_intro", intro)
+    monkeypatch.setattr(
+        credits, "credits_start", lambda _p, _d, _g: credits.Found(2545.0, "lettering")
+    )
+    enrichment._check_markers(_without_intro_skipper(monkeypatch, state))
+    assert free == [True]
+    assert saved == [[2545.0]]  # what was done is recorded with it
