@@ -381,6 +381,7 @@ class DemoClient:
                 "id": part.sonarr_episode_id,
                 "seasonNumber": part.season_number,
                 "episodeNumber": part.episode_number,
+                "title": f"Demo episode {part.episode_number}",
                 "hasFile": part.has_file,
                 "episodeFileId": part.arr_file_id if part.has_file else 0,
             }

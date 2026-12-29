@@ -3,10 +3,10 @@
 {% block content %}
 {% macro code(p) %}S{{ '%02d'|format(p.season_number or 0) }}E{{ '%02d'|format(p.episode_number or 0) }}{% endmacro %}
 <p class="mb-2">{% if asking and part and media.media_type == 'series' %}<a class="link-secondary" href="{{ url_for('main.pick_copy_page', media_id=media.id) }}">&larr; Episodes</a>{% else %}<a class="link-secondary" href="{{ url_for('main.title', media_id=media.id) }}">&larr; {{ media|labelled }}</a>{% endif %}</p>
-<header class="page-heading"><div><h1>Pick a copy</h1><p class="text-secondary mb-0">{{ media|labelled }}{% if asking and media.media_type == 'series' %} · {{ code(part) }}{% endif %}</p></div></header>
+<header class="page-heading"><div><h1>Pick a copy</h1><p class="text-secondary mb-0">{{ media|labelled }}{% if asking and media.media_type == 'series' %} · {{ code(part) }}{% if names.get(part.sonarr_episode_id) %} {{ names[part.sonarr_episode_id] }}{% endif %}{% endif %}</p></div></header>
 {% if not asking %}<p>Which episode?</p>
 {% for number, parts in seasons %}<details class="card p-3 mb-2"{% if loop.first %} open{% endif %}><summary>{{ 'Season ' ~ number if number else 'Specials' }} <span class="text-secondary small">{{ parts|length }} episode{{ '' if parts|length == 1 else 's' }}</span></summary>
-<ul class="list-group list-unstyled mt-2">{% for p in parts %}<li class="list-group-item list-row"><a href="{{ url_for('main.pick_copy_page', media_id=media.id, part=p.id) }}">{{ code(p) }}</a><span class="small text-secondary">{{ p.size_bytes|size if p.has_file else 'Not here' }}</span></li>{% endfor %}</ul></details>
+<ul class="list-group list-unstyled mt-2">{% for p in parts %}<li class="list-group-item list-row"><span><a href="{{ url_for('main.pick_copy_page', media_id=media.id, part=p.id) }}">{{ code(p) }}{% if names.get(p.sonarr_episode_id) %} {{ names[p.sonarr_episode_id] }}{% endif %}</a>{% if p.air_date %} <span class="small text-secondary">{{ p.air_date|when('date') }}</span>{% endif %}</span><span class="small text-secondary">{{ p.size_bytes|size if p.has_file else 'Not here' }}</span></li>{% endfor %}</ul></details>
 {% else %}<div class="empty-state"><p class="mb-0">No episodes are out yet.</p></div>{% endfor %}
 {% else %}
 {% if waiting %}<div class="alert alert-{{ 'warning' if waiting.trouble else 'info' }}" role="status">{% if waiting.trouble %}The copy you picked ({{ waiting.quality }}, {{ waiting.size|size }}) isn't in place. {{ waiting.trouble }}{% if part and part.has_file %} The one you had is still here.{% endif %}

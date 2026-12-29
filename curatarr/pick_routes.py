@@ -42,10 +42,44 @@ def _seasons(media):
         ):
             continue
         seasons.setdefault(part.season_number or 0, []).append(part)
+    if 0 in seasons:  # specials have no order of their own: newest first
+        seasons[0].sort(
+            key=lambda p: (
+                p.air_date is not None,
+                p.air_date and _as_datetime(p.air_date),
+                p.episode_number or 0,
+            ),
+            reverse=True,
+        )
     return [
-        (number, sorted(parts, key=lambda p: p.episode_number or 0))
-        for number, parts in sorted(seasons.items(), reverse=True)
+        (
+            n,
+            seasons[n]
+            if n == 0
+            else sorted(seasons[n], key=lambda p: p.episode_number or 0),
+        )
+        for n in sorted(seasons, reverse=True)
     ]
+
+
+def _names(media, part) -> dict:
+    """Episode names by Sonarr's id. Curatarr doesn't keep them, so Sonarr is
+    asked; when it doesn't answer, the page shows the numbers alone."""
+    if media.media_type == "movie":
+        return {}
+    from .services import client
+
+    try:
+        sonarr = client("sonarr")
+        rows = (
+            [sonarr.episode(part.sonarr_episode_id)]
+            if part is not None
+            else sonarr.episodes(media.sonarr_id)
+        )
+    except IntegrationError:
+        db.session.rollback()
+        return {}
+    return {row["id"]: row.get("title") for row in rows or []}
 
 
 @bp.get("/titles/<media_id>/copies")
@@ -61,6 +95,7 @@ def pick_copy_page(media_id):
         asking=asking,
         waiting=pick_copy.waiting(media, part),
         seasons=None if asking else _seasons(media),
+        names=_names(media, part),
         app=pick_copy.app_of(media).title(),
     )
 

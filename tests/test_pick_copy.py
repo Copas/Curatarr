@@ -6,7 +6,8 @@ import pytest
 from test_acquisition_reconcile import _show
 
 from curatarr import db, failed_downloads, pick_copy
-from curatarr.models import LifecycleAction, utcnow
+from curatarr.integrations import IntegrationError
+from curatarr.models import LifecycleAction, MediaPart, utcnow
 from curatarr.services import set_setting
 
 
@@ -27,6 +28,7 @@ class Sonarr:
     def __init__(self):
         self.found, self.rows, self.calls = [], [], []
         self.file, self.monitored, self.upgrades = 5, True, True
+        self.named = []
 
     def releases(self, _episode_id, wait=300):
         return self.found
@@ -41,6 +43,9 @@ class Sonarr:
             "episodeFileId": self.file,
             "monitored": self.monitored,
         }
+
+    def episodes(self, _series_id):
+        return [{"id": i, "title": f"Name {i}"} for i in self.named]
 
     def one_series(self, _series_id):
         return {"qualityProfileId": 4}
@@ -170,3 +175,29 @@ def test_dry_run_replaces_nothing(picking):
     with pytest.raises(ValueError, match="Dry run"):
         _pick(media, part)
     assert sonarr.calls == []
+
+
+def test_episodes_are_named_and_the_newest_specials_come_first(picking, client):
+    sonarr, media, _part = picking
+    for number, days in ((1, 400), (2, 9), (3, 90)):
+        db.session.add(
+            MediaPart(
+                media_identity_id=media.id,
+                kind="episode",
+                season_number=0,
+                episode_number=number,
+                sonarr_episode_id=9000 + number,
+                air_date=utcnow() - timedelta(days=days),
+            )
+        )
+    db.session.commit()
+    sonarr.named = [9001, 9002, 9003]
+    page = client.get(f"/titles/{media.id}/copies").text
+    places = [page.index(f"S00E0{n} Name 900{n}") for n in (2, 3, 1)]
+    assert places == sorted(places)
+
+    def silent(_series_id):
+        raise IntegrationError("no")
+
+    sonarr.episodes = silent
+    assert "S00E02" in client.get(f"/titles/{media.id}/copies").text
