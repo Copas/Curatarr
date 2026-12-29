@@ -156,6 +156,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [Only the latest episodes](docs/FEATURES.md#tv-one-season-ahead) | For news and talk shows: a show keeps its newest few episodes, and the oldest is deleted each time a new one arrives. Set on the show's page. | Off |
 | [Add films and shows](docs/FEATURES.md#tv-one-season-ahead) | Find a title and choose how much of it to keep, without opening Sonarr or Radarr. | **On** |
 | [Downloads](docs/FEATURES.md#tv-one-season-ahead) | What's being fetched, how far along it is and what's airing this week; cancel one, or ask for a different copy. | **On** |
+| [Still looking](docs/FEATURES.md#tv-one-season-ahead) | What's wanted and can't be found, with a way to stop searching for it, by hand or after a time you choose. | **On** (stops only when asked) |
 | [Pick a copy](docs/FEATURES.md#tv-one-season-ahead) | Choose the exact copy of a film or episode from what can be found. | One click |
 | [Lists](docs/FEATURES.md#tv-one-season-ahead) | The lists that add titles by themselves: what's on each, and a switch. | **On** |
 | [This Week](docs/FEATURES.md#tv-one-season-ahead) | News and talk shows gathered in a Jellyfin collection. | **On** |

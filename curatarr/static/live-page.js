@@ -51,6 +51,8 @@
     // by id where it has one: a row going away moves the ones after it up
     here.querySelectorAll("details").forEach(function (d, n) { if (d.open) open[d.id || n] = true; });
     var x = window.scrollX, y = window.scrollY;
+    // A list being ticked keeps its ticks when one of its rows is dealt with.
+    if (here.hasAttribute("data-keep-ticks")) window.curatarrSwap.carryOver(here, fresh);
     here.replaceWith(fresh);
     fresh.querySelectorAll("details").forEach(function (d, n) { if (open[d.id || n]) d.open = true; });
     ["nav.section-nav", ".app-nav-desktop", ".app-tabbar"].forEach(function (selector) {

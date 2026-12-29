@@ -36,5 +36,5 @@
 {% if 'files' in kinds and found.files_checked %}<p class="small text-secondary mt-3">{{ found.files_checked|commas }} file{{ '' if found.files_checked == 1 else 's' }} checked so far, films first; each is checked again when it's replaced.</p>{% endif %}
 {% if 'language' in kinds %}<p class="small text-secondary mt-3">{{ dubs.checked|commas }} film{{ '' if dubs.checked == 1 else 's' }} listened to so far. What was put right is on <a href="{{ url_for('main.chapter_audio') }}">Care → Audio</a>.</p>{% endif %}{% endif %}
 </div>
-<script src="{{ url_for('static', filename='live-page.js', v='9') }}"></script>
+<script src="{{ url_for('static', filename='live-page.js', v='10') }}"></script>
 {% endblock %}

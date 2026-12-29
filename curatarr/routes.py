@@ -751,6 +751,7 @@ ACTION_WORDS = {
     "download_discarded": "Leftover download deleted",
     "import_list_switched": "Import list turned on or off",
     "download_cancelled": "Download cancelled",
+    "stopped_looking": "Stopped looking",
     "download_replaced": "Asked for a different copy",
     "show_added": "Show added",
     "film_added": "Film added",

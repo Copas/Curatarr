@@ -14,7 +14,7 @@ from flask import (
 )
 from itsdangerous import BadSignature, URLSafeSerializer
 
-from . import adding, db
+from . import adding, db, still_looking
 from .auth import current_user
 from .integrations import IntegrationError
 from .routes import NAV_SECTIONS, bp
@@ -122,4 +122,5 @@ def add_title(kind, outside_id):
         chosen=request.form,
         first=adding.usual_first(),
         latest=adding.LATEST,
+        special=still_looking.as_special(row.get("title")) if kind == "movie" else None,
     )

@@ -11,7 +11,7 @@
     {% if item.about %}<p class="mb-0">{{ item.about }}</p>{% endif %}</div>
 </div>
 {% if item.here %}<div class="alert alert-info">{{ item.title }} is already in your library.{% if item.media %} <a href="{{ url_for('main.title', media_id=item.media.id) }}">Open it</a>{% endif %}</div>
-{% else %}<form method="post" class="card p-4"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{% else %}{% if special %}<div class="alert alert-info">This is also a special of {{ special.media.title }}: “{{ special.name }}”. {% if special.part.has_file %}You already have it there. <a href="{{ url_for('main.title', media_id=special.media.id) }}">Open {{ special.media.title }}</a>{% else %}It's usually shared as an episode, so adding it as a film may never find a copy. <a href="{{ url_for('main.pick_copy_page', media_id=special.media.id, part=special.part.id) }}">Pick a copy of the special instead</a>{% endif %}</div>{% endif %}<form method="post" class="card p-4"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {% if show %}<fieldset class="mb-4"><legend class="h5">What to keep</legend>
     <div class="form-check add-choice"><input class="form-check-input" type="radio" name="keep" value="first" id="keep-first"{% if keep == 'first' %} checked{% endif %}><label class="form-check-label" for="keep-first"><strong>The start, and more as it's watched</strong><br><span class="small text-secondary">Finishing an episode fetches the rest of its season, and the next. For most shows.</span></label>
       <label class="add-count small">First <input class="form-control form-control-sm latest-count" type="number" inputmode="numeric" name="first" min="1" max="100" value="{{ chosen.get('first') or first }}"> episodes</label></div>

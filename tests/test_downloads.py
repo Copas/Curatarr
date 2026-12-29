@@ -29,6 +29,9 @@ def row(number, download="a", **more):
 
 
 class App:
+    def missing(self):
+        return []
+
     def __init__(self, rows=(), due=()):
         self.rows, self.due, self.calls, self.down = list(rows), list(due), [], False
 

@@ -9,6 +9,9 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from functools import partial
+
+from flask import current_app
 
 from . import db
 from .integrations import IntegrationError
@@ -136,11 +139,14 @@ def _ask(question) -> tuple[dict, list[str]]:
     apps = {service: client(service) for service in APPS if configured(service)}
     db.session.commit()  # nothing held while they answer
     answers, failed = {}, []
-    with ThreadPoolExecutor(2) as pool:
-        jobs = {s: pool.submit(question, app) for s, app in apps.items()}
-    for service, job in jobs.items():
+    if current_app.config["DEMO_MODE"]:  # the stand-ins read the database
+        jobs = {s: partial(question, app) for s, app in apps.items()}
+    else:
+        with ThreadPoolExecutor(2) as pool:
+            jobs = {s: pool.submit(question, app).result for s, app in apps.items()}
+    for service, answer in jobs.items():
         try:
-            answers[service] = job.result() or []
+            answers[service] = answer() or []
         except IntegrationError:
             failed.append(APPS[service])
     return answers, failed

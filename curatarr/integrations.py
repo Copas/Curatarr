@@ -848,6 +848,22 @@ class ArrClient(Client):
                 raise
             return results
 
+    def missing(self):
+        """Everything it's looking for: wanted, and not here. In one page."""
+        page = self.request(
+            "GET",
+            "/api/v3/wanted/missing",
+            params={
+                "page": 1,
+                "pageSize": 10000,
+                "monitored": "true",
+                "includeSeries": "true",
+            },
+            read_timeout=20,
+            attempts=1,
+        )
+        return (page or {}).get("records") or []
+
     def warnings(self):
         """What it warns about on its own System page."""
         return self.request("GET", "/api/v3/health")
@@ -1441,10 +1457,13 @@ class RadarrClient(ArrClient):
         )
 
     def set_monitored(self, movie_id, monitored):
+        return self.set_films_monitored([movie_id], monitored)
+
+    def set_films_monitored(self, movie_ids, monitored):
         return self.request(
             "PUT",
             "/api/v3/movie/editor",
-            json={"movieIds": [movie_id], "monitored": monitored},
+            json={"movieIds": sorted(movie_ids), "monitored": monitored},
         )
 
 

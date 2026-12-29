@@ -517,6 +517,13 @@ def _dispatch_chapters():
         db.session.rollback()
         current_app.logger.exception("Checking downloads that didn't import failed")
     try:
+        from . import still_looking
+
+        still_looking.sweep()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Checking what's still looked for failed")
+    try:
         from . import better_copy
 
         better_copy.sweep()

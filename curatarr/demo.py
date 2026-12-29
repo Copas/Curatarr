@@ -537,6 +537,52 @@ class DemoClient:
         self._check()
         return []
 
+    def missing(self):
+        """Two films and two of a show's episodes nobody has a copy of, and a
+        film that isn't out; less those someone stopped looking for."""
+        self._check()
+        long_ago, today = "2026-01-05T00:00:00Z", utcnow().isoformat()
+        if self.kind == "radarr":
+            rows = [
+                {"id": 9001, "title": "The Lost Reel", "added": today},
+                {"id": 9002, "title": "Midnight Signal", "added": long_ago},
+                {"id": 9003, "title": "Next Year's Film", "added": long_ago},
+            ]
+            for row in rows:
+                row |= {"year": 2026, "isAvailable": row["id"] != 9003}
+                row["lastSearchTime"] = today if row["isAvailable"] else None
+        else:
+            show = {"title": "The Quiet Panel", "added": long_ago}
+            rows = [
+                {
+                    "id": 9100 + n,
+                    "seriesId": 9100,
+                    "seasonNumber": 1,
+                    "episodeNumber": n,
+                    "airDateUtc": long_ago,
+                    "lastSearchTime": today,
+                    "series": show,
+                }
+                for n in (1, 2)
+            ]
+        return [row for row in rows if row["id"] not in self._unwanted()]
+
+    def _unwanted(self):
+        row = db.session.query(AppSetting).filter_by(key="demo_unwanted").first()
+        return set(row.value_json or []) if row else set()
+
+    def set_films_monitored(self, ids, monitored):
+        self._check()
+        row = db.session.query(AppSetting).filter_by(key="demo_unwanted").first()
+        if not row:
+            row = AppSetting(key="demo_unwanted", value_json=[])
+            db.session.add(row)
+        before = set(row.value_json or [])
+        row.value_json = sorted(before - set(ids) if monitored else before | set(ids))
+        db.session.commit()
+
+    set_episodes_monitored = set_films_monitored
+
     def download_handling(self):
         self._check()
         row = db.session.query(AppSetting).filter_by(key="demo_handling").first()

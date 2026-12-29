@@ -143,3 +143,12 @@ def ignore(media):
         set(ignored.get(media.id, [])) | {p.sonarr_episode_id for p in row["missing"]}
     )
     set_setting(IGNORED_KEY, ignored)
+
+
+def leave(media_id, episode_ids):
+    """Stop listing these episodes: someone stopped looking for them."""
+    from .services import set_setting, setting
+
+    ignored = dict(setting(IGNORED_KEY, {}) or {})
+    ignored[media_id] = sorted(set(ignored.get(media_id, [])) | set(episode_ids))
+    set_setting(IGNORED_KEY, ignored)
