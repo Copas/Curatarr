@@ -258,3 +258,56 @@ def test_only_administrators_add(app):
     from curatarr.routes import HOUSEHOLD_PAGES
 
     assert not {"main.add", "main.add_title", "main.add_poster"} & HOUSEHOLD_PAGES
+
+
+def test_a_show_that_left_and_comes_back_starts_afresh(apps, client):
+    """Its old record has files that went with it, some of episodes Sonarr
+    numbers differently now: none count as here, or as ones to delete."""
+    from curatarr import latest
+
+    media = MediaIdentity(
+        library_id=db.session.query(Library).one().id,
+        media_type="series",
+        title="Evening Talk",
+        tvdb_id=70,
+        sonarr_id=12,
+        missing_since=utcnow() - timedelta(days=80),
+    )
+    old = {"kind": "episode", "has_file": True, "size_bytes": 9}
+    for n in range(1, 12):  # 10 and 11 aren't in Sonarr's list any more
+        media.parts.append(
+            MediaPart(
+                season_number=1,
+                episode_number=n,
+                arr_file_id=n,
+                air_date=utcnow() - timedelta(days=60 - n),
+                acquired_at=utcnow() - timedelta(days=100),
+                **old,
+            )
+        )
+    db.session.add(media)
+    db.session.commit()
+    assert "Already in your library" not in client.get("/add?q=talk").text
+    client.post("/add/series/70", data=form(keep="latest"))
+    apps["sonarr"].listed = [
+        {
+            "id": n,
+            "seasonNumber": 1,
+            "episodeNumber": n,
+            "hasFile": False,
+            "monitored": False,
+            "airDateUtc": (utcnow() - timedelta(days=60 - n)).isoformat(),
+        }
+        for n in range(1, 10)
+    ]
+    assert adding.finish() == 1
+    assert media.missing_since is None and media.sonarr_id == 55
+    assert [p for p in media.parts if p.has_file] == []
+    assert latest.excess(media, 2) == []
+    asked = [
+        a.payload_json["episode_ids"]
+        for a in db.session.query(LifecycleAction).filter_by(
+            action_type="sonarr_season_search"
+        )
+    ]
+    assert asked == [[8, 9]]

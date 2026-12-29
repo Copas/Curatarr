@@ -382,6 +382,11 @@ def add_show(tvdb_id, profile, folder, keep, count=None, who=None) -> MediaIdent
             override.override_json = before
         db.session.commit()
         raise
+    for part in media.parts:
+        # Here before: its files went with it, and Sonarr numbers it anew.
+        # What Sonarr lists is filled in again once it does (finish).
+        part.has_file, part.size_bytes = False, 0
+        part.arr_file_id = part.sonarr_episode_id = part.acquired_at = None
     media.sonarr_id = added["id"]
     media.arr_monitored = True
     media.missing_since = None
