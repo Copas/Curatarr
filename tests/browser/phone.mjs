@@ -68,4 +68,37 @@ export default {
     }
     return Object.keys(bad).length ? bad : true;
   },
+  async "no page is wider than a phone"({ go, js, send }) {
+    const wide = {}, links = (part) => js(`[...new Set([...document.querySelectorAll(':is(${part}) a[href^="/"]')].map(a => a.getAttribute("href").split("#")[0]))]`);
+    await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    try {
+      await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 900, deviceScaleFactor: 1, mobile: true });
+      const pages = new Set(["/", "/todo", "/more", "/settings/all"]);
+      for (const from of ["/more", "/titles", "/chapters", "/settings", "/library/posters"]) {
+        pages.add(from);
+        await go(from);
+        for (const href of await links("nav, main .section-nav, main .list-group")) if (!/logout|login|download|export|\?/.test(href)) pages.add(href);
+      }
+      // a film and a show: their pages have different actions
+      for (const type of ["movie", "series"]) {
+        await go(`/titles?type=${type}`);
+        const [first] = (await links("main")).filter((h) => /^\/titles\/[^/?]+$/.test(h));
+        if (!first) return `no ${type} to look at`;
+        pages.add(first);
+      }
+      for (const page of pages) {
+        await go(page);
+        const over = await js(`(() => { const past = [...document.querySelectorAll("main *")].filter(e => {
+            const r = e.getBoundingClientRect(); if (!r.width || r.right <= 321) return false;
+            for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") return false;
+            return true; });
+          return document.documentElement.scrollWidth > 320 || past.length ? past.slice(0, 4).map(e => e.tagName + "." + e.className + " " + Math.round(e.getBoundingClientRect().right)) : null; })()`);
+        if (over) wide[page] = over;
+      }
+    } finally {
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await send("Emulation.clearDeviceMetricsOverride");
+    }
+    return Object.keys(wide).length ? wide : true;
+  },
 };

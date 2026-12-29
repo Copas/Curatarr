@@ -429,7 +429,8 @@
     > span { margin-right: auto; }
   }
   @media (max-width: 991.98px) {
-    .sticky-actions { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+    /* out to the screen's edges, which are nearer here, and no further */
+    .sticky-actions { bottom: calc(4.25rem + env(safe-area-inset-bottom)); margin-inline: -.75rem; }
   }
 
   /* File rows */
@@ -514,7 +515,8 @@
   .action-row {
     flex-wrap: wrap;
     > :first-child { flex: 1 1 18rem; min-width: 0; }
-    > :not(:first-child) { margin-left: auto; }
+    > :not(:first-child) { min-width: 0; max-width: 100%; margin-left: auto; }
+    form { min-width: 0; max-width: 100%; }
   }
 
   /* Overview: needs you, stacked tables */

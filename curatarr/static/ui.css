@@ -257,6 +257,7 @@
 
   /* Form fields. */
   .form-label { margin-bottom: .5rem; }
+  label:has(> .form-select) { min-width: 0; max-width: 100%; }
   .form-text { margin-top: .25rem; font-size: .875em; color: var(--app-muted); }
   .form-control, .form-select, .input-group-text {
     padding: .375rem .75rem; font-size: 1rem; font-weight: 400; line-height: 1.5;
@@ -264,7 +265,8 @@
     border: 1px solid var(--app-border); border-radius: var(--app-radius);
   }
   .form-control, .form-select {
-    display: block; width: 100%; appearance: none; background-clip: padding-box;
+    /* sized to what's in it (w-auto), one could be wider than a phone */
+    display: block; width: 100%; min-width: 0; max-width: 100%; appearance: none; background-clip: padding-box;
     transition: border-color .15s ease-in-out, box-shadow .15s ease-in-out;
   }
   @media (prefers-reduced-motion: reduce) { .form-control, .form-select { transition: none; } }
@@ -475,7 +477,7 @@
   .flex-row { flex-direction: row; }
   .flex-column { flex-direction: column; }
   .flex-grow-0 { flex-grow: 0; }
-  .flex-grow-1 { flex-grow: 1; }
+  .flex-grow-1 { flex-grow: 1; min-width: 0; }
   .flex-wrap { flex-wrap: wrap; }
   .justify-content-end { justify-content: flex-end; }
   .justify-content-center { justify-content: center; }
