@@ -58,7 +58,10 @@ export default {
         await go(page);
         const narrow = await js(names);
         const fits = await js(`(() => { const n = document.querySelector(".section-nav-fit"); return n.scrollWidth <= n.clientWidth && [...n.children].every(a => a.scrollWidth <= a.clientWidth); })()`);
-        if (!wide.length || String(wide) !== String(narrow) || !fits) bad[page] = { wide, narrow, fits };
+        // someone's larger text: a second line, never cut off or off the screen
+        const large = await js(`(() => { const n = document.querySelector(".section-nav-fit"); n.querySelectorAll("a").forEach(a => { a.style.fontSize = "22px"; });
+          return n.scrollWidth <= n.clientWidth && [...n.children].every(a => a.scrollWidth <= a.clientWidth && a.getBoundingClientRect().right <= innerWidth); })()`);
+        if (!wide.length || String(wide) !== String(narrow) || !fits || !large) bad[page] = { wide, narrow, fits, large };
       }
     } finally {
       await send("Emulation.clearDeviceMetricsOverride");
