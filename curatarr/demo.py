@@ -590,6 +590,50 @@ class DemoClient:
 
     def list_movies(self):
         self._check()
+        return [
+            {"tmdbId": 990001, "title": "Demo Haunting", "year": 2025, "lists": [1]},
+            {
+                "tmdbId": 990002,
+                "title": "Demo Knock",
+                "year": 2024,
+                "lists": [1, 2],
+                "isExcluded": True,
+            },
+        ]
+
+    def import_lists(self):
+        self._check()
+        if self.kind == "sonarr":
+            return []
+        return [
+            {
+                "id": 1,
+                "name": "Demo popular horror",
+                "enabled": True,
+                "enableAuto": True,
+                "qualityProfileId": 1,
+                "tags": [],
+                "implementationName": "TMDb Popular",
+            },
+            {
+                "id": 2,
+                "name": "Demo director",
+                "enabled": True,
+                "enableAuto": False,
+                "qualityProfileId": 2,
+                "tags": [],
+                "implementationName": "TMDb Person",
+            },
+        ]
+
+    def save_import_list(self, entry):
+        self._check()
+        return entry
+
+    def directors(self, text):
+        return [text.strip().title()] if text.strip() else []
+
+    def directed_by(self, _name):
         return []
 
     def unmonitor_episode(self, _episode_id):

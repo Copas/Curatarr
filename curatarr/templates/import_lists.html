@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% from '_confirm.html' import confirm_submit %}
+{% block title %}Lists · Curatarr{% endblock %}
+{% block content %}
+<header class="page-heading"><div><h1>Lists</h1><p class="text-secondary mb-0">These add films and shows by themselves, through Radarr and Sonarr.</p></div></header>
+{% for app in failed %}<div class="alert alert-warning">{{ app }} isn't answering, so its lists aren't shown.</div>{% endfor %}
+{% for entry in found %}<article class="card p-3 mb-2 list-row" id="list-{{ entry.app }}-{{ entry.id }}">
+  <div><h2 class="h6 mb-1">{% if entry.app == 'radarr' %}<a href="{{ url_for('main.import_list', list_id=entry.id) }}">{{ entry.name }}</a>{% else %}{{ entry.name }}{% endif %}{% if not entry.on %} <span class="badge text-bg-secondary">Off</span>{% endif %}</h2>
+  <div class="small text-secondary">{{ entry.app_name }}{% if entry.quality %} · {{ entry.quality }}{% endif %}{% if entry.total is defined %} · {{ entry.total }} on it now, {{ entry.here }} here{% endif %}</div>
+  <div class="small">{% if entry.rule %}<a href="{{ url_for('main.first_to_go') }}">{{ entry.rule.days|keep_amount }}</a>{% else %}<a href="{{ url_for('main.first_to_go', about='list', value=entry.app ~ ':' ~ entry.id) }}#add-rule">Keep longer or let go sooner</a>{% endif %}</div></div>
+  <form method="post" action="{{ url_for('main.import_list_switch', app=entry.app, list_id=entry.id, state='off' if entry.on else 'on') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if entry.on %}<button class="btn btn-sm btn-outline-secondary" aria-label="Stop {{ entry.name }} adding titles">Stop adding</button>{% else %}{{ confirm_submit('Start adding', 'Let this list add and download titles by itself again?', 'Start adding', style='btn-outline-secondary', confirm_style='btn-primary') }}{% endif %}</form>
+</article>{% else %}{% if not failed %}<div class="empty-state"><p class="mb-0">There are no lists in Radarr or Sonarr.</p></div>{% endif %}{% endfor %}
+{% endblock %}

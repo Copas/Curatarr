@@ -1,0 +1,8 @@
+{# The order cleanup would take titles in, with the rules at work (lifecycle.first_to_go). Fetched by late-part.js. #}
+{% macro line(row) %}<li class="rule-row py-2 border-bottom border-secondary-subtle"><div><span class="text-secondary">{{ row.place }}.</span> <a href="{{ url_for('main.title', media_id=row.media.id) }}">{{ row.media|labelled }}</a>{% for reason, days in row.why %}<div class="small text-secondary">{{ reason }}: {{ days|keep_amount|lower }}</div>{% endfor %}</div><span class="small text-secondary">{{ row.size|size }} · {% if row.last_played %}watched {{ row.last_played|when('date') }}{% else %}not watched, added {{ row.added|when('date') }}{% endif %}</span></li>{% endmacro %}
+<div data-late>{% for group in groups %}<div class="card p-3 mb-3"><h3 class="h6">{{ group.libraries|join(', ') }}</h3>
+{% if group.first %}<ol class="list-unstyled mb-0">{% for row in group.first %}{{ line(row) }}{% endfor %}</ol>
+{% if group.count > group.first|length %}<p class="small text-secondary mt-2 mb-0">…and {{ group.count - group.first|length }} more after these.</p>{% endif %}
+{% if group.spared %}<h4 class="h6 mt-3">Kept back by your rules</h4><p class="small text-secondary mb-1">These would be in the list above without them. The number is their place now.</p><ul class="list-unstyled mb-0">{% for row in group.spared %}{{ line(row) }}{% endfor %}</ul>{% endif %}
+{% else %}<p class="text-secondary mb-0">Nothing here can go right now.</p>{% endif %}</div>
+{% else %}<p class="text-secondary">No TV or film libraries yet.</p>{% endfor %}</div>

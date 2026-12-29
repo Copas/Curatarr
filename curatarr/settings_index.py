@@ -131,6 +131,11 @@ def pages():
             "entries": [
                 *_policy_entries("retention"),
                 (
+                    "What goes first",
+                    url_for("main.first_to_go"),
+                    "keep longer sooner rules points score director list genre order",
+                ),
+                (
                     "Preview what cleanup would pick",
                     url_for("main.cleanup_preview"),
                     "test try simulate",

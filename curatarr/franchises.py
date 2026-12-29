@@ -214,7 +214,11 @@ def add(tmdb_ids, collection_tmdb_id=None, because=None) -> list[str]:
             f"Added {title} to Radarr and started a search"
             + (f", because {because}." if because else "."),
             f"film-added:{tmdb_id}:{int(time.time())}",
-            payload={"tmdb_id": int(tmdb_id), "collection": collection_tmdb_id},
+            payload={
+                "tmdb_id": int(tmdb_id),
+                "collection": collection_tmdb_id,
+                "by_person": not because,  # Find Favorites says why
+            },
         )
     db.session.commit()
     forget()

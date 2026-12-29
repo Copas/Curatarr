@@ -746,6 +746,7 @@ def action_name(action):
 
 
 ACTION_WORDS = {
+    "import_list_switched": "Import list turned on or off",
     "download_cancelled": "Download cancelled",
     "download_replaced": "Asked for a different copy",
     "show_added": "Show added",
@@ -2625,7 +2626,7 @@ def title(media_id):
         else:
             flash("Title override saved", "success")
         return redirect(url_for("main.title", media_id=media.id))
-    from . import custom_posters, origin, outside_subtitles
+    from . import custom_posters, keep_rules, origin, outside_subtitles
     from .enrichment import file_label
 
     # Shown at once with what's known here; what Jellyfin, Radarr or Sonarr
@@ -2637,6 +2638,9 @@ def title(media_id):
     return render_template(
         "title.html",
         origin=origin.describe(media) if wait else origin.known(media),
+        keep_why=[row for row in keep_rules.why(media.id) if row[0] != keep_rules.OWN],
+        keep_own=keep_rules.own(media.id),
+        keep_amounts=keep_rules.AMOUNTS,
         about=about,
         watching=title_info.watching(media, minutes),
         activity=title_info.activity(media, minutes),

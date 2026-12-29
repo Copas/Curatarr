@@ -86,6 +86,14 @@ Settings → Household. Each of these shows on a title's page, and in Review, as
 
 ### Last call
 
+**What goes first** (Settings → Cleanup → What goes first) changes the order with your own rules. Each rule covers a director, a genre, an import list, or titles a person added or asked for (or any list did), and keeps them 3 months to 2 years longer, or lets them go 3 months to a year sooner.
+
+- "1 year longer" counts a title as watched a year later than it was, or added a year later if nobody has played it. Rules add up, so a film can be kept longer for its director and go sooner for its list.
+- An unplayed film from an import list normally goes first; a rule that keeps it longer ends that. "Longer" also puts off Last call and cleanup of unwatched titles. "Sooner" only changes the order: it never shortens a grace or notice period.
+- Favourites are still last, and Never Purge and playlists still keep a title entirely.
+- The page shows what would go first now, why, and which titles your rules moved back. One title can be set by itself, on its page under Actions.
+- Directors come from Jellyfin, so older films count however they arrived. A list covers what's on it now and what it's known to have added.
+
 **Last call** (Settings → Household, off by default) warns the household weeks before an unwatched film is cleaned up, in a way that works on any TV. Films nobody has played for a year (365 days by default, counted from when the film was added or last played; an upgraded file doesn't make it new) get an amber **LAST CALL · ♥ TO KEEP** banner on their poster and join a Jellyfin collection, **Last Call**, a few each week (10 by default), oldest first, so it stays short enough to browse with a remote.
 
 - **Keeping one:** press the heart (favourite) in any Jellyfin app; the film is kept for as long as it's favourited. Playing it, or Keep or Never Purge on its page in Curatarr, keeps it too, and a film someone kept isn't picked again for the same number of days.
@@ -162,6 +170,7 @@ The review queue offers **Delete**, **Keep**, **Snooze** and **Never Purge**. Ti
   - **Only the latest episodes**: see below. Suggested for daily shows, news and talk shows.
   - **Everything**: Sonarr fetches it all and what comes later, and it's never trimmed.
   - The quality and folder suggested are the ones most of your library uses (for anime, most of your anime). Sonarr and Radarr still do the downloading. Administrators only; anyone else can ask in Seerr.
+- **Lists** (Library → Lists) shows the import lists in Radarr and Sonarr that add titles by themselves. A Radarr list opens to the films on it: in the library, on their way, or kept out because they were deleted before. **Stop adding** turns a list off without removing anything; Radarr or Sonarr keeps the list, so it can be turned on again.
 - **Downloads** (Library → Downloads) lists what Sonarr and Radarr are fetching, trouble first, with progress and time left, and updates itself while it's open. Below it is what's due in the next seven days.
   - **Different copy** deletes this one, tells Sonarr or Radarr never to use it again, and searches for another.
   - **Cancel** stops the download, deletes what had arrived, and unmonitors the episode or film so it isn't fetched again.

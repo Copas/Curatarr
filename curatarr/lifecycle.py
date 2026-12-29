@@ -2,13 +2,14 @@
 
 import logging
 import time
+from dataclasses import replace
 from datetime import timedelta
 from math import isfinite
 
 from sqlalchemy import func, update
 from sqlalchemy.exc import OperationalError
 
-from . import curation, db, latest, leftover_folders
+from . import curation, db, keep_rules, latest, leftover_folders
 from .integrations import IntegrationError
 from .models import (
     AcquisitionState,
@@ -99,6 +100,7 @@ def _candidate_input(media, active_queue=False):
         from_list=signals["from_list"],
         list_grace_days=signals["list_grace_days"],
         in_playlist=bool(signals["playlists"]),
+        keep_days=keep_rules.days(media.id),
     )
 
 
@@ -390,6 +392,86 @@ def preview_cleanup(free_percent, disk_path=None):
             }
         )
     return {"disks": disks, "unmeasured": unmeasured}
+
+
+def first_to_go(limit=15):
+    """What cleanup would take first now, however full the disks are: for each
+    group of libraries sharing a disk, the order with the rules (keep_rules)
+    and which titles they moved out of these places. Changes nothing."""
+    now, queue = utcnow(), _queue_ids()
+    groups = {}
+    for library in (
+        db.session.query(Library)
+        .filter(Library.media_type.in_(["tv", "movies"]))
+        .order_by(Library.name)
+    ):
+        rows = (
+            db.session.query(MediaIdentity)
+            .filter_by(library_id=library.id, missing_since=None)
+            .all()
+        )
+        if not library.managed or not rows:
+            continue
+        policy, _ = resolved_policy(rows[0])
+        measured = policy["disk_path"] and _disk_measure(
+            rows[0], policy | {"free_space_enabled": True}
+        )
+        group = groups.setdefault(
+            str(measured[2]) if measured else library.id,
+            {"libraries": [], "policies": [], "items": [], "needed": float("inf")},
+        )
+        group["libraries"].append(library.name)
+        group["policies"].append(policy)
+        kind = "sonarr" if library.media_type == "tv" else "radarr"
+        active_ids = queue.get(kind)
+        for media in rows:
+            arr_id = media.sonarr_id if kind == "sonarr" else media.radarr_id
+            item = _candidate_input(
+                media, active_ids is not None and arr_id in active_ids
+            )
+            media_policy, _ = resolved_policy(media)
+            if eligible(item, media_policy, now, healthy=active_ids is not None):
+                group["items"].append(item)
+    result = []
+    for group in groups.values():
+        order, _ = _select_from_group(group, now)
+        plain, _ = _select_from_group(
+            group | {"items": [replace(i, keep_days=0) for i in group["items"]]}, now
+        )
+        places = {item.media_id: n for n, item in enumerate(order, 1)}
+        first = order[:limit]
+        # Only those a rule keeps longer: others move down as some move up.
+        spared = [
+            item
+            for item in plain[:limit]
+            if places[item.media_id] > limit and keep_rules.days(item.media_id) > 0
+        ]
+        media = {
+            m.id: m
+            for m in db.session.query(MediaIdentity).filter(
+                MediaIdentity.id.in_([i.media_id for i in first + spared])
+            )
+        }
+        result.append(
+            {
+                "libraries": group["libraries"],
+                "count": len(order),
+                "first": [_order_row(i, media, places) for i in first],
+                "spared": [_order_row(i, media, places) for i in spared],
+            }
+        )
+    return result
+
+
+def _order_row(item, media, places):
+    return {
+        "media": media[item.media_id],
+        "size": item.size_bytes,
+        "last_played": item.last_played_at,
+        "added": item.added_at,
+        "place": places[item.media_id],
+        "why": keep_rules.why(item.media_id),
+    }
 
 
 def _library_stored_bytes(library_id):

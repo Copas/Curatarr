@@ -291,7 +291,7 @@ def add_film(tmdb_id, profile, folder, who=None) -> str:
         None,
         f"{who or 'Someone'} added {_label(row)}; Radarr is searching for it.",
         f"film-added:{tmdb_id}:{utcnow().isoformat()}",
-        payload={"tmdb_id": int(tmdb_id)},
+        payload={"tmdb_id": int(tmdb_id), "by_person": True},
     )
     db.session.commit()
     forget()
@@ -397,7 +397,7 @@ def add_show(tvdb_id, profile, folder, keep, count=None, who=None) -> MediaIdent
         media.id,
         f"{who or 'Someone'} added {_label(row)}: {what}.",
         f"show-added:{media.id}:{utcnow().isoformat()}",
-        payload={"tvdb_id": int(tvdb_id)},
+        payload={"tvdb_id": int(tvdb_id), "by_person": True},
     )
     set_setting(
         WAITING_KEY,

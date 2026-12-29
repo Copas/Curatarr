@@ -117,7 +117,8 @@ def eligible(now, opts) -> list:
         # better copy, a TV-friendly audio track) doesn't make it new.
         added = _aware(media.added_at)
         played = _aware(item.last_played_at)
-        if max(added, played or added) + days > now:
+        longer = timedelta(days=max(0, item.keep_days))
+        if max(added, played or added) + days + longer > now:
             continue
         policy, _ = resolved_policy(media)
         if policy["never_purge"] or _active_candidate(media.id):

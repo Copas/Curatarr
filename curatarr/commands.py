@@ -129,12 +129,13 @@ def _forecast():
 def _curate():
     """Seerr requests, seasonal films due back and Find Favorites; none stops a
     reconcile."""
-    from . import curation, franchises
+    from . import curation, franchises, keep_rules
 
     for step in (
         curation.sync_requests,
         curation.return_seasonal,
         franchises.find_favourites,
+        keep_rules.refresh,
     ):
         try:
             step()

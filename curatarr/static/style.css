@@ -475,6 +475,10 @@
   }
   .download-release { overflow-wrap: anywhere; }
 
+  /* What goes first, and Lists */
+  .rule-row, .list-row { display: flex; flex-flow: row wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; }
+  .rule-row > :first-child, .list-row > :first-child { flex: 1 1 12rem; min-width: 0; }
+
   /* Search results */
   .result-card { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: .85rem; padding: .9rem 1rem; }
   .result-title { font-weight: 600; margin-right: auto; }

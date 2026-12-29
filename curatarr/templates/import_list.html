@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}{{ entry.name }} · Lists · Curatarr{% endblock %}
+{% block content %}
+<p class="mb-2"><a class="link-secondary" href="{{ url_for('main.import_lists') }}">&larr; Lists</a></p>
+<header class="page-heading"><div><h1>{{ entry.name }}</h1><p class="text-secondary mb-0">{{ films|length }} film{{ '' if films|length == 1 else 's' }} on it now, newest first.{% if not entry.on %} It's off, so it adds nothing.{% endif %}</p></div></header>
+{% if films %}<ul class="list-group list-unstyled">{% for film in films %}<li class="list-group-item list-row"><span>{% if film.media %}<a href="{{ url_for('main.title', media_id=film.media.id) }}">{{ film.title }}</a>{% else %}{{ film.title }}{% endif %}{% if film.year %} <span class="text-secondary">{{ film.year }}</span>{% endif %}</span><span class="small text-secondary">{{ film.state }}</span></li>{% endfor %}</ul>
+{% else %}<div class="empty-state"><p class="mb-0">Radarr has nothing from this list right now.</p></div>{% endif %}
+{% endblock %}

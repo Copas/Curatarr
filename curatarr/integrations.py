@@ -343,6 +343,31 @@ class JellyfinClient(Client):
         )
         return data or {}
 
+    def directors(self, text) -> list[str]:
+        """Names of directors in the library matching some of a name."""
+        data = self.request(
+            "GET",
+            "/Persons",
+            params={"searchTerm": text, "personTypes": "Director", "limit": 20},
+        )
+        return [p["Name"] for p in (data or {}).get("Items") or [] if p.get("Name")]
+
+    def directed_by(self, name) -> list[str]:
+        """Ids of the films and shows a person directed (their exact name)."""
+        data = self.request(
+            "GET",
+            "/Items",
+            params={
+                "Recursive": "true",
+                "CollapseBoxSetItems": "false",
+                "IncludeItemTypes": "Movie,Series",
+                "Person": name,
+                "PersonTypes": "Director",
+                "Limit": 1000,
+            },
+        )
+        return [i["Id"] for i in (data or {}).get("Items") or []]
+
     def remote_images(self, item_id, kind="Primary"):
         """The pictures its metadata providers offer, in every language, in
         Jellyfin's order of preference (the metadata language first)."""
@@ -816,6 +841,16 @@ class SonarrClient(Client):
 
     def root_folders(self):
         return self.request("GET", "/api/v3/rootfolder")
+
+    def save_import_list(self, entry):
+        """forceSave: without it the list is fetched as a test first, and a
+        site that's down would stop someone turning its list off."""
+        return self.request(
+            "PUT",
+            f"/api/v3/importlist/{entry['id']}",
+            params={"forceSave": "true"},
+            json=entry,
+        )
 
     def import_lists(self):
         return self.request("GET", "/api/v3/importlist")
@@ -1316,6 +1351,16 @@ class RadarrClient(Client):
                 "includeTrending": "false",
                 "includePopular": "false",
             },
+        )
+
+    def save_import_list(self, entry):
+        """forceSave: without it the list is fetched as a test first, and a
+        site that's down would stop someone turning its list off."""
+        return self.request(
+            "PUT",
+            f"/api/v3/importlist/{entry['id']}",
+            params={"forceSave": "true"},
+            json=entry,
         )
 
     def import_lists(self):

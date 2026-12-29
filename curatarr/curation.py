@@ -502,8 +502,11 @@ def _load_context():
         .group_by(MediaPart.media_identity_id, EpisodeUserState.jellyfin_user_id)
     ):
         episodes.setdefault(media_id, {})[user_id] = count
+    from . import keep_rules
+
     return {
         "options": options(),
+        "keep": keep_rules.load(),
         "learned": learned,
         "episodes": episodes,
         "lists": set(setting(LISTS_KEY, []) or []),

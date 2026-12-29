@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from '_confirm.html' import confirm_submit %}
+{% block title %}What goes first · Curatarr{% endblock %}
+{% block content %}
+<p class="mb-2"><a class="link-secondary" href="{{ url_for('main.rules', section='retention') }}">&larr; Cleanup</a></p>
+<header class="page-heading"><div><h1>What goes first</h1><p class="text-secondary mb-0">When space runs low, the title nobody has watched for longest goes first. A rule counts titles as watched later than they were, so they stay longer, or earlier, so they go sooner. Rules add up. Favourites still go last, and Never Purge still keeps a title for good.</p></div></header>
+{% if not acting %}<div class="alert alert-info">Automatic cleanup is off, so nothing goes by this order yet. Turn on <a href="{{ url_for('main.rules', section='retention') }}#rule-free_space_enabled">Free-space enforcement</a> to use it when space runs low.</div>{% endif %}
+<section class="card p-3 mb-4" id="rules"><h2 class="h5">Your rules</h2>
+{% if rules %}<ul class="list-unstyled mb-0">{% for rule in rules %}<li class="rule-row py-2 border-bottom border-secondary-subtle"><div><strong>{{ rule.label }}</strong><div class="small text-secondary">{{ rule.days|keep_amount }} · {{ rule.count }} title{{ '' if rule.count == 1 else 's' }} here</div></div>
+  <form method="post" action="{{ url_for('main.keep_rule_remove', rule_id=rule.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-secondary" aria-label="Remove the rule {{ rule.label }}">Remove</button></form></li>{% endfor %}</ul>
+{% else %}<p class="text-secondary mb-0">None yet.</p>{% endif %}
+{% if marked %}<details class="mt-3"><summary>{{ marked|length }} title{{ '' if marked|length == 1 else 's' }} set on {{ 'its' if marked|length == 1 else 'their' }} own page</summary><ul class="list-unstyled small mb-0 mt-2">{% for media, days in marked %}<li><a href="{{ url_for('main.title', media_id=media.id) }}#actions">{{ media|labelled }}</a>: {{ days|keep_amount|lower }}</li>{% endfor %}</ul></details>{% endif %}
+</section>
+<section class="card p-3 mb-4" id="add-rule"><h2 class="h5">Add a rule</h2>
+<nav class="chip-row mb-3" aria-label="What the rule is about">{% for key, name in kinds.items() %}<a href="{{ url_for('main.first_to_go', about=key) }}#add-rule" class="chip-link{% if about == key %} active{% endif %}"{% if about == key %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
+<form method="post" action="{{ url_for('main.keep_rule_save') }}" class="row g-3 align-items-end"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="kind" value="{{ about }}">
+  <div class="col-md-6"><label class="form-label" for="rule-value">{{ {'director': "The director's name", 'list': 'The list', 'added': 'Who added it', 'genre': 'The genre'}[about] }}</label>
+  {% if about == 'director' %}<input class="form-control" id="rule-value" name="value" required autocomplete="off" spellcheck="false" autocapitalize="words">
+  {% else %}{% set options = lists if about == 'list' else added.items() %}<select class="form-select" id="rule-value" name="value" required>{% if about == 'genre' %}{% for genre in genres %}<option{% if genre == picked %} selected{% endif %}>{{ genre }}</option>{% endfor %}{% else %}{% for value, name in options %}<option value="{{ value }}"{% if value == picked %} selected{% endif %}>{{ name }}</option>{% endfor %}{% endif %}</select>{% endif %}</div>
+  <div class="col-md-4"><label class="form-label" for="rule-days">What happens</label><select class="form-select" id="rule-days" name="days">{% for days, name in amounts.items() %}<option value="{{ days }}"{% if days == 365 %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><button class="btn btn-primary w-100">Add rule</button></div>
+</form></section>
+<section aria-labelledby="order-heading"><h2 class="section-title" id="order-heading">What would go first now</h2>
+<p class="text-secondary">Nothing here is being deleted: this is the order if space ran low today.</p>
+<late-part class="d-block" data-url="{{ url_for('main.first_to_go_order') }}"><p class="late-note text-secondary" role="status">Working out the order…</p></late-part><noscript><a href="{{ url_for('main.first_to_go_order') }}">Show the order</a></noscript></section>
+<script src="{{ url_for('static', filename='late-part.js', v='1') }}"></script>
+{% endblock %}

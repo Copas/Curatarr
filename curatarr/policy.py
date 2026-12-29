@@ -243,6 +243,8 @@ class CandidateInput:
     # In someone's Jellyfin playlist (playlist_keep.py): never cleaned up
     # automatically. Removing it by hand doesn't go through eligible().
     in_playlist: bool = False
+    # Days the rules (keep_rules.py) keep it longer than others, or less.
+    keep_days: int = 0
 
 
 def _aware(value: datetime | None) -> datetime | None:
@@ -284,7 +286,7 @@ def inactivity_due(item: CandidateInput, policy: dict, now: datetime) -> bool:
         policy["tv_inactivity_days"]
         if item.media_type == "series"
         else policy["movie_inactivity_days"]
-    )
+    ) + max(0, item.keep_days)  # "sooner" only changes the order
     reference = max(
         _aware(item.added_at), _aware(item.last_played_at) or _aware(item.added_at)
     )
@@ -296,10 +298,12 @@ def rank(items: list[CandidateInput], strategy: str, now: datetime, meaningful=2
 
     def key(item):
         watched = item.last_played_at is not None
-        last = _aware(item.last_played_at) or epoch
-        added = _aware(item.added_at)
+        shift = timedelta(days=item.keep_days)
+        last = (_aware(item.last_played_at) or epoch) + shift
+        added = _aware(item.added_at) + shift
         favorite = int(item.favorite or item.rewatched)
-        listed = int(not item.from_list)  # unplayed list arrivals go first
+        # Unplayed list arrivals go first, unless a rule keeps them longer.
+        listed = int(not item.from_list or item.keep_days > 0)
         if strategy == "oldest_unwatched_first":
             return (
                 favorite,
@@ -342,7 +346,8 @@ def weighted_score(item: CandidateInput, now: datetime, meaningful=2):
         "unwatched_bonus": 30 if item.last_played_at is None else 0,
         "favorite_penalty": -200 if item.favorite else 0,
         "rewatched_penalty": -150 if item.rewatched and not item.favorite else 0,
-        "list_bonus": 40 if item.from_list else 0,
+        "list_bonus": 40 if item.from_list and item.keep_days <= 0 else 0,
+        "rules": -item.keep_days * 1.0,
     }
     return sum(detail.values()), detail
 
