@@ -51,9 +51,6 @@
   .header-user { display: flex; align-items: center; gap: .5rem; }
   .app-main { padding-top: 1.25rem; padding-bottom: 3rem; }
   .app-tabbar { display: none; }
-  /* Short tab names exist for phones; tabs there share the width rather than
-     scroll sideways (a tap on a strip still gliding only stops it on iOS). */
-  .tab-short { display: none; }
   .app-tip { position: absolute; inset: auto; margin: 0; border: 0; overflow: visible; z-index: 1080; max-width: min(20rem, calc(100vw - 16px)); padding: .45rem .65rem; border-radius: .5rem; background: var(--app-strong); color: var(--app-bg); font-size: .82rem; line-height: 1.35; box-shadow: var(--app-shadow); }
   @media (prefers-color-scheme: dark) {
     html:not([data-theme]) .theme-to-light { display: inline-flex; }
@@ -131,12 +128,12 @@
     .section-nav a:hover { color: var(--app-strong); border-color: var(--app-border); }
   }
   @media (max-width: 575.98px) {
+    /* These share the width rather than scroll sideways: a tap on a strip
+       still gliding only stops it on iOS. */
     .section-nav-fit {
       overflow: visible; gap: 0;
       a { flex: 1 1 auto; min-width: 0; text-align: center; padding: .6rem .2rem; font-size: .9rem; white-space: nowrap; }
       .nav-badge { margin-left: .15rem; margin-right: 0; padding: 0 .3rem; }
-      .tab-long { display: none; }
-      .tab-short { display: inline; }
     }
   }
 

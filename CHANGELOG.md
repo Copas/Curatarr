@@ -5,6 +5,7 @@
 - **Add films and shows from Curatarr.** Library → Add finds a title through Sonarr and Radarr, and you choose what to keep of a show before anything is downloaded: the start and more as it's watched, only the latest episodes, or everything. Added in Sonarr, a show was given its usual first episodes before its own rules could be set.
 - **Downloads.** Library → Downloads shows what Sonarr and Radarr are fetching, how far along it is and what went wrong, and what's due this week. Cancel a download, or ask for a different copy, without opening either.
 - A title's page says when Curatarr added a film for you. One Find Favorites had added was said to be added by hand.
+- **Pages have the same name on a phone and a computer.** Phones shortened some tabs, so one page could go by two names: Collections was Sets, and Subtitles was Subs.
 - **Keep only a show's latest episodes.** For news and talk shows: on a show's page, under Actions, choose how many. New episodes are downloaded as they come out, and when one arrives the oldest is deleted, watched or not. Nothing goes before a newer one is in, and favourite episodes and ones someone is partway through stay. It works for daily shows too. Until now Curatarr could only keep a show's first episodes, so it looked for a weekly show's from decades ago.
 - History says "Episodes deleted" when only some of a show's episodes went. It said the show was reset to its first episodes.
 

@@ -46,4 +46,23 @@ export default {
     }
     return Object.keys(small).length ? small : true;
   },
+  async "tabs keep their full names and fit on a small phone"({ go, js, send }) {
+    const names = `[...document.querySelectorAll(".section-nav-fit a")].map(a => a.innerText.trim())`;
+    const bad = {};
+    try {
+      for (const page of ["/titles", "/chapters"]) {
+        await send("Emulation.clearDeviceMetricsOverride");
+        await go(page);
+        const wide = await js(names);
+        await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
+        await go(page);
+        const narrow = await js(names);
+        const fits = await js(`(() => { const n = document.querySelector(".section-nav-fit"); return n.scrollWidth <= n.clientWidth && [...n.children].every(a => a.scrollWidth <= a.clientWidth); })()`);
+        if (!wide.length || String(wide) !== String(narrow) || !fits) bad[page] = { wide, narrow, fits };
+      }
+    } finally {
+      await send("Emulation.clearDeviceMetricsOverride");
+    }
+    return Object.keys(bad).length ? bad : true;
+  },
 };
