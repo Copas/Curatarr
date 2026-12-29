@@ -2002,12 +2002,19 @@ def reset_unwatched():
 @bp.get("/posters/<media_id>")
 def poster(media_id):
     media = db.session.get(MediaIdentity, media_id)
-    if not media or not media.jellyfin_id:
+    if not media:
         abort(404)
     if not current_app.config["ALLOW_UNAUTHENTICATED"] and (
         (current_user() or {}).get("role") == "household" and not media.library.managed
     ):
         abort(404)
+    if not media.jellyfin_id:
+        data = _arr_poster_bytes(media)
+        if data is None:  # no art anywhere: a plain tile, not a broken picture
+            return send_file(
+                BytesIO(NO_POSTER), mimetype="image/svg+xml", max_age=POSTER_FRESH_FOR
+            )
+        return send_file(BytesIO(data), mimetype="image/jpeg", max_age=POSTER_FRESH_FOR)
     data = _poster_bytes(media.jellyfin_id)
     if data is None:
         abort(404)
@@ -2017,6 +2024,28 @@ def poster(media_id):
 POSTER_WIDTH = 400  # px: the largest a page shows one is 140 px, at up to 2.5x
 POSTER_FRESH_FOR = 300  # s: Leaving Soon banners and custom posters change
 POSTERS_KEPT = 400  # in memory, about 40 KB each
+NO_POSTER = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 3">'
+    b'<path fill="#808080" fill-opacity=".25" d="M0 0h2v3H0z"/></svg>'
+)
+
+
+def _arr_poster_bytes(media):
+    """The poster Sonarr or Radarr has for a title Jellyfin doesn't have yet."""
+    import time
+
+    from . import adding, title_info
+
+    posters = current_app.extensions.setdefault("curatarr_posters", {})
+    now, key = time.monotonic(), f"arr:{media.id}"
+    kept = posters.get(key)
+    if kept and now - kept[0] < POSTER_FRESH_FOR:
+        return kept[1]
+    url = adding._poster(title_info.from_arr(media))
+    db.session.commit()  # no transaction held while it's fetched
+    data = adding.fetch_poster(url) if url else None
+    posters[key] = (now, data)
+    return data
 
 
 def _poster_bytes(item_id):

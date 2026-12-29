@@ -194,3 +194,44 @@ def test_the_page_doesnt_wait_for_other_apps(app, client, monkeypatch):
     # Now it's known, the next page has it straight away.
     page = client.get(f"/titles/{media.id}").text
     assert "A bodybuilder&#39;s story." in page and "/late/about" not in page
+
+
+def test_a_title_jellyfin_doesnt_have_yet_uses_sonarrs_art_and_summary(
+    app, client, monkeypatch
+):
+    media, _ = _show("Just Added", [(1, 1, False)])
+    media.jellyfin_id = None
+    media.sonarr_id = 5
+    db.session.commit()
+    art = "https://artworks.thetvdb.com/banners/p.jpg"
+    row = {
+        "overview": "Two friends eat odd things.",
+        "images": [{"coverType": "poster", "remoteUrl": art}],
+    }
+
+    class Sonarr:
+        def one_series(self, _series_id):
+            return row
+
+    monkeypatch.setattr("curatarr.services.client", lambda _kind: Sonarr())
+    fetched = []
+
+    def fetch(url):
+        fetched.append(url)
+        return b"\xff\xd8poster"
+
+    monkeypatch.setattr("curatarr.adding.fetch_poster", fetch)
+    assert (
+        "Two friends eat odd things." in client.get(f"/titles/{media.id}?wait=1").text
+    )
+    for _ in range(2):  # kept: asked for once
+        picture = client.get(f"/posters/{media.id}")
+        assert picture.data == b"\xff\xd8poster"
+    assert fetched == [art]
+
+    row.clear()
+    app.extensions["curatarr_posters"].clear()
+    page = client.get(f"/titles/{media.id}?wait=1").text
+    assert "Its summary comes with its first download." in page
+    assert "Couldn't reach Jellyfin" not in page.replace("&#39;", "'")
+    assert client.get(f"/posters/{media.id}").mimetype == "image/svg+xml"

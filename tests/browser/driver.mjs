@@ -92,7 +92,14 @@ for (const [name, fn] of Object.entries(checks)) {
   unexpected.forEach((p) => console.log(`     ${p}`));
 }
 ws.close();
+const gone = new Promise((done) => chrome.once("exit", done));
 chrome.kill();
-await sleep(300);
-rmSync(profile, { recursive: true, force: true });
+await Promise.race([gone, sleep(5000)]);
+// Chrome's helper processes can still be writing here for a moment. What's
+// left of a temporary folder says nothing about the pages.
+try {
+  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+} catch (e) {
+  console.log(`(left ${profile}: ${e.code})`);
+}
 process.exit(failed ? 1 : 0);

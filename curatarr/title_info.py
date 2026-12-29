@@ -32,6 +32,21 @@ ACTIVITY = 10  # entries in Recent activity
 PLAY_EVENTS = ("item_played", "playback_stopped", "playback_started")
 
 
+def from_arr(media) -> dict:
+    """Sonarr's or Radarr's own entry for a title: what it is and its art,
+    for one Jellyfin doesn't have yet (just added, nothing downloaded)."""
+    from .services import client
+
+    try:
+        if media.media_type == "series" and media.sonarr_id:
+            return client("sonarr").one_series(media.sonarr_id) or {}
+        if media.media_type == "movie" and media.radarr_id:
+            return client("radarr").movie(media.radarr_id) or {}
+    except (IntegrationError, OSError, ValueError, AttributeError):
+        pass
+    return {}
+
+
 def about(media, wait=True) -> dict:
     """{"overview", "genres", "year", "rating", "score", "minutes", "tagline",
     "studios", "status", "years", "reached"}; whatever Jellyfin doesn't say is
@@ -43,7 +58,7 @@ def about(media, wait=True) -> dict:
     if found and now - found[0] < ABOUT_FRESH_FOR:
         return found[1]
     item, reached = {}, False
-    waiting = not wait and bool(media.jellyfin_id)
+    waiting = not wait and bool(media.jellyfin_id or media.sonarr_id or media.radarr_id)
     if media.jellyfin_id and wait:
         try:
             from .services import client
@@ -52,6 +67,15 @@ def about(media, wait=True) -> dict:
             reached = True
         except (IntegrationError, OSError, ValueError, AttributeError):
             item = {}
+    elif wait:
+        row = from_arr(media)
+        item = {
+            "Overview": row.get("overview"),
+            "Genres": row.get("genres"),
+            "ProductionYear": row.get("year"),
+            "OfficialRating": row.get("certification"),
+            "RunTimeTicks": (row.get("runtime") or 0) * 600_000_000,
+        }
     info = {
         "overview": (item.get("Overview") or "").strip(),
         "genres": item.get("Genres") or list(media.genres or []),
@@ -67,8 +91,9 @@ def about(media, wait=True) -> dict:
         "years": _years(item),
         "reached": reached,  # False: Jellyfin couldn't be asked
         "waiting": waiting,  # not asked yet: the page asks once it's shown
+        "here": bool(media.jellyfin_id),  # False: Jellyfin doesn't have it yet
     }
-    if item:  # don't keep a miss: Jellyfin may be back in a moment
+    if reached and item:  # don't keep a miss: Jellyfin may be back in a moment
         if len(kept) >= ABOUT_KEPT:
             kept.pop(next(iter(kept)))
         kept[media.id] = (now, info)
