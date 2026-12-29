@@ -1,0 +1,15 @@
+{# The copies found for a film or episode (pick_copy.search), sent after the page (late-part.js). #}
+{% from '_confirm.html' import confirm_submit %}
+<div data-late>
+{% if problem %}<p class="text-warning" role="alert">{{ problem }} Reload the page to try again.</p>
+{% elif not copies %}<div class="empty-state"><p class="mb-0">{{ app }} found no copies.</p></div>
+{% else %}
+{% macro copy_row(c) %}<li class="list-group-item copy-row"><div><strong>{{ c.quality }}</strong> · {{ c.size|size }}{% if c.languages and c.languages != ['English'] %} · {{ c.languages|join(', ') }}{% endif %}{% if c.usual %} <span class="chip">{{ app }}'s choice</span>{% endif %}
+{% if c.refused %}<div class="small text-warning">{{ app }} wouldn't take it: {{ c.refused|join('; ') }}.</div>{% endif %}
+<div class="small text-secondary text-break">{{ c.title }}</div></div>
+<form method="post" action="{{ url_for('main.pick_copy_choose', media_id=media.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="part" value="{{ part.id if part else '' }}"><input type="hidden" name="copy" value="{{ c.token }}">{% if part and part.has_file %}{{ confirm_submit('Pick', 'Download this copy? It replaces the one you have once it’s here.', 'Download it', style='btn-outline-primary', confirm_style='btn-primary') }}{% else %}<button class="btn btn-sm btn-outline-primary">Pick</button>{% endif %}</form></li>{% endmacro %}
+<p class="text-secondary">{{ copies|length }} cop{{ 'y' if copies|length == 1 else 'ies' }}, best first as {{ app }} ranks them{% if copies[-1].refused and not copies[0].refused %}, then those it wouldn't take by itself{% endif %}.</p>
+<ul class="list-group list-unstyled">{% for c in copies[:15] %}{{ copy_row(c) }}{% endfor %}</ul>
+{% if copies|length > 15 %}<details class="mt-2"><summary>{{ copies|length - 15 }} more</summary><ul class="list-group list-unstyled mt-2">{% for c in copies[15:] %}{{ copy_row(c) }}{% endfor %}</ul></details>{% endif %}
+{% endif %}
+</div>

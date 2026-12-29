@@ -746,6 +746,8 @@ def action_name(action):
 
 
 ACTION_WORDS = {
+    "copy_picked": "Copy picked",
+    "copy_arrived": "Picked copy in place",
     "download_discarded": "Leftover download deleted",
     "import_list_switched": "Import list turned on or off",
     "download_cancelled": "Download cancelled",

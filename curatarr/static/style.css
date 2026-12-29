@@ -512,6 +512,11 @@
   }
   /* A card row with something to do: what it is on the left, its buttons on the
      right (title page). On a narrow screen the buttons wrap under the text. */
+  .copy-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
+    > :first-child { flex: 1 1 18rem; min-width: 0; }
+    > form { margin-left: auto; }
+  }
   .action-row {
     flex-wrap: wrap;
     > :first-child { flex: 1 1 18rem; min-width: 0; }

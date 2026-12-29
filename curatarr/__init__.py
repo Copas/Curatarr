@@ -109,6 +109,7 @@ def create_app(test_config=None):
         flag_routes,  # noqa: F401  (adds the flags API)
         franchise_routes,  # noqa: F401  (adds Library → Collections)
         keep_routes,  # noqa: F401  (adds What goes first and Library → Lists)
+        pick_routes,  # noqa: F401  (adds Pick a copy)
         poster_routes,  # noqa: F401  (adds Pictures)
     )
 

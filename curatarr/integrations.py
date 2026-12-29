@@ -818,7 +818,47 @@ def _ignore_releases(client, item_path, label, pattern, name):
         client.request("PUT", item_path, json=item)
 
 
-class SonarrClient(Client):
+class ArrClient(Client):
+    """What Sonarr and Radarr do the same way."""
+
+    def manual_import(self, download_id):
+        """The files of a finished download, as Manual Import would list them."""
+        return self.request(
+            "GET",
+            "/api/v3/manualimport",
+            params={"downloadId": download_id, "filterExistingFiles": "false"},
+            read_timeout=120,
+        )
+
+    def grab(self, release):
+        """Download one release from a search, as interactive search does."""
+        return self.request(
+            "POST",
+            "/api/v3/release",
+            json={"guid": release["guid"], "indexerId": release["indexerId"]},
+        )
+
+    def command(self, name, wait_seconds=0, **fields):
+        """Start a command; with ``wait_seconds``, wait for it to finish
+        (its last state, with status "timeout" if it didn't)."""
+        state = self.request(
+            "POST", "/api/v3/command", json={"name": name, **fields}, destructive=True
+        )
+        deadline = time.monotonic() + wait_seconds
+        while (
+            wait_seconds
+            and isinstance(state, dict)
+            and str(state.get("status", "")).lower()
+            not in {"completed", "failed", "aborted", "cancelled", "orphaned"}
+        ):
+            if time.monotonic() >= deadline:
+                return {**state, "status": "timeout"}
+            time.sleep(1)
+            state = self.request("GET", f"/api/v3/command/{state['id']}")
+        return state
+
+
+class SonarrClient(ArrClient):
     status_path = "/api/v3/system/status"
 
     def series(self):
@@ -980,14 +1020,14 @@ class SonarrClient(Client):
             json={"episodeIds": sorted(episode_ids), "monitored": monitored},
         )
 
-    def releases(self, episode_id):
+    def releases(self, episode_id, wait=300):
         """Every release the indexers have for an episode, with Sonarr's verdict
         on each (this asks every indexer, so it can take a minute or two)."""
         return self.request(
             "GET",
             "/api/v3/release",
             params={"episodeId": episode_id},
-            read_timeout=300,
+            read_timeout=wait,
             attempts=1,
         )
 
@@ -1112,40 +1152,21 @@ class SonarrClient(Client):
     def episode_file(self, file_id):
         return self.request("GET", f"/api/v3/episodefile/{file_id}")
 
-    def command(self, name, wait_seconds=0, **fields):
-        """Start a command; with ``wait_seconds``, wait for it to finish
-        (its last state, with status "timeout" if it didn't)."""
-        state = self.request(
-            "POST", "/api/v3/command", json={"name": name, **fields}, destructive=True
-        )
-        deadline = time.monotonic() + wait_seconds
-        while (
-            wait_seconds
-            and isinstance(state, dict)
-            and str(state.get("status", "")).lower()
-            not in {"completed", "failed", "aborted", "cancelled", "orphaned"}
-        ):
-            if time.monotonic() >= deadline:
-                return {**state, "status": "timeout"}
-            time.sleep(1)
-            state = self.request("GET", f"/api/v3/command/{state['id']}")
-        return state
-
     def rename_candidates(self, series_id):
         return self.request("GET", "/api/v3/rename", params={"seriesId": series_id})
 
 
-class RadarrClient(Client):
+class RadarrClient(ArrClient):
     status_path = "/api/v3/system/status"
 
-    def releases(self, movie_id):
+    def releases(self, movie_id, wait=300):
         """Every release the indexers have for a film, with Radarr's verdict on
         each (this asks every indexer, so it can take a minute or two)."""
         return self.request(
             "GET",
             "/api/v3/release",
             params={"movieId": movie_id},
-            read_timeout=300,
+            read_timeout=wait,
             attempts=1,
         )
 
@@ -1385,14 +1406,6 @@ class RadarrClient(Client):
             "PUT",
             "/api/v3/movie/editor",
             json={"movieIds": [movie_id], "monitored": monitored},
-        )
-
-    def grab(self, release):
-        """Download one release from a search, as Radarr's interactive search does."""
-        return self.request(
-            "POST",
-            "/api/v3/release",
-            json={"guid": release["guid"], "indexerId": release["indexerId"]},
         )
 
 

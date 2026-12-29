@@ -503,6 +503,13 @@ def _dispatch_chapters():
         db.session.rollback()
         current_app.logger.exception("Marking films with no English audio failed")
     try:
+        from . import pick_copy
+
+        pick_copy.sweep()  # first: a picked copy may look like one that's stuck
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Following up on picked copies failed")
+    try:
         from . import failed_downloads
 
         failed_downloads.sweep()

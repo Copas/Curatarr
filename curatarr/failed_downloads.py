@@ -109,8 +109,10 @@ def _dry_run_for(service, group):
 
 def review():
     """One review card per download, even when a season pack has many rows."""
+    from . import pick_copy
     from .services import set_setting, setting
 
+    picked = pick_copy.names()
     found, errors = [], []
     seen = setting(SEEN_KEY, {}) or {}
     kept = dict(seen)
@@ -130,6 +132,8 @@ def review():
         for group in groups.values():
             if len({row.get("title") for row in group}) != 1:
                 continue
+            if pick_copy._plain(group[0].get("title")) in picked:
+                continue  # pick_copy.py sees to it
             unmatched = _unmatched(service, group)
             try:
                 blocked_reason = (

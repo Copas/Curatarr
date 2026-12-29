@@ -729,7 +729,30 @@ class DemoClient:
 
     def releases(self, *_args, **_kwargs):
         self._check()
-        return []
+        kinds = (
+            ("Bluray-1080p", "bluray", 1080, 11.8, []),
+            ("WEBDL-1080p", "webdl", 1080, 5.9, []),
+            ("Bluray-2160p", "bluray", 2160, 58.2, ["Not wanted in profile"]),
+            ("HDTV-720p", "tv", 720, 2.1, ["Not wanted in profile"]),
+        )
+        return [
+            {
+                "guid": f"demo-{n}",
+                "indexerId": 1,
+                "title": f"Demo.Title.{name}-GROUP",
+                "size": int(size * 1024**3),
+                "quality": {
+                    "quality": {"name": name, "source": source, "resolution": height}
+                },
+                "languages": [{"name": "English"}],
+                "rejections": refused,
+            }
+            for n, (name, source, height, size, refused) in enumerate(kinds)
+        ]
+
+    def grab(self, _release):
+        self._check()
+        return {}
 
     def episode_search(self, _episode_ids):
         self._check()
