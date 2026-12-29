@@ -3,10 +3,11 @@
 ## Unreleased
 
 - **Add films and shows from Curatarr.** Library → Add finds a title through Sonarr and Radarr, and you choose what to keep of a show before anything is downloaded: the start and more as it's watched, only the latest episodes, or everything. Added in Sonarr, a show was given its usual first episodes before its own rules could be set.
-- **Downloads.** Library → Downloads shows what Sonarr and Radarr are fetching, how far along it is and what went wrong, and what's due this week. Cancel a download, or ask for a different copy, without opening either.
+- **Downloads.** Library → Downloads shows what Sonarr and Radarr are fetching, how far along it is and what went wrong, and what's airing this week. Cancel a download, or ask for a different copy, without opening either.
 - **Choose what goes first when space runs low.** Settings → Cleanup → What goes first has rules that keep titles longer, or let them go sooner: by director, import list, genre, or whether a person or a list added them. "Keep 1 year longer" counts a title as watched a year later than it was, and rules add up. The page shows what would go first now and what your rules saved. A single title can be kept longer on its own page.
 - **Lists.** Library → Lists shows the lists in Radarr and Sonarr that add titles by themselves, what's on each and what's already here, and turns one off or on.
 - A finished download whose show or film was removed meanwhile is deleted by itself, with *Blocklist downloads that can't import* on in Settings → Automatic. To do used to say it "no longer belongs to one clear title" and offer nothing. One Curatarr can't place gets a Delete button.
+- A show's page no longer says it's waiting for episodes that haven't aired yet, or that the show no longer keeps.
 - Adding a show that was in the library before starts it afresh. Episodes numbered differently since could still be listed as on disk, and ones that were there before weren't downloaded again.
 - A title's page says when Curatarr added a film for you. One Find Favorites had added was said to be added by hand.
 - **Pages have the same name on a phone and a computer.** Phones shortened some tabs, so one page could go by two names: Collections was Sets, and Subtitles was Subs.

@@ -1,9 +1,11 @@
 """Buttons that say what they started, instead of looking unclicked."""
 
+from datetime import timedelta
+
 from test_acquisition_reconcile import _show
 
 from curatarr import db, enrichment
-from curatarr.models import LifecycleAction, MediaPart
+from curatarr.models import LifecycleAction, MediaPart, TitleOverride, utcnow
 from curatarr.services import set_setting
 
 
@@ -39,6 +41,22 @@ def test_a_failed_request_offers_the_button_again(app, client):
     media, _ = _show("Failed", [(1, 1, False)])
     _searched(media, [1001], state="FAILED_FINAL")
     assert "Request now</button>" in client.get(f"/titles/{media.id}").text
+
+
+def test_only_episodes_on_their_way_are_waited_for(app, client):
+    media, parts = _show("News", [(1, n, False) for n in range(1, 5)])
+    now = utcnow()
+    for (_, number), part in parts.items():
+        part.air_date = now + timedelta(days=7 * (number - 3) - 1)
+    _searched(media, [1001, 1002, 1003, 1004])
+    # The fourth is still to air
+    assert "waiting for 3 episodes" in client.get(f"/titles/{media.id}").text
+    db.session.add(
+        TitleOverride(media_identity_id=media.id, override_json={"keep_latest": 1})
+    )
+    parts[(1, 3)].has_file = True
+    db.session.commit()
+    assert "waiting for" not in client.get(f"/titles/{media.id}").text
 
 
 def test_enhance_buttons_show_work_asked_for_but_not_started(app, client):

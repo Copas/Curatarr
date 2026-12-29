@@ -146,6 +146,15 @@ def form(**more):
     } | more
 
 
+def test_latest_is_suggested_only_for_news_and_talk():
+    def newsy(*genres):
+        return adding._newsy({"seriesType": "standard", "genres": list(genres)})
+
+    assert newsy("Comedy", "Talk Show") and newsy("Documentary", "News")
+    assert not newsy("Drama")
+    assert not newsy("Comedy", "Documentary", "Talk Show", "Travel")
+
+
 def test_only_the_latest_are_asked_for(apps, client):
     client.post("/add/series/70", data=form(keep="latest"))
     sent, rules = apps["sonarr"].added[0]

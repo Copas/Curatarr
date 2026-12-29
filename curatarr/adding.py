@@ -27,7 +27,10 @@ WAITING_KEY = "shows_just_added"  # {media id: iso time added}
 WAIT = timedelta(hours=2)  # then the hourly check is left to it
 SHOWN = 12  # results of each kind
 LATEST = 5  # suggested for news and talk shows
-NEWSY = {"news", "talk show", "talk"}
+TALK = {"talk show", "talk"}
+# Shows also filed under these are watched like any other: a motoring or
+# travel show with a studio audience is no talk show.
+NOT_TALK = {"documentary", "travel", "reality"}
 KEEPS = ("first", "latest", "all")
 # Where Sonarr and Radarr get their pictures. Pages may only show pictures
 # from Curatarr itself, so it fetches these; nothing else is ever fetched.
@@ -96,6 +99,16 @@ def _known(kind, row):
     )
 
 
+def _newsy(row) -> bool:
+    """Whether only a show's latest episodes are likely to be wanted."""
+    genres = {str(g).lower() for g in row.get("genres") or []}
+    return (
+        row.get("seriesType") == "daily"
+        or "news" in genres
+        or bool(genres & TALK and not genres & NOT_TALK)
+    )
+
+
 def describe(kind, row) -> dict:
     media = _known(kind, row)
     genres = [str(g) for g in row.get("genres") or []]
@@ -112,8 +125,7 @@ def describe(kind, row) -> dict:
         ),
         "genres": genres,
         "daily": row.get("seriesType") == "daily",
-        "newsy": row.get("seriesType") == "daily"
-        or bool(NEWSY & {g.lower() for g in genres}),
+        "newsy": _newsy(row),
         "poster": _poster(row),
         # In Sonarr or Radarr already, whether or not Curatarr has caught up.
         "here": bool(row.get("id")) or media is not None,

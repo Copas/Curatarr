@@ -2834,11 +2834,23 @@ def requested_waiting(media):
 
     if media.media_type != "series":
         return None
-    since = utcnow() - WAITING
+    now = utcnow()
+    since = now - WAITING
+    # Episodes still to air aren't on their way, though the season they were
+    # asked for with has them; nor are any a show no longer keeps.
+    aired = sorted(
+        (
+            p
+            for p in media.parts
+            if p.kind == "episode" and p.air_date and _as_datetime(p.air_date) <= now
+        ),
+        key=lambda p: _as_datetime(p.air_date),
+    )
+    keep = resolved_policy(media)[0]["keep_latest"]
     missing = {
         p.sonarr_episode_id
-        for p in media.parts
-        if p.kind == "episode" and not p.has_file and p.sonarr_episode_id
+        for p in (aired[-keep:] if keep else aired)
+        if not p.has_file and p.sonarr_episode_id
     }
     for action in (
         db.session.query(LifecycleAction)
