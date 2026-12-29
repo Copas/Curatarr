@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.1 (2026-12-29)
+
+Skip buttons no longer need Intro Skipper: Curatarr finds intros and credits itself and keeps its own list, so that plugin can be uninstalled. Every episode's credits are checked again in the background after updating.
+
 - **Skip Credits no longer needs Intro Skipper.** Curatarr now finds credits it used to miss: ones in faint grey lettering, ones split in two by studio logos (the button came up to a minute and a half late), ones in a file whose picture ends before its sound, and ones in large titles over the show's pictures, by the music the season's credits share. Intro Skipper's markers for episodes whose file Sonarr doesn't know are now kept as well.
 - **Skip Credits no longer skips a silent last scene.** When the credits' music began under the last scene, the button showed there. It now waits for the credits themselves. Every episode's credits are checked again in the background.
 - Uninstalling Intro Skipper no longer confuses later checks. With it gone, Curatarr could take the credits and intros it had placed itself for Intro Skipper's, and check or replace its own work.

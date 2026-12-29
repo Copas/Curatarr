@@ -1,9 +1,10 @@
 # Curatarr Implementation Status
 
 ## Current Phase
-v0.3.0 released (2026-12-26); running live
+v0.3.1 released (2026-12-29); running live
 
 ## Completed
+- v0.3.1 (2026-12-29): release. Skip markers without Intro Skipper (credits rule 6, _own_markers kept apart, SegmentStore.to_check falls back to Curatarr's own store); markers saved before slow reads; playback trouble says what was seen.
 - v0.3.0 (2026-12-26): release. Navigation in seven sections (NAV_SECTIONS), todo.py as one list, Library as one page, Pictures opens on the gallery, settings_index; title pages load outside answers late (late-part.js); search.py on SQLite FTS5 (chapters/search.db, enrichment.index_transcripts); discover and reconcile_user_state read in bulk; history indexes, deferred chapter JSON; worker survives unexpected errors; GALLERY random:<seed>; playback trouble names accounts.
 - v0.2.0 (2026-11-28): release. Since rc143: Gallery compare views and keyboard shortcuts, gallery copies made ahead (originals re-asked daily when Jellyfin has none), origin.sweep skips gone titles (origin_gone, retried daily), browse filters and endless scroll, ignored libraries, segment store without Intro Skipper, forced subtitles for partial dubs, playback_trouble, no-English films deleted outright; database held less (no_autoflush reads, SegmentStore commit before credit pictures, nested-savepoint state_for).
 - v0.2.0rc143 (2026-11-19): MediaIdentity.origin (origin.record/sweep); playlist_keep (in_playlist skips eligible()); CollapseBoxSetItems=false for titles_with_posters and unplayed_movies; poster_language RULE 2; MediaSegment store + /api/v1/jellyfin/segments (plugin 0.11.0.0 serves them).
