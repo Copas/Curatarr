@@ -112,6 +112,7 @@ def _shown(service, group, titles) -> dict:
         "bad": state == "Failed"
         or row.get("trackedDownloadStatus") in ("warning", "error"),
         "media": titles.get((service, arr_id)),
+        "unmatched": arr_id is None,
     }
 
 
@@ -212,6 +213,17 @@ def coming(now=None) -> list[dict]:
     return sorted((d for d in due if d["at"]), key=lambda d: (d["at"], d["title"]))
 
 
+def _key(service):
+    return "seriesId" if service == "sonarr" else "movieId"
+
+
+def _row(service, queue_id):
+    from .services import client
+
+    rows = client(service).queue_records() if service in APPS else []
+    return next((r for r in rows if r.get("id") == queue_id), None)
+
+
 def _find(service, queue_id):
     """The download as it is now: (app, its rows, the episodes or films)."""
     from .failed_downloads import _dry_run_for
@@ -238,9 +250,13 @@ def _find(service, queue_id):
 def cancel(service, queue_id, who=None) -> str:
     """Stop a download and delete what's arrived of it. Its episodes or film
     are unmonitored first, so the app doesn't fetch another copy."""
+    from . import failed_downloads
     from .failed_downloads import _media_id
     from .services import audit
 
+    row = _row(service, queue_id)
+    if row and failed_downloads._stuck(row) and row.get(_key(service)) is None:
+        return failed_downloads.discard(service, queue_id)
     arr, group, targets = _find(service, queue_id)
     db.session.commit()
     if targets:

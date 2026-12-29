@@ -809,12 +809,24 @@ def failed_download_retry(service, queue_id):
     """Remove a completed, blocked download and ask for another release."""
     from . import failed_downloads
 
+    return _download_button(failed_downloads.retry, "retry", service, queue_id)
+
+
+@bp.post("/chapters/problems/download/<service>/<int:queue_id>/discard")
+def failed_download_discard(service, queue_id):
+    """Delete a finished download that matches no title."""
+    from . import failed_downloads
+
+    return _download_button(failed_downloads.discard, "delete", service, queue_id)
+
+
+def _download_button(act, word, service, queue_id):
     in_place = request.headers.get("X-Requested-With") == "fetch"
     try:
-        message = failed_downloads.retry(service, queue_id)
+        message = act(service, queue_id)
     except (IntegrationError, ValueError) as exc:
         db.session.rollback()
-        message = f"Couldn't retry the download: {exc}"
+        message = f"Couldn't {word} the download: {exc}"
         if in_place:
             return jsonify(ok=False, message=message)
         flash(message, "danger")

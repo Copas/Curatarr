@@ -277,3 +277,86 @@ def test_stuck_downloads_count_on_problems(app, monkeypatch):
         set_setting(failed_downloads.WAITING_KEY, {"count": 2, "at": "2026-01-01"})
         db.session.commit()
         assert _nav_counts(True, True)["files"] == before + 2
+
+
+def lost(number=10):
+    """A finished season whose show Sonarr no longer has."""
+    return row(number, None) | {"seriesId": None, "size": 1000}
+
+
+class Forgetful(FakeArr):
+    shows = frozenset({1})
+
+    def one_series(self, series_id):
+        from curatarr.integrations import IntegrationError
+
+        if series_id not in self.shows:
+            raise IntegrationError("gone", status_code=404)
+        return {"id": series_id}
+
+    def cancel_download(self, queue_id):
+        self.calls.append(("delete", queue_id))
+        self.rows = []
+
+
+@pytest.fixture
+def sonarr(app, monkeypatch):
+    from curatarr import db
+    from curatarr.services import set_setting
+
+    arrs = {"sonarr": Forgetful("sonarr", []), "radarr": FakeArr("radarr", [])}
+    monkeypatch.setattr(failed_downloads, "client", arrs.__getitem__)
+    monkeypatch.setattr("curatarr.services.client", arrs.__getitem__)
+    monkeypatch.setattr("curatarr.autofix.automatic", lambda _kind: True)
+    monkeypatch.setattr(failed_downloads, "CHECK_EVERY", failed_downloads.timedelta(0))
+    set_setting("global_policy", {"dry_run": False})
+    db.session.commit()
+    return arrs["sonarr"]
+
+
+def test_a_removed_shows_download_is_deleted_by_itself(sonarr):
+    downloading = row(10, 101, status="downloading")
+    sonarr.rows = [downloading | {"series": {"title": "Wrong Show"}}]
+    failed_downloads.sweep()
+    sonarr.rows = [lost()]
+    failed_downloads.sweep()
+    assert sonarr.calls == []  # the show is still there: only unmatched
+    sonarr.shows = frozenset()
+    assert failed_downloads.sweep() == 1
+    assert sonarr.calls == [("delete", 10)]
+    from curatarr.models import LifecycleAction
+
+    done = LifecycleAction.query.filter_by(action_type="download_discarded").one()
+    assert "Wrong Show was removed from Sonarr" in done.reason_text
+
+
+def test_one_nobody_can_place_waits_for_the_button(sonarr, client):
+    sonarr.rows = [lost()]
+    assert failed_downloads.sweep() == 0 and sonarr.calls == []
+    page = client.get("/todo?show=files").text
+    assert "doesn't match any show in Sonarr" in page.replace("&#39;", "'")
+    assert "Delete download" in page and "Blocklist and try another" not in page
+    client.post("/chapters/problems/download/sonarr/10/discard")
+    assert sonarr.calls == [("delete", 10)]
+
+
+def test_a_matched_download_or_dry_run_is_never_deleted_this_way(sonarr):
+    from curatarr import db
+    from curatarr.services import set_setting
+
+    sonarr.rows = [row(10, 101)]
+    with pytest.raises(ValueError, match="knows what it's for"):
+        failed_downloads.discard("sonarr", 10)
+    sonarr.rows = [lost()]
+    set_setting("global_policy", {"dry_run": True})
+    db.session.commit()
+    with pytest.raises(ValueError, match="Dry run"):
+        failed_downloads.discard("sonarr", 10)
+    assert sonarr.calls == []
+
+
+def test_cancel_on_the_downloads_page_deletes_an_unmatched_one(sonarr, client):
+    sonarr.rows = [lost()]
+    assert "Different copy" not in client.get("/downloads").text
+    client.post("/downloads/sonarr/10/cancel")
+    assert sonarr.calls == [("delete", 10)]
