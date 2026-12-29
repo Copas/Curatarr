@@ -126,6 +126,17 @@ class SegmentStore:
             .order_by(MediaSegment.start)
         ]
 
+    def to_check(self, item_id) -> list[dict]:
+        """The item's segments, to check and change. Intro Skipper answers
+        "not found" for an episode it never analysed, and for every one in the
+        minutes between being uninstalled and Curatarr noticing: this store
+        then goes on alone, rather than the episode being left unchecked."""
+        live = self.segments(item_id)
+        if live is None:
+            self.plugin = None
+            live = self.segments(item_id)
+        return live
+
     def add(self, item_id, kind: str, start: float, end: float) -> str:
         sid = self.plugin.add(item_id, kind, start, end) if self.plugin else uuid()
         row = db.session.get(MediaSegment, sid) or MediaSegment(

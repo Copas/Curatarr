@@ -3938,9 +3938,7 @@ def _mark_segment(state, part, media, kind, *, clear_guesses=False):
         return
     plugin = segments_store(client("jellyfin"))
     _save_before_slow_work()
-    segments = plugin.segments(item_id)
-    if segments is None:
-        return  # Intro Skipper isn't installed
+    segments = plugin.to_check(item_id)
     found = end is not None
     if found:
         start = skip_lead(start)  # the button shows a moment before it starts
@@ -4448,11 +4446,13 @@ def _check_markers(ep: _Episode) -> str:
         return "markers: no Jellyfin item"
     plugin = segments_store(client("jellyfin"))
     try:
-        segments = plugin.segments(item_id)
+        segments = plugin.to_check(item_id)
     except IntegrationError as exc:
         return f"markers: {exc}"
-    if segments is None:
-        return "markers: Intro Skipper not installed"
+    if state.intro_rule is None:
+        # Never really checked, whatever was noted: episodes that came up while
+        # Intro Skipper was being uninstalled were ticked off unlooked at.
+        state.credits_rule = None
     if (state.credits_rule or 0) < CREDITS_RULE and _talk_hidden(state.markers_hidden):
         try:
             segments = _reset_credits(state, plugin, item_id)

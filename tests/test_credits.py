@@ -831,3 +831,38 @@ def test_the_database_is_free_while_the_intro_is_looked_for(app, monkeypatch):
     enrichment._check_markers(_without_intro_skipper(monkeypatch, state))
     assert free == [True]
     assert saved == [[2545.0]]  # what was done is recorded with it
+
+
+def test_an_episode_intro_skipper_doesnt_answer_for_is_still_checked(app, monkeypatch):
+    """Intro Skipper, just uninstalled, answered "not found": the episode was
+    ticked off without a look, and stayed without skip buttons."""
+    from curatarr import enrichment, segments
+
+    class Gone:
+        def __init__(self, _jellyfin):
+            pass
+
+        def segments(self, _item_id):
+            return None
+
+        def add(self, *_a):
+            raise AssertionError("nothing is there to add it to")
+
+    state = SimpleNamespace(
+        id="state", preview_start=None, preview_end=None, markers_hidden=None,
+        credits_rule=enrichment.CREDITS_RULE, intro_rule=None,  # ticked off unlooked at
+    )  # fmt: skip
+    monkeypatch.setattr(enrichment, "_place_intro", lambda *_a: None)
+    monkeypatch.setattr(
+        credits,
+        "credits_start",
+        lambda _p, _d, _g: credits.Found(2545.0, "lettering", True),
+    )
+    ep = _without_intro_skipper(monkeypatch, state)
+    monkeypatch.setattr("curatarr.integrations.IntroSkipper", Gone)
+    monkeypatch.setattr(
+        segments, "store", lambda _j=None: segments.SegmentStore(forward=True)
+    )
+    assert enrichment._check_markers(ep) == "markers: credits added"
+    assert _showing() == [("Credits", 2545.0)]
+    assert state.intro_rule == enrichment.INTRO_RULE
