@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -1179,6 +1180,8 @@ def _since_reset(media):
 
 def _plan_acquisition(media, current_season, event):
     policy, _ = resolved_policy(media)
+    if policy["keep_latest"]:
+        return  # what's watched doesn't matter: latest.py asks for the newest
     if current_season == 0 and not policy["manage_specials"]:
         return
     completed = (
@@ -2363,9 +2366,19 @@ def _plan_show(media, request, now, *, require_recent=True):
     """Apply the always-keep fill and season-ahead catch-up to one show."""
     from datetime import timedelta
 
+    from . import latest
     from .policy import retained
 
     policy, _ = resolved_policy(media)
+    if policy["keep_latest"]:
+        try:
+            latest.plan_downloads(media, policy, request, now)
+        except IntegrationError as exc:  # the next check tries again
+            db.session.rollback()
+            logging.getLogger(__name__).info(
+                "Couldn't ask Sonarr about %s: %s", media.title, exc
+            )
+        return
     if policy["fill_minimum_footprint"]:
         # "Entire series" means never trim, not download everything, so the
         # fill covers at most Season 1.
@@ -2470,7 +2483,7 @@ def _skip_reason(media):
         return "Only TV shows matched to Sonarr can be requested."
     if media.missing_since is not None:
         return "This show is no longer in Jellyfin."
-    if media.series_type == "daily":
+    if media.series_type == "daily" and not resolved_policy(media)[0]["keep_latest"]:
         return "Daily shows are numbered by date, so Curatarr does not request them."
     return None
 
@@ -2481,7 +2494,8 @@ def reconcile_acquisition():
     Covers what event-driven planning misses: always-keep episodes that were
     never downloaded, and a next season that appeared after viewers caught up.
     A show Sonarr has unmonitored is treated like any other: a request monitors
-    the show and only the episodes asked for. Daily shows are left alone.
+    the show and only the episodes asked for. Daily shows are left alone, but
+    for those set to keep their latest episodes (latest.py).
     """
     now = utcnow()
     budget = ACQUISITION_SEARCHES_PER_RUN

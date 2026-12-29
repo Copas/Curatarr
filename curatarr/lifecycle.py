@@ -8,7 +8,7 @@ from math import isfinite
 from sqlalchemy import func, update
 from sqlalchemy.exc import OperationalError
 
-from . import curation, db, leftover_folders
+from . import curation, db, latest, leftover_folders
 from .integrations import IntegrationError
 from .models import (
     AcquisitionState,
@@ -787,7 +787,7 @@ def _validate_deletion(candidate, *, states=("APPROVED",)):
         return "Never Purge is enabled"
     if (
         media.media_type == "series"
-        and candidate.reason_code not in {MANUAL_RESET, WATCHED_EPISODES}
+        and candidate.reason_code not in ASKED_FOR
         and not minimum_satisfied(media.parts, policy)
     ):
         # A requested reset may run with always-keep episodes missing: it only
@@ -795,7 +795,11 @@ def _validate_deletion(candidate, *, states=("APPROVED",)):
         return "Minimum TV footprint is not fully present"
     now = utcnow()
     item = _candidate_input(media)
-    if candidate.reason_code in {MANUAL_RESET, WATCHED_EPISODES}:
+    if candidate.reason_code == latest.REASON and not latest.still_due(
+        candidate, media, policy
+    ):
+        return "These are no longer beyond the show's latest episodes"
+    if candidate.reason_code in ASKED_FOR:
         # Asked for on the title page: the grace period, recent viewing, and
         # Sonarr's series monitored flag do not apply; every other check does.
         if media.sonarr_id is None:
@@ -864,7 +868,12 @@ def _validate_deletion(candidate, *, states=("APPROVED",)):
         if str(providers.get(provider_key)) != str(expected):
             return "Jellyfin provider identity does not match"
         if kind == "sonarr":
-            _tv_file_targets(media, policy, arr, only=candidate.target_part_ids)
+            _tv_file_targets(
+                media,
+                _trim_policy(candidate, policy),
+                arr,
+                only=candidate.target_part_ids,
+            )
     except (TypeError, ValueError) as exc:
         return str(exc)
     except IntegrationError:
@@ -872,13 +881,25 @@ def _validate_deletion(candidate, *, states=("APPROVED",)):
     return None
 
 
+def _trim_policy(candidate, policy):
+    """The always-keep rule for a deletion: none when a show keeps only its
+    latest episodes, where the first ones are the first to go."""
+    return None if candidate.reason_code == latest.REASON else policy
+
+
 def _tv_file_targets(media, policy, arr, only=None):
     """Require current Sonarr mappings to agree before deleting any episode
     file. ``only``: just these episodes (MediaPart ids), never one of the
-    always-keep episodes nor a file another episode shares."""
-    from .policy import retained
+    always-keep episodes nor a file another episode shares. ``policy`` None:
+    no always-keep episodes, just the ones named (a show keeping its latest)."""
+    from .policy import retained as kept_by
 
     only = set(only) if only else None
+    if policy is None and only is None:
+        raise ValueError("Nothing says which episodes to delete")
+
+    def retained(part, policy):
+        return policy is not None and kept_by(part, policy)
 
     local = {
         part.sonarr_episode_id: part
@@ -948,6 +969,8 @@ def _tv_file_targets(media, policy, arr, only=None):
 MANUAL_RESET = "manual_reset"
 REQUESTED_REMOVAL = "requested"
 WATCHED_EPISODES = "watched_episodes"  # Leave after watched, episode by episode
+# Asked for by someone, for this show: not a cleanup rule's own idea.
+ASKED_FOR = {MANUAL_RESET, WATCHED_EPISODES, latest.REASON}
 
 
 def _played_since(last, candidate) -> bool:
@@ -1736,7 +1759,10 @@ def _execute_action(action_id):
                 arr = client("sonarr")
                 policy, _ = resolved_policy(media)
                 target_files = _tv_file_targets(
-                    media, policy, arr, only=candidate.target_part_ids
+                    media,
+                    _trim_policy(candidate, policy),
+                    arr,
+                    only=candidate.target_part_ids,
                 )
                 _snapshot_watch_state(media)
                 deleted_any = False
@@ -1895,12 +1921,13 @@ def reconcile_unknown_actions():
                 policy, _ = resolved_policy(media)
                 files = client("sonarr").episode_files(media.sonarr_id)
                 present_ids = {row.get("id") for row in files}
+                only = set(candidate.target_part_ids or [])
                 targets = [
                     part
                     for part in media.parts
                     if part.kind == "episode"
                     and part.has_file
-                    and not retained(part, policy)
+                    and (part.id in only if only else not retained(part, policy))
                 ]
                 if not targets or any(part.arr_file_id is None for part in targets):
                     complete = False

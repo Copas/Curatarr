@@ -98,6 +98,7 @@ def worker_cycle():
         reconcile_user_state()
         queue_watch_restoration()
         reconcile_acquisition()
+        _keep_latest()
         _curate()
         _sync_jellyfin_plugin()
         _write_protected_paths()
@@ -139,6 +140,17 @@ def _curate():
         except Exception:
             db.session.rollback()
             current_app.logger.exception("Curation step %s failed", step.__name__)
+
+
+def _keep_latest():
+    """Shows that keep only their latest episodes: the older ones go."""
+    try:
+        from . import latest
+
+        latest.sweep()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Trimming shows to their latest episodes failed")
 
 
 def _leave_after_watched():
@@ -539,6 +551,7 @@ def register_commands(app):
                     reconcile_user_state()
                     queue_watch_restoration()
                     reconcile_acquisition()
+                    _keep_latest()
                     _curate()
                 process_pending_events()
                 recover_stale_actions()

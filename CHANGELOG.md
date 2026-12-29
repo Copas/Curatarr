@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Keep only a show's latest episodes.** For news and talk shows: on a show's page, under Actions, choose how many. New episodes are downloaded as they come out, and when one arrives the oldest is deleted, watched or not. Nothing goes before a newer one is in, and favourite episodes and ones someone is partway through stay. It works for daily shows too. Until now Curatarr could only keep a show's first episodes, so it looked for a weekly show's from decades ago.
+- History says "Episodes deleted" when only some of a show's episodes went. It said the show was reset to its first episodes.
+
 ## 0.3.1 (2026-12-29)
 
 Skip buttons no longer need Intro Skipper: Curatarr finds intros and credits itself and keeps its own list, so that plugin can be uninstalled. Every episode's credits are checked again in the background after updating.

@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block content %}
+<p class="mb-2"><a class="link-secondary" href="{{ url_for('main.title', media_id=media.id) }}">&larr; {{ media|labelled }}</a>{{ jellyfin_link_for(media) }}</p>
+<h1 class="h3">Keep only the latest {{ count }} episode{{ '' if count == 1 else 's' }} of {{ media|labelled }}?</h1>
+<p class="text-secondary">The older ones are deleted, watched or not, and from now on the oldest goes each time a new one arrives.</p>
+<div class="card p-3 mb-3">
+  <dl class="row mb-0">
+    <dt class="col-sm-4">Deleted through Sonarr</dt><dd class="col-sm-8">{{ files }} episode file{{ '' if files == 1 else 's' }} ({{ bytes|size }})<details class="mt-1"><summary>Which</summary><ul class="list-unstyled small mb-0">{% for part in older|reverse %}<li>S{{ '%02d'|format(part.season_number) }}E{{ '%02d'|format(part.episode_number or 0) }} · aired {{ part.air_date|when('date') }}</li>{% endfor %}</ul></details></dd>
+    <dt class="col-sm-4">Kept</dt><dd class="col-sm-8">The latest {{ count }}, any favourite episodes, and any that someone is partway through</dd>
+    <dt class="col-sm-4">Afterwards</dt><dd class="col-sm-8">Sonarr downloads new episodes as they come out, and stops looking for older ones.</dd>
+  </dl>
+</div>
+<p class="text-secondary small">Curatarr deletes them at its next sync, within the hour. Nothing goes while an episode of the show is downloading.</p>
+{% if values.dry_run %}<div class="alert alert-info">This library is in <strong>dry run</strong>: Curatarr records what it would delete, but nothing is actually deleted.</div>{% endif %}
+<form method="post" action="{{ url_for('main.title_latest', media_id=media.id) }}" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="count" value="{{ count }}"><input type="hidden" name="confirm" value="yes">
+  <a class="btn btn-outline-secondary" href="{{ url_for('main.title', media_id=media.id) }}#actions">Cancel</a>
+  <button class="btn btn-danger">Keep only the latest {{ count }}</button>
+</form>
+{% endblock %}

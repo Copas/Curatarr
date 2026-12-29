@@ -152,6 +152,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | Feature | What it does | Default |
 |---|---|---|
 | [One season ahead](docs/FEATURES.md#tv-one-season-ahead) | Finish an episode and the rest of the season, and the next, are requested from Sonarr. Shows nobody continued stop downloading. | **On** |
+| [Only the latest episodes](docs/FEATURES.md#tv-one-season-ahead) | For news and talk shows: a show keeps its newest few episodes, and the oldest is deleted each time a new one arrives. Set on the show's page. | Off |
 | [Always something to start](docs/FEATURES.md#tv-one-season-ahead) | Every show keeps its first few episodes; ones that never arrived are searched for once. | **On** |
 | [What's next is ready first](docs/FEATURES.md#continue-watching-and-whats-next) | The next episodes of shows people are watching get their chapters, subtitles and skip markers before the back catalogue. | **On** |
 | [Finished at the credits](docs/FEATURES.md#continue-watching-and-whats-next) | Something stopped in its end credits, or after its last line with only the ending left, is marked watched, so it leaves Continue Watching. | **On** |

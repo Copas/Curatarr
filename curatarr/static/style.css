@@ -1060,4 +1060,5 @@
   /* poster-flip.js: a title's posters, taking turns (turned over in script). */
   poster-flip { display: contents; }
   title-more { display: block; }
+  .latest-count { width: 5rem; }  /* a title page: how many of the latest episodes */
 }

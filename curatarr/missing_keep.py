@@ -68,6 +68,8 @@ def rows():
     for media_id, missing in by_show.items():
         media = missing[0].media
         policy, _ = resolved_policy(media)
+        if policy["keep_latest"]:
+            continue  # its first episodes aren't wanted (latest.py)
         missing = [p for p in missing if retained(p, policy)]
         ids = {p.sonarr_episode_id for p in missing}
         if not missing or ids <= set(ignored.get(media_id, [])):

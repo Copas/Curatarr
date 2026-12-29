@@ -14,6 +14,8 @@ DEFAULTS: dict[str, Any] = {
     "grace_days": 30,
     "minimum_mode": "first_n_episodes",
     "minimum_episodes": 3,
+    # A show that keeps only its newest episodes (latest.py), or None.
+    "keep_latest": None,
     "keep_one_season_ahead": True,
     "fill_minimum_footprint": True,
     "manage_specials": False,
@@ -46,6 +48,7 @@ BOUNDS = {
     "movie_inactivity_days": (1, 3650),
     "grace_days": (0, 3650),
     "minimum_episodes": (1, 100),
+    "keep_latest": (1, 500),
     "notice_days": (0, 365),
     "low_free_percent": (1, 99),
     "critical_free_percent": (1, 99),
@@ -159,6 +162,10 @@ def effective_policy(
 def retained(part, policy: dict) -> bool:
     if part.season_number == 0 and not policy["manage_specials"]:
         return True
+    if policy.get("keep_latest"):
+        # Only latest.py takes these episodes, one by one as newer ones arrive:
+        # to every other rule the whole show is kept.
+        return True
     if policy["minimum_mode"] == "entire_series":
         return True
     if policy["minimum_mode"] == "season_1":
@@ -179,7 +186,7 @@ def reclaimable_bytes(parts, policy: dict) -> int:
 
 
 def minimum_satisfied(parts, policy: dict) -> bool:
-    if policy["minimum_mode"] == "entire_series":
+    if policy.get("keep_latest") or policy["minimum_mode"] == "entire_series":
         return True
     first_season = sorted(
         (part for part in parts if part.kind == "episode" and part.season_number == 1),

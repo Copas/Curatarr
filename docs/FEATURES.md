@@ -157,6 +157,12 @@ The review queue offers **Delete**, **Keep**, **Snooze** and **Never Purge**. Ti
 - **Request now** on a show's page applies these rules immediately. Until the requested episodes arrive (or two days pass) the button gives way to "Requested …, waiting for N episodes".
 - **Monitored or not, the same.** Curatarr treats a show the same whether Sonarr has it monitored or not: when it asks for episodes of an unmonitored show, it monitors the show and only those episodes, so Sonarr doesn't fetch the rest. Unmonitoring a show in Sonarr doesn't keep Curatarr away from it.
 - **A show you've just added to Sonarr** (nothing downloaded yet, added in the last 30 days) is taken on straight away, before Jellyfin lists it, so its always-keep episodes are fetched on the next hourly check.
+- **Keep only the latest episodes**, for news and talk shows, daily ones included: on a show's page, under Actions, choose how many (1 to 500).
+  - Sonarr monitors every episode still to come. One among the latest that never arrived is searched for once, a day after it aired. Older ones Sonarr was still looking for are unmonitored.
+  - When more than that many are on disk, the oldest by air date are deleted through Sonarr at the hourly check, **watched or not and without a Leaving Soon notice**, and unmonitored so they don't come back. Nothing goes until a newer one has arrived, or while an episode of the show is downloading.
+  - Favourite episodes stay, on top of the number, and so does one someone is playing or stopped partway through in the last 30 days. Specials and episodes without an air date are left alone. Being in a playlist doesn't hold an episode; making it a favourite does.
+  - If turning it on would delete episodes, a page lists them first. Never Purge and dry run are respected.
+  - The rest of this section, the cleanup rules and Reset to minimum don't apply to the show while it's on.
 - **Always-keep episodes that never arrived** (every release failed, or none matched the show) are listed on To do and Home. **Search once** monitors just those episodes and searches; the row then shows "Searching…", and after two days either disappears or says the episodes are still missing, with **Dismiss** to stop listing them. **Dismiss** stops listing them straight away.
 
 ---

@@ -618,6 +618,7 @@ NAV_SECTIONS = {
     "main.titles": "library",
     "main.title": "library",
     "main.title_reset": "library",
+    "main.title_latest": "library",
     "main.title_remove": "library",
     "main.free_space": "library",
     "main.shows": "library",
@@ -724,6 +725,17 @@ def action_name(action):
             else None
         )
         series = media is not None and media.media_type == "series"
+        candidate = (
+            db.session.get(PurgeCandidate, action.candidate_id)
+            if series and action.candidate_id
+            else None
+        )
+        if candidate is not None and candidate.target_part_ids:
+            return (
+                "Dry run: would delete episodes"
+                if action.action_type == "would_delete"
+                else "Episodes deleted"
+            )
         if action.action_type == "would_delete":
             return "Dry run: would reset" if series else "Dry run: would delete"
         return "Reset to first episodes" if series else "Deleted"
@@ -734,6 +746,7 @@ def action_name(action):
 
 
 ACTION_WORDS = {
+    "keep_latest_changed": "Keep only the latest episodes",
     "candidate_created": "Suggested for cleanup",
     "leaving_soon_applied": "Leaving Soon poster put on",
     "leaving_soon_removed": "Leaving Soon poster taken off",
@@ -2234,6 +2247,58 @@ def title_reset(media_id):
         reason = blocked.reason_text if blocked else "see History"
         flash(f"The reset was not done: {reason}.", "danger")
     return redirect(url_for("main.title", media_id=media.id))
+
+
+@bp.post("/titles/<media_id>/latest")
+def title_latest(media_id):
+    """Keep only a show's latest episodes, or stop. Asks first when that
+    means deleting some."""
+    from . import latest
+
+    media = db.session.get(MediaIdentity, media_id)
+    if not media or media.media_type != "series":
+        abort(404)
+    back = redirect(url_for("main.title", media_id=media.id) + "#actions")
+    if request.form.get("off"):
+        latest.save(media, None)
+        flash(
+            f"{media.title} goes back to the usual rules. Curatarr may fetch the "
+            "episodes they always keep.",
+            "success",
+        )
+        return back
+    try:
+        count = int(request.form.get("count", ""))
+        if not 1 <= count <= 500:
+            raise ValueError
+    except ValueError:
+        flash("Choose a number of episodes from 1 to 500.", "danger")
+        return back
+    values = title_view(media)["values"]
+    older = latest.excess(media, count)
+    if older and not values["never_purge"] and not request.form.get("confirm"):
+        return render_template(
+            "latest_confirm.html",
+            media=media,
+            count=count,
+            older=older,
+            files=len({p.arr_file_id for p in older}),
+            bytes=sum(p.size_bytes for p in older),
+            values=values,
+        )
+    try:
+        latest.save(media, count)
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+        return back
+    flash(
+        f"{media.title} now keeps only its latest {count} "
+        f"episode{'' if count == 1 else 's'}. Curatarr checks at its next sync, "
+        "and every hour after that.",
+        "success",
+    )
+    return back
 
 
 @bp.post("/titles/<media_id>/request")

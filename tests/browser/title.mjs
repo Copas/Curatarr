@@ -17,6 +17,25 @@ export default {
     }
     return !left.busy && !left.notes.length && left.heading ? true : left;
   },
+  async "Keep only the latest episodes turns on, and off again"({ go, js, sleep }) {
+    await go("/titles?type=series");
+    const buttons = `[...document.querySelectorAll("#actions form[action$='/latest'] button")].map((b) => b.textContent.trim()).join()`;
+    for (const id of await js(film)) {
+      await go("/titles/" + id);
+      if ((await js(buttons)) !== "Turn on") continue;
+      const field = `document.querySelector("#actions input[name=count]")`;
+      const empty = await js(`${field}.form.checkValidity()`);
+      await js(`${field}.value = 500; ${press("Turn on")}`);
+      await sleep(3000);
+      const on = await js(buttons);
+      const width = await js(`${field}.getBoundingClientRect().width`);
+      await js(press("Turn off"));
+      await sleep(3000);
+      const off = await js(buttons);
+      return !empty && on === "Change,Turn off" && width < 120 && off === "Turn on" ? true : { empty, on, width, off };
+    }
+    return "no show offers it";
+  },
   async "Mark as Leaving Soon becomes Undo, and back"({ go, js, sleep }) {
     await go("/titles?type=movie");
     for (const id of await js(film)) {
