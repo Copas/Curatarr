@@ -333,12 +333,13 @@ def _requests(media):
 
 
 def _curatarr_adds(media):
-    """Find Favorites adding a film, or a seasonal title added back."""
+    """Someone adding it from Curatarr, Find Favorites adding a film, or a
+    seasonal title added back."""
     found = (
         db.session.query(LifecycleAction)
         .filter(
             LifecycleAction.media_identity_id == media.id,
-            LifecycleAction.action_type == "film_added",
+            LifecycleAction.action_type.in_(("film_added", "show_added")),
             LifecycleAction.state == "SUCCEEDED",
         )
         .all()
@@ -347,9 +348,12 @@ def _curatarr_adds(media):
         found += [
             action
             for action in db.session.query(LifecycleAction).filter(
-                LifecycleAction.action_type == "seasonal_returned"
+                # A film has no title here yet when it's added.
+                LifecycleAction.action_type.in_(("seasonal_returned", "film_added")),
+                LifecycleAction.media_identity_id.is_(None),
             )
-            if (action.payload_json or {}).get("tmdb_id") == media.tmdb_id
+            if media.media_type == "movie"
+            and (action.payload_json or {}).get("tmdb_id") == media.tmdb_id
         ]
     return sorted(found, key=lambda a: _as_datetime(a.created_at))
 

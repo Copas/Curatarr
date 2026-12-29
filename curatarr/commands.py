@@ -66,6 +66,7 @@ def worker_cycle():
     """
     set_setting("worker_heartbeat_at", utcnow().isoformat())
     process_pending_events()
+    _finish_adding()
     recover_stale_actions()
     reconcile_unknown_actions()
     expire_snoozes()
@@ -140,6 +141,17 @@ def _curate():
         except Exception:
             db.session.rollback()
             current_app.logger.exception("Curation step %s failed", step.__name__)
+
+
+def _finish_adding():
+    """Shows added a moment ago: ask for their episodes once Sonarr lists them."""
+    try:
+        from . import adding
+
+        adding.finish()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Asking for a new show's episodes failed")
 
 
 def _keep_latest():

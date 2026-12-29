@@ -11,6 +11,18 @@ const state = (sel) => `(() => { const f = document.querySelector(${JSON.stringi
            described: (f.getAttribute('aria-describedby') || '').includes(f.dataset.error || '-') }; })()`;
 
 export default {
+  async "adding a show offers what to keep, and asks how many"({ go, js }) {
+    await go("/add?q=demo");
+    const found = await js(`[...document.querySelectorAll(".add-result a")].map((a) => a.getAttribute("href"))`);
+    await go("/add/series/90102");
+    const shown = `[...document.querySelectorAll(".add-count input")].filter((e) => e.checkVisibility()).map((e) => e.name).join()`;
+    const suggested = await js(shown);
+    await js(`document.getElementById("keep-first").click()`);
+    const first = await js(shown);
+    await js(`document.getElementById("keep-all").click()`);
+    const all = await js(shown);
+    return found.length === 3 && suggested === "latest" && first === "first" && all === "" ? true : { found, suggested, first, all };
+  },
   async "a wrong number says so once left, not while typing, and clears when fixed"({ go, js, send, sleep }) {
     await send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await go("/shows/reset-unwatched");

@@ -2,7 +2,7 @@
 // against the background behind it, worst first. WCAG 4.5:1 for normal text,
 // 3:1 for large (24px, or 18.66px bold).
 const PAGES = ["/", "/titles", "/search?q=the", "/chapters", "/todo", "/todo?show=space", "/history",
-  "/library/posters", "/library/posters/gallery", "/settings", "/settings/all", "/titles?view=space", "/shows/reset-unwatched"];
+  "/library/posters", "/library/posters/gallery", "/settings", "/settings/all", "/titles?view=space", "/add?q=demo", "/add/series/90102", "/shows/reset-unwatched"];
 const measure = `(() => {
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const rgba = (c) => { ctx.clearRect(0,0,1,1); ctx.fillStyle = '#000'; ctx.fillStyle = c; ctx.fillRect(0,0,1,1); const d = ctx.getImageData(0,0,1,1).data; return [d[0], d[1], d[2], d[3] / 255]; };

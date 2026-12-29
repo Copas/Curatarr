@@ -454,6 +454,20 @@
     .btn { border-radius: 999px; }
   }
 
+  /* Add: what a search found, and what to keep of a show */
+  .add-results { display: grid; gap: .75rem; }
+  .add-result { display: flex; gap: 1rem; align-items: flex-start; }
+  .add-results .add-result {
+    padding: .75rem; border: 1px solid var(--app-border); border-radius: .85rem; background: var(--app-surface);
+    &:has(a:hover) { border-color: var(--app-accent); }
+  }
+  .add-poster { flex: none; width: 80px; height: 120px; object-fit: cover; border-radius: .4rem; background: var(--app-bg); }
+  .add-about { flex: 1; min-width: 0; }
+  .add-text { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+  .add-choice { padding-block: .6rem; }
+  .add-count { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; }
+  .add-choice:not(:has(:checked)) .add-count { display: none; }
+
   /* Search results */
   .result-card { background: var(--app-surface); border: 1px solid var(--app-border); border-radius: .85rem; padding: .9rem 1rem; }
   .result-title { font-weight: 600; margin-right: auto; }

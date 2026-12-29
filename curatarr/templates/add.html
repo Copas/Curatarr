@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}{{ query ~ ' · ' if query }}Add · Curatarr{% endblock %}
+{% block content %}
+<header class="page-heading"><div><h1>Add</h1><p class="text-secondary mb-0">Find a film or show and choose what to keep before anything is downloaded.</p></div></header>
+<form class="search-hero mb-3" method="get" role="search"><label class="visually-hidden" for="q">Title</label>{{ icon('search') }}<input id="q" name="q" type="search" value="{{ query }}" placeholder="A film or show" required enterkeyhint="search"{% if not query %} autofocus{% endif %}>{% if kind %}<input type="hidden" name="type" value="{{ kind }}">{% endif %}<button class="btn btn-primary">Search</button></form>
+{% if query %}<nav class="chip-row mb-3" aria-label="Show">{% for value, label in kinds.items() %}<a href="{{ url_for('main.add', q=query, type=value or none) }}" class="chip-link{% if kind == value %} active{% endif %}"{% if kind == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endif %}
+{% for app in failed %}<div class="alert alert-warning">{{ app }} didn't answer, so {{ 'shows' if app == 'Sonarr' else 'films' }} may be missing here. Try again in a moment.</div>{% endfor %}
+{% if found %}<ul class="add-results list-unstyled">{% for item in found %}<li class="add-result position-relative">
+  {% if item.poster %}<img class="add-poster" src="{{ add_poster_url(item.poster) }}" alt="" width="80" height="120" loading="lazy" decoding="async">{% else %}<span class="add-poster" aria-hidden="true"></span>{% endif %}
+  <div class="add-about"><h2 class="h6 mb-1">{% if item.media %}<a class="stretched-link" href="{{ url_for('main.title', media_id=item.media.id) }}">{{ item.title }}</a>{% elif item.here %}{{ item.title }}{% else %}<a class="stretched-link" href="{{ url_for('main.add_title', kind=item.kind, outside_id=item.id) }}">{{ item.title }}</a>{% endif %}{% if item.year %} <span class="text-secondary fw-normal">{{ item.year }}</span>{% endif %}</h2>
+    <p class="small text-secondary mb-1">{{ 'Show' if item.kind == 'series' else 'Film' }}{% if item.from %} · {{ item.from }}{% endif %}{% if item.seasons %} · {{ item.seasons }} season{{ '' if item.seasons == 1 else 's' }}{% endif %}{% if item.ended %} · ended{% endif %}{% if item.here %} · <strong>Already in your library</strong>{% endif %}</p>
+    {% if item.about %}<p class="small mb-0 add-text">{{ item.about }}</p>{% endif %}</div>
+</li>{% endfor %}</ul>
+{% elif query and not failed %}<div class="empty-state"><h2 class="h5">Nothing found</h2><p class="mb-0">Check the spelling, or try fewer words.</p></div>{% endif %}
+{% endblock %}

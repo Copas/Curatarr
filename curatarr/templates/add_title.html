@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Add {{ item.title }} · Curatarr{% endblock %}
+{% block content %}
+{% set show = item.kind == 'series' %}
+{% set keep = chosen.get('keep') or ('latest' if item.newsy else 'first') %}
+<p class="mb-2"><a class="link-secondary" href="{{ url_for('main.add', q=item.title) }}">&larr; Search</a></p>
+<div class="add-result mb-4">
+  {% if item.poster %}<img class="add-poster" src="{{ add_poster_url(item.poster) }}" alt="" width="80" height="120" decoding="async">{% endif %}
+  <div class="add-about"><h1 class="h3 mb-1">{{ item.title }}{% if item.year %} <span class="text-secondary fw-normal">{{ item.year }}</span>{% endif %}</h1>
+    <p class="small text-secondary mb-1">{{ 'Show' if show else 'Film' }}{% if item.from %} · {{ item.from }}{% endif %}{% if item.seasons %} · {{ item.seasons }} season{{ '' if item.seasons == 1 else 's' }}{% endif %}{% if item.ended %} · ended{% endif %}</p>
+    {% if item.about %}<p class="mb-0">{{ item.about }}</p>{% endif %}</div>
+</div>
+{% if item.here %}<div class="alert alert-info">{{ item.title }} is already in your library.{% if item.media %} <a href="{{ url_for('main.title', media_id=item.media.id) }}">Open it</a>{% endif %}</div>
+{% else %}<form method="post" class="card p-4"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if show %}<fieldset class="mb-4"><legend class="h5">What to keep</legend>
+    <div class="form-check add-choice"><input class="form-check-input" type="radio" name="keep" value="first" id="keep-first"{% if keep == 'first' %} checked{% endif %}><label class="form-check-label" for="keep-first"><strong>The start, and more as it's watched</strong><br><span class="small text-secondary">Finishing an episode fetches the rest of its season, and the next. For most shows.</span></label>
+      <label class="add-count small">First <input class="form-control form-control-sm latest-count" type="number" inputmode="numeric" name="first" min="1" max="100" value="{{ chosen.get('first') or first }}"> episodes</label></div>
+    <div class="form-check add-choice"><input class="form-check-input" type="radio" name="keep" value="latest" id="keep-latest"{% if keep == 'latest' %} checked{% endif %}><label class="form-check-label" for="keep-latest"><strong>Only the latest episodes</strong><br><span class="small text-secondary">When a new one arrives the oldest is deleted, watched or not. For news and talk shows.</span></label>
+      <label class="add-count small">Latest <input class="form-control form-control-sm latest-count" type="number" inputmode="numeric" name="latest" min="1" max="500" value="{{ chosen.get('latest') or latest }}"> episodes</label></div>
+    <div class="form-check add-choice"><input class="form-check-input" type="radio" name="keep" value="all" id="keep-all"{% if keep == 'all' %} checked{% endif %}><label class="form-check-label" for="keep-all"><strong>Everything</strong><br><span class="small text-secondary">{% if item.seasons %}All {{ item.seasons }} season{{ '' if item.seasons == 1 else 's' }}, and new ones as they come out{% else %}Every episode, and new ones as they come out{% endif %}. Never trimmed.</span></label></div>
+  </fieldset>{% endif %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-6"><label class="form-label w-100">Quality<select class="form-select" name="profile">{% for id, name in places.profiles %}<option value="{{ id }}"{% if (chosen.get('profile') or places.profile)|string == id|string %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></div>
+    {% if places.folders|length > 1 %}<div class="col-md-6"><label class="form-label w-100">Folder<select class="form-select" name="folder">{% for folder in places.folders %}<option value="{{ folder }}"{% if (chosen.get('folder') or places.folder) == folder %} selected{% endif %}>{{ folder }}</option>{% endfor %}</select></label></div>
+    {% else %}<input type="hidden" name="folder" value="{{ places.folder }}">{% endif %}
+  </div>
+  <div><button class="btn btn-primary">Add {{ 'show' if show else 'film' }}</button></div>
+</form>{% endif %}
+{% endblock %}

@@ -157,6 +157,11 @@ The review queue offers **Delete**, **Keep**, **Snooze** and **Never Purge**. Ti
 - **Request now** on a show's page applies these rules immediately. Until the requested episodes arrive (or two days pass) the button gives way to "Requested …, waiting for N episodes".
 - **Monitored or not, the same.** Curatarr treats a show the same whether Sonarr has it monitored or not: when it asks for episodes of an unmonitored show, it monitors the show and only those episodes, so Sonarr doesn't fetch the rest. Unmonitoring a show in Sonarr doesn't keep Curatarr away from it.
 - **A show you've just added to Sonarr** (nothing downloaded yet, added in the last 30 days) is taken on straight away, before Jellyfin lists it, so its always-keep episodes are fetched on the next hourly check.
+- **Add films and shows** (Library → Add): search by name, and Sonarr and Radarr look it up. For a show, choose what to keep first; the choice is saved before Sonarr has the show, so nothing else is fetched:
+  - **The start, and more as it's watched**: the first few episodes (yours to say how many), then the rules here.
+  - **Only the latest episodes**: see below. Suggested for daily shows, news and talk shows.
+  - **Everything**: Sonarr fetches it all and what comes later, and it's never trimmed.
+  - The quality and folder suggested are the ones most of your library uses (for anime, most of your anime). Sonarr and Radarr still do the downloading. Administrators only; anyone else can ask in Seerr.
 - **Keep only the latest episodes**, for news and talk shows, daily ones included: on a show's page, under Actions, choose how many (1 to 500).
   - Sonarr monitors every episode still to come. One among the latest that never arrived is searched for once, a day after it aired. Older ones Sonarr was still looking for are unmonitored.
   - When more than that many are on disk, the oldest by air date are deleted through Sonarr at the hourly check, **watched or not and without a Leaving Soon notice**, and unmonitored so they don't come back. Nothing goes until a newer one has arrived, or while an episode of the show is downloading.

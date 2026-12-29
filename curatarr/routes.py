@@ -746,6 +746,8 @@ def action_name(action):
 
 
 ACTION_WORDS = {
+    "show_added": "Show added",
+    "film_added": "Film added",
     "keep_latest_changed": "Keep only the latest episodes",
     "candidate_created": "Suggested for cleanup",
     "leaving_soon_applied": "Leaving Soon poster put on",

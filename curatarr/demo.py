@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import re
 import secrets
 from datetime import timedelta
 from io import BytesIO
@@ -475,6 +476,62 @@ class DemoClient:
                 ]
             )
         ]
+
+    def quality_profiles(self):
+        self._check()
+        return [{"id": 1, "name": "HD-1080p"}, {"id": 2, "name": "Any"}]
+
+    def root_folders(self):
+        self._check()
+        return [{"path": f"/demo/{'tv' if self.kind == 'sonarr' else 'movies'}"}]
+
+    def lookup(self, text):
+        """Made-up results named after what was typed. (No outage check: it
+        runs beside the request, away from the database.)"""
+        wanted = re.fullmatch(r"tvdb:(\d+)", text)
+        name = "Demo" if wanted else text.strip().title()
+        if self.kind == "radarr":
+            return [
+                {
+                    "tmdbId": 90001,
+                    "title": name,
+                    "year": 2001,
+                    "status": "released",
+                    "studio": "Demo Pictures",
+                    "overview": "A made-up film.",
+                    "genres": ["Drama"],
+                }
+            ]
+        return [
+            {
+                "tvdbId": number,
+                "title": f"{name}{more}",
+                "year": 2010,
+                "status": "continuing",
+                "network": "Demo TV",
+                "overview": "A made-up show.",
+                "genres": genres,
+                "seriesType": kind,
+                "seasons": [{"seasonNumber": n} for n in range(4)],
+            }
+            for number, more, genres, kind in (
+                (90101, "", ["Drama"], "standard"),
+                (90102, " Tonight", ["Talk Show"], "daily"),
+            )
+            if not wanted or int(wanted[1]) == number
+        ]
+
+    def series(self):
+        self._check()
+        return []
+
+    def add_series(self, series):
+        self._check()
+        return series | {"id": series["tvdbId"]}
+
+    def one_series(self, series_id):
+        self._check()
+        return {"id": series_id, "monitored": True}
 
     def lookup_tmdb(self, tmdb_id):
         self._check()

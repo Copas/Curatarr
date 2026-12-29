@@ -799,6 +799,24 @@ class SonarrClient(Client):
     def series(self):
         return self.request("GET", "/api/v3/series")
 
+    def one_series(self, series_id):
+        return self.request("GET", f"/api/v3/series/{series_id}")
+
+    def add_series(self, series):
+        return self.request("POST", "/api/v3/series", json=series)
+
+    def lookup(self, text):
+        """Titles matching a name (or "tvdb:123"), those it has included."""
+        return self.request(
+            "GET", "/api/v3/series/lookup", params={"term": text}, attempts=1
+        )
+
+    def quality_profiles(self):
+        return self.request("GET", "/api/v3/qualityprofile")
+
+    def root_folders(self):
+        return self.request("GET", "/api/v3/rootfolder")
+
     def import_lists(self):
         return self.request("GET", "/api/v3/importlist")
 
@@ -1077,6 +1095,18 @@ class RadarrClient(Client):
 
     def movies(self):
         return self.request("GET", "/api/v3/movie")
+
+    def lookup(self, text):
+        """Titles matching a name (or "tvdb:123"), those it has included."""
+        return self.request(
+            "GET", "/api/v3/movie/lookup", params={"term": text}, attempts=1
+        )
+
+    def quality_profiles(self):
+        return self.request("GET", "/api/v3/qualityprofile")
+
+    def root_folders(self):
+        return self.request("GET", "/api/v3/rootfolder")
 
     def movie(self, movie_id):
         return self.request("GET", f"/api/v3/movie/{movie_id}")
