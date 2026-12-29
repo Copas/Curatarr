@@ -193,6 +193,8 @@ def test_allowlisted_household_can_review_but_not_administer(secured, client):
     for path in (
         "/settings",
         "/setup",
+        "/works",
+        "/works/found",
         "/rules/retention",
         "/history",
         "/operations",

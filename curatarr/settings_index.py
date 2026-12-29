@@ -180,6 +180,11 @@ def pages():
             "entries": [
                 ("Health and errors", url_for("main.operations"), "operations worker"),
                 (
+                    "Does it all work?",
+                    url_for("main.works_page"),
+                    "check test problem search download folder indexer connection",
+                ),
+                (
                     "Setup checklist",
                     url_for("main.setup"),
                     "first run libraries dry run",

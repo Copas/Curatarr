@@ -517,6 +517,13 @@
     > :first-child { flex: 1 1 18rem; min-width: 0; }
     > form { margin-left: auto; }
   }
+  /* Does it all work?: how it went, what it's about, and a button if there's a fix. */
+  .works-row {
+    display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; align-items: start; gap: .25rem .75rem; padding-block: .5rem;
+    & + & { border-top: 1px solid var(--app-border); }
+    > .badge { justify-self: start; }
+    @media (width < 600px) { grid-template-columns: minmax(0, 1fr); }
+  }
   .action-row {
     flex-wrap: wrap;
     > :first-child { flex: 1 1 18rem; min-width: 0; }

@@ -19,7 +19,7 @@
   {{ row(url_for('main.rules', section='household'), 'heart', 'Household', 'Requests, seasonal shelves, Leaving Soon, posters') }}
   {{ row(url_for('main.rules', section='automatic'), 'progress', 'Automatic', 'Fixes and Find Favorites Curatarr does by itself') }}
   {{ row(url_for('main.chapter_settings'), 'enhance', 'Care', 'Chapters, subtitles, skip markers, dubs') }}
-  {{ row(url_for('main.operations'), 'gauge', 'System', 'Health, errors and the setup checklist') }}
+  {{ row(url_for('main.operations'), 'gauge', 'System', 'Check that it all works, health and errors') }}
 </div>{% endif %}
 {% if signed_in_user %}<form method="post" action="{{ url_for('main.sign_out_page') }}" class="more-list"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="more-row">{{ icon('signout') }}<span><strong>Sign out</strong><small>{{ signed_in_user.name }}</small></span></button></form>{% endif %}
 {% endblock %}

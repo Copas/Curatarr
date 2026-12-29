@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% block content %}
-<nav class="chip-row mb-3" aria-label="System">{% for endpoint, label in [('main.operations', 'Health and errors'), ('main.setup', 'Setup checklist')] %}<a class="chip-link{% if request.endpoint == endpoint %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% include '_system_tabs.html' %}
 <div class="eyebrow">Manage</div><h1>Setup</h1>
-<p class="text-secondary">Connect your services, discover libraries, and review the safety settings. Each step updates when it is complete.</p>
+<p class="text-secondary">Connect your services, discover libraries, and review the safety settings. Each step updates when it is complete. <a href="{{ url_for('main.works_page') }}">Does it all work?</a> tests the whole chain, from finding a copy to watching it.</p>
 <div class="card p-3 mb-4"><strong>{{ steps|selectattr('done')|list|length }} of {{ steps|length }} steps complete</strong><progress class="w-100 mt-2" aria-label="Setup progress" value="{{ steps|selectattr('done')|list|length }}" max="{{ steps|length }}"></progress></div>
 <ol class="list-group list-group-numbered mb-4">
 {% for step in steps %}

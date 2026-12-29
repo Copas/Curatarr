@@ -1,0 +1,8 @@
+{# What the check found (works.check), sent after the page (late-part.js). #}
+{% set badges = {'ok': ('success', 'Works'), 'info': ('secondary', 'Note'), 'warn': ('warning', 'Look at this'), 'bad': ('danger', 'Not working')} %}
+<div data-late>
+<p class="h5 mb-3" role="status">{% if trouble %}{{ trouble }} thing{{ '' if trouble == 1 else 's' }} to look at{% else %}Everything works{% endif %}</p>
+{% for step in steps %}<section class="card p-3 mb-3"><h2 class="h6">{{ step.name }}</h2>
+<ul class="list-unstyled mb-0">{% for row in step.lines %}{% set tone, word = badges[row.state] %}<li class="works-row"><span class="badge text-bg-{{ tone }}">{{ word }}</span><div><span class="text-break">{{ row.text }}</span>{% if row.help %}<div class="small text-secondary text-break">{{ row.help }}</div>{% endif %}</div>
+{% if row.fix %}<form method="post" action="{{ url_for('main.works_fix') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="app" value="{{ row.app }}"><button class="btn btn-sm btn-outline-primary" name="fix" value="{{ row.fix[0] }}">{{ row.fix[1] }}</button></form>{% endif %}</li>{% endfor %}</ul></section>{% endfor %}
+</div>

@@ -200,6 +200,19 @@ Policy resolves **title override → library → global → built-in default**. 
 
 ---
 
+## Does it all work?
+
+Settings → System → Does it all work? tests every step a title goes through, and says what's wrong in plain words with what to do about it. Nothing is downloaded or deleted.
+
+- **The apps**: Jellyfin, Sonarr and Radarr answer and accept Curatarr's key, and Curatarr's own background jobs are running.
+- **Finding copies**: Sonarr and Radarr each test the search sites they have switched on.
+- **Downloading**: they test their download app, and whether finished downloads are moved into the library. If not, **Fix it** turns that on.
+- **Into the library**: each folder can be opened and has room (at least 20 GB), and Jellyfin has the titles in it. If it has none, a button asks Jellyfin to look again. The apps can call the same folder by different paths; that's no problem.
+- **Watching**: Jellyfin tells Curatarr what's played, and Curatarr can open the files itself, which only Care needs.
+- Anything else Sonarr or Radarr warns about on its own System page is passed on.
+
+---
+
 ## Ignored libraries
 
 A Jellyfin library Curatarr doesn't manage (one that isn't a Sonarr or Radarr library: home videos, a mixed or private library) can be ignored, in the setup checklist (Settings → System → Setup checklist → Libraries). Curatarr then leaves it alone entirely: it isn't read in, its films get no skip-marker clean-up, and what's played from it is left out of Recently watched, Finished at the credits and playback trouble, and its titles out of poster languages. Which items are in it is asked of Jellyfin at most every half hour. **Include** takes it back. A collections library (box sets) can't be ignored: its titles are the other libraries' own, so ignoring it would ignore them too. History records each switch.

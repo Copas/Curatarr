@@ -455,6 +455,8 @@ class DemoClient:
                 "genres": ["Comedy", "Drama"] if n % 2 else ["Horror", "Thriller"],
                 "qualityProfileId": 1,
                 "rootFolderPath": "/demo/movies",
+                "path": f"/demo/movies/{media.title}",
+                "hasFile": True,
                 "collection": {"tmdbId": 900} if n < 2 else None,
             }
             for n, media in enumerate(self._demo_movies())
@@ -508,6 +510,43 @@ class DemoClient:
                 ]
             )
         ]
+
+    # --- Does it all work? Radarr has two things wrong, one with a button ---
+
+    def providers(self, kind):
+        self._check()
+        if kind == "downloadclient":
+            return [{"id": 1, "name": "SABnzbd", "enable": True}]
+        return [
+            {"id": n, "name": name, "enableRss": True, "enableAutomaticSearch": True}
+            for n, name in ((1, "Example Search"), (2, "Another Search"))
+        ]
+
+    def test_all(self, kind):
+        self._check()
+        if self.kind == "radarr" and kind == "indexer":
+            wrong = [{"errorMessage": "Invalid API Key", "severity": "error"}]
+            return [
+                {"id": 1, "isValid": True, "validationFailures": []},
+                {"id": 2, "isValid": False, "validationFailures": wrong},
+            ]
+        return [{"id": 1, "isValid": True, "validationFailures": []}]
+
+    def warnings(self):
+        self._check()
+        return []
+
+    def download_handling(self):
+        self._check()
+        row = db.session.query(AppSetting).filter_by(key="demo_handling").first()
+        on = self.kind == "sonarr" or bool(row and row.value_json)
+        return {"id": 1, "enableCompletedDownloadHandling": on}
+
+    def save_download_handling(self, _config):
+        self._check()
+        if not db.session.query(AppSetting).filter_by(key="demo_handling").first():
+            db.session.add(AppSetting(key="demo_handling", value_json=True))
+            db.session.commit()
 
     def quality_profiles(self):
         self._check()

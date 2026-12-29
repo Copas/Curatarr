@@ -34,6 +34,7 @@ def test_navigation_marks_the_current_section(app, client):
         f"/history/{action.id}": "History",
         "/settings": "Settings",
         "/setup": "Settings",
+        "/works": "Settings",
         "/operations": "Settings",
         "/chapters/settings": "Settings",
         "/chapters": "Care",

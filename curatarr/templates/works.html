@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}Does it all work? · Curatarr{% endblock %}
+{% block content %}
+{% include '_system_tabs.html' %}
+<header class="page-heading"><div><h1>Does it all work?</h1><p class="text-secondary mb-0">Tests every step from finding a copy to watching it. Nothing is downloaded or deleted.</p></div><a class="btn btn-outline-secondary" href="{{ url_for('main.works_page') }}">Check again</a></header>
+<late-part class="d-block" data-url="{{ url_for('main.works_found') }}"><p class="text-secondary late-note" role="status">Testing each step. This can take a minute…</p></late-part><noscript><a href="{{ url_for('main.works_found') }}">See the results</a></noscript>
+<script src="{{ url_for('static', filename='late-part.js', v='1') }}"></script>
+{% endblock %}

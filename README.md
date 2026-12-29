@@ -136,6 +136,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [Leaving Soon](docs/FEATURES.md#cleanup-is-driven-by-free-space) | Titles about to go count down on their poster, home-screen card and backdrop in Jellyfin, and gather in a Leaving Soon collection. Playing any of it saves it. | **On** |
 | [Free-space cleanup](docs/FEATURES.md#cleanup-is-driven-by-free-space) | When a disk runs low, the titles nobody has touched for longest go first, only as many as needed. | Set a disk to watch |
 | [Household settings](docs/FEATURES.md#what-the-households-choices-change) | Seerr requests stay until whoever asked has watched; favourites and rewatches go to the back of the line; what an import list added goes first. | **On** |
+| [What goes first](docs/FEATURES.md#what-the-households-choices-change) | Your own rules keep titles longer or let them go sooner, by director, list, genre or who added them. | Add a rule |
 | [Seasonal shelves](docs/FEATURES.md#what-the-households-choices-change) | Halloween films stay through October, Christmas ones through December; optionally they come back for their season. | **On** (return: Off) |
 | [Leave after watched](docs/FEATURES.md#leave-after-watched-and-never-compress) | One last watch, then it goes: Leaving Soon starts once it's been watched. Also settable from a remote through the API. | Per title |
 | [Compression first](docs/FEATURES.md#compression-first) | While Tdarr or another transcoder still has work queued, low space waits for it instead of marking titles Leaving Soon. | Off |
@@ -153,6 +154,11 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 |---|---|---|
 | [One season ahead](docs/FEATURES.md#tv-one-season-ahead) | Finish an episode and the rest of the season, and the next, are requested from Sonarr. Shows nobody continued stop downloading. | **On** |
 | [Only the latest episodes](docs/FEATURES.md#tv-one-season-ahead) | For news and talk shows: a show keeps its newest few episodes, and the oldest is deleted each time a new one arrives. Set on the show's page. | Off |
+| [Add films and shows](docs/FEATURES.md#tv-one-season-ahead) | Find a title and choose how much of it to keep, without opening Sonarr or Radarr. | **On** |
+| [Downloads](docs/FEATURES.md#tv-one-season-ahead) | What's being fetched, how far along it is and what's airing this week; cancel one, or ask for a different copy. | **On** |
+| [Pick a copy](docs/FEATURES.md#tv-one-season-ahead) | Choose the exact copy of a film or episode from what can be found. | One click |
+| [Lists](docs/FEATURES.md#tv-one-season-ahead) | The lists that add titles by themselves: what's on each, and a switch. | **On** |
+| [This Week](docs/FEATURES.md#tv-one-season-ahead) | News and talk shows gathered in a Jellyfin collection. | **On** |
 | [Always something to start](docs/FEATURES.md#tv-one-season-ahead) | Every show keeps its first few episodes; ones that never arrived are searched for once. | **On** |
 | [What's next is ready first](docs/FEATURES.md#continue-watching-and-whats-next) | The next episodes of shows people are watching get their chapters, subtitles and skip markers before the back catalogue. | **On** |
 | [Finished at the credits](docs/FEATURES.md#continue-watching-and-whats-next) | Something stopped in its end credits, or after its last line with only the ending left, is marked watched, so it leaves Continue Watching. | **On** |
@@ -217,6 +223,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 |---|---|---|
 | [Jellyfin sign-in](docs/FEATURES.md#signing-in-and-who-sees-what) | Everyone signs in with their own Jellyfin account; household members can browse, search and say Keep, only administrators approve deletions. | **On** |
 | [Library](docs/FEATURES.md#library) | Every show and film in Jellyfin, filtered by recently watched, favourites, never watched, recently added or custom posters, for anyone or one person. | **On** |
+| [Does it all work?](docs/FEATURES.md#does-it-all-work) | Tests every step from finding a copy to watching it, and says what's wrong and what to do about it. | One click |
 | [Ignored libraries](docs/FEATURES.md#ignored-libraries) | A Jellyfin library Curatarr doesn't manage (home videos, a private library) is left alone entirely. | Per library |
 | Phone-friendly | Every page works on a phone, in light or dark. | **On** |
 | [API and metrics](docs/API.md) | Status and counts for home dashboards, a read-only API key, and metrics. | **On** |

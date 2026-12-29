@@ -111,6 +111,7 @@ def create_app(test_config=None):
         keep_routes,  # noqa: F401  (adds What goes first and Library → Lists)
         pick_routes,  # noqa: F401  (adds Pick a copy)
         poster_routes,  # noqa: F401  (adds Pictures)
+        works_routes,  # noqa: F401  (adds Does it all work?)
     )
 
     app.register_blueprint(bp)

@@ -657,6 +657,10 @@ class JellyfinClient(Client):
             params={"Ids": ",".join(item_ids)},
         )
 
+    def scan_libraries(self):
+        """Look for new files in every library."""
+        return self.request("POST", "/Library/Refresh")
+
     def refresh_images(self, item_id):
         """Download an item's artwork afresh from its metadata providers."""
         return self.request(
@@ -820,6 +824,41 @@ def _ignore_releases(client, item_path, label, pattern, name):
 
 class ArrClient(Client):
     """What Sonarr and Radarr do the same way."""
+
+    def providers(self, kind):
+        """The search sites ("indexer") or download apps ("downloadclient")."""
+        return self.request("GET", f"/api/v3/{kind}")
+
+    def test_all(self, kind):
+        """Have it test those that are switched on, as its Test All button does.
+        It answers 400 when any fails, with the same list of results."""
+        try:
+            return self.request(
+                "POST", f"/api/v3/{kind}/testall", json={}, read_timeout=90
+            )
+        except IntegrationError as exc:
+            response = getattr(exc.__cause__, "response", None)
+            if exc.status_code != 400 or response is None:
+                raise
+            try:
+                results = response.json()
+            except ValueError:
+                results = None
+            if not isinstance(results, list):
+                raise
+            return results
+
+    def warnings(self):
+        """What it warns about on its own System page."""
+        return self.request("GET", "/api/v3/health")
+
+    def download_handling(self):
+        return self.request("GET", "/api/v3/config/downloadclient")
+
+    def save_download_handling(self, config):
+        return self.request(
+            "PUT", f"/api/v3/config/downloadclient/{config['id']}", json=config
+        )
 
     def manual_import(self, download_id):
         """The files of a finished download, as Manual Import would list them."""

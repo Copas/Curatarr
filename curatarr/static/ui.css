@@ -227,9 +227,10 @@
   .btn-light { --btn-fg: var(--app-text); --btn-bg: var(--app-raised); --btn-line: var(--app-border); }
   /* Outlined: filled in their colour on hover. */
   .btn-outline-secondary { --btn-fg: var(--app-strong); --btn-line: var(--app-border); --btn-hover-bg: var(--app-border); }
-  .btn-outline-success, .btn-outline-danger, .btn-outline-warning {
+  .btn-outline-primary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning {
     --btn-line: var(--btn-fg); --btn-hover-bg: var(--btn-fg); --btn-hover-fg: var(--app-surface);
   }
+  .btn-outline-primary { --btn-fg: var(--app-link); }
   .btn-outline-success { --btn-fg: var(--app-success); }
   .btn-outline-danger { --btn-fg: var(--app-danger); }
   .btn-outline-warning { --btn-fg: var(--app-warning); }
@@ -456,6 +457,7 @@
   .text-bg-success { color: light-dark(#fff, #0b1620); background: var(--app-success); }
   .text-bg-info { color: var(--app-text); background: color-mix(in srgb, var(--app-accent) 25%, var(--app-surface)); }
   .text-bg-warning { color: #1f1600; background: #f2c14e; }
+  .text-bg-danger { color: light-dark(#fff, #0b1620); background: var(--app-danger); }
 
   .align-baseline { vertical-align: baseline; }
   .align-middle { vertical-align: middle; }
