@@ -123,7 +123,7 @@ def test_its_picture_is_the_four_leaving_soonest(app, monkeypatch):
     monkeypatch.setattr(
         leaving_collection,
         "_set_poster",
-        lambda _j, _c, items: drawn.append(list(items)) or True,
+        lambda _j, _c, items, _look: drawn.append(list(items)) or True,
     )
     with app.app_context():
         film = _film()

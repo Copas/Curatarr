@@ -32,6 +32,7 @@ DEFAULTS = {
     "seasonal_return": False,
     "season_lead_days": 14,
     "leaving_collection": True,
+    "this_week": True,  # this_week.py: shows keeping only their latest episodes
     "poster_language": True,
     "playlist_keeps": True,  # playlist_keep.py: titles in a playlist skip automatic cleanup
     "picks": False,  # picks.py: a playlist of films for each account
@@ -109,6 +110,7 @@ def save_options(form):
     values["seasonal"] = form.get("seasonal") == "on"
     values["seasonal_return"] = form.get("seasonal_return") == "on"
     values["leaving_collection"] = form.get("leaving_collection") == "on"
+    values["this_week"] = form.get("this_week") == "on"
     values["poster_language"] = form.get("poster_language") == "on"
     values["playlist_keeps"] = form.get("playlist_keeps") == "on"
     values["picks"] = form.get("picks") == "on"

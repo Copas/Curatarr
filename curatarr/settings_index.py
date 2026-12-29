@@ -31,6 +31,11 @@ CARDS = {
         ("seasonal", "Seasonal shelves", "halloween christmas holiday"),
         ("picks", "Picks for each person", "playlist recommendations"),
         ("leaving", "Leaving Soon collection", "jellyfin row"),
+        (
+            "this-week",
+            "This Week collection",
+            "news talk shows latest episodes jellyfin row",
+        ),
         ("playlists", "Titles in playlists", "keep from cleanup"),
         ("posters", "Posters in your language", "foreign artwork tmdb"),
     ],

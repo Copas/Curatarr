@@ -287,6 +287,7 @@ def test_household_choices_page_saves(app, client):
         "seasonal": False,
         "seasonal_return": False,
         "leaving_collection": False,  # an unticked box
+        "this_week": False,
         "poster_language": False,
         "playlist_keeps": False,
     }

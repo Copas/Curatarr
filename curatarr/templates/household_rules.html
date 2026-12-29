@@ -77,6 +77,10 @@
   <p class="text-secondary">Besides the countdown on their pictures, titles Leaving Soon can be gathered in a Jellyfin collection everyone sees (it's created as "Leaving Soon"; rename it in Jellyfin if you like).</p>
   {{ switch('leaving_collection', 'Keep a Leaving Soon collection in Jellyfin', options.leaving_collection) }}
 {% endcall %}
+{% call card('this-week', 'files', 'This Week collection', 'Shows that keep only their latest episodes' if options.this_week else 'Off', options.this_week, toggles='this_week') %}
+  <p class="text-secondary">Shows set to keep only their latest episodes, such as news and talk shows, can be gathered in a Jellyfin collection so they're easy to find (it's created as "This Week"; rename it in Jellyfin if you like).</p>
+  {{ switch('this_week', 'Keep a This Week collection in Jellyfin', options.this_week) }}
+{% endcall %}
 {% call card('playlists', 'list', 'Titles in playlists', 'Kept from automatic cleanup' if options.playlist_keeps else 'Cleaned up like any other', options.playlist_keeps, toggles='playlist_keeps') %}
   <p class="text-secondary">Someone who puts a film or show in a Jellyfin playlist means to watch it, so space-saving and inactivity cleanup skip it while it's there (a show counts when any of its episodes is in one). You can still remove it yourself. Curatarr's own Picks playlists don't count.</p>
   {{ switch('playlist_keeps', 'Keep titles in playlists from automatic cleanup', options.playlist_keeps) }}

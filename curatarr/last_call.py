@@ -19,7 +19,6 @@ one. Settings → Household, off by default.
 from datetime import timedelta
 
 from . import db
-from .integrations import IntegrationError
 from .models import Library, MediaIdentity, PurgeCandidate, utcnow
 
 REASON = "last_call"
@@ -246,55 +245,15 @@ def _soonest() -> list[str]:
 
 def sync_collection() -> dict | None:
     """Make the Last Call collection hold the films in Last call and every
-    title Leaving Soon. Asks Jellyfin only when that changed."""
+    title Leaving Soon."""
     from .artwork import LAST_CALL_AMBER
-    from .leaving_collection import _norm, poster
-    from .services import client, set_setting, setting
+    from .leaving_collection import hold
 
-    stored = setting(COLLECTION_KEY, {}) or {}
-    soonest = _soonest()
-    wanted = set(soonest)
-    if not wanted and not stored.get("id"):
-        return None
-    if (
-        stored.get("id")
-        and set(stored.get("items", [])) == wanted
-        and stored.get("poster") == soonest[:4]
-    ):
-        return stored
-    jellyfin = client("jellyfin")
-    try:
-        collection = stored.get("id")
-        if collection and not jellyfin.collection_exists(collection):
-            collection = None  # deleted in Jellyfin: made again
-        if collection is None:
-            if not wanted:
-                set_setting(COLLECTION_KEY, {})
-                db.session.commit()
-                return None
-            collection = jellyfin.create_collection(COLLECTION_NAME, sorted(wanted))
-        else:
-            have = {_norm(i) for i in jellyfin.collection_items(collection)}
-            if wanted - have:
-                jellyfin.add_to_collection(collection, sorted(wanted - have))
-            if have - wanted:
-                jellyfin.remove_from_collection(collection, sorted(have - wanted))
-        images = []
-        for item in _soonest()[:4]:
-            try:
-                images.append(jellyfin.image(item))
-            except IntegrationError:
-                continue
-        try:
-            jellyfin.put_image(
-                collection,
-                poster(images, "LAST CALL", LAST_CALL_AMBER, "#111111"),
-            )
-        except IntegrationError:
-            pass  # drawn again when the collection next changes
-    except IntegrationError:
-        return stored
-    stored = {"id": collection, "items": sorted(wanted), "poster": soonest[:4]}
-    set_setting(COLLECTION_KEY, stored)
-    db.session.commit()
-    return stored
+    return hold(
+        COLLECTION_KEY,
+        COLLECTION_NAME,
+        _soonest(),
+        label="LAST CALL",
+        colour=LAST_CALL_AMBER,
+        ink="#111111",
+    )

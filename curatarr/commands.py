@@ -249,6 +249,13 @@ def _sync_leaving_collection():
     except Exception:
         db.session.rollback()
         current_app.logger.exception("Updating Last call failed")
+    try:
+        from . import this_week
+
+        this_week.sync()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Updating the This Week collection failed")
 
 
 def _dispatch_chapters():

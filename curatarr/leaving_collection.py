@@ -47,19 +47,24 @@ def _norm(item_id: str) -> str:
 
 
 def sync() -> dict | None:
-    """Make the collection hold exactly the titles Leaving Soon. Asks Jellyfin
-    only when that set changed since the last sync (or the collection is new)."""
+    """Make the collection hold exactly the titles Leaving Soon."""
+    return hold(KEY, NAME, _soonest())
+
+
+def hold(key, name, ordered, **look) -> dict | None:
+    """Make a Curatarr collection hold exactly the titles ``ordered``, with
+    the first four on its poster (``look``: see poster). Asks Jellyfin only
+    when they changed since the last time (or the collection is new)."""
     from .services import client, set_setting, setting
 
-    stored = setting(KEY, {}) or {}
-    soonest = _soonest()
-    wanted = set(soonest)
+    stored = setting(key, {}) or {}
+    wanted, shown = set(ordered), ordered[:4]
     if not wanted and not stored.get("id"):
         return None  # nothing to show, and no collection yet
     if (
         stored.get("id")
         and set(stored.get("items", [])) == wanted
-        and stored.get("poster") == soonest[:4]
+        and stored.get("poster") == shown
     ):
         return stored
     jellyfin = client("jellyfin")
@@ -69,11 +74,10 @@ def sync() -> dict | None:
             collection = None  # deleted in Jellyfin: make a new one
         if collection is None:
             if not wanted:
-                set_setting(KEY, {})
+                set_setting(key, {})
                 db.session.commit()
                 return None
-            collection = jellyfin.create_collection(NAME, sorted(wanted))
-            have = set(wanted)
+            collection = jellyfin.create_collection(name, sorted(wanted))
         else:
             have = {_norm(i) for i in jellyfin.collection_items(collection)}
             if wanted - have:
@@ -82,14 +86,13 @@ def sync() -> dict | None:
                 jellyfin.remove_from_collection(collection, sorted(have - wanted))
     except IntegrationError:
         return stored  # try again next pass
-    shown = soonest[:4]
     stored = {
         "id": collection,
         "items": sorted(wanted),
-        # The four leaving soonest, drawn again when those change.
-        "poster": shown if _set_poster(jellyfin, collection, shown) else None,
+        # Drawn again when the first four change.
+        "poster": shown if _set_poster(jellyfin, collection, shown, look) else None,
     }
-    set_setting(KEY, stored)
+    set_setting(key, stored)
     db.session.commit()
     return stored
 
@@ -99,7 +102,7 @@ def poster(
 ) -> bytes:
     """The collection's poster: up to four of its titles' posters in a grid,
     under a red LEAVING SOON band like the one on their own posters (or
-    another label and colour, for Last Call)."""
+    another label and colour, for the other collections)."""
     from io import BytesIO
 
     from PIL import Image, ImageDraw
@@ -137,7 +140,7 @@ def poster(
     return output.getvalue()
 
 
-def _set_poster(jellyfin, collection, items) -> bool:
+def _set_poster(jellyfin, collection, items, look) -> bool:
     """Jellyfin draws nothing for a collection made through its API."""
     images = []
     for item in items[:4]:
@@ -146,7 +149,7 @@ def _set_poster(jellyfin, collection, items) -> bool:
         except IntegrationError:
             continue
     try:
-        jellyfin.put_image(collection, poster(images))
+        jellyfin.put_image(collection, poster(images, **look))
     except IntegrationError:
         return False  # tried again next pass
     return True

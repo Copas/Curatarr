@@ -10,6 +10,7 @@
 - A show's page no longer says it's waiting for episodes that haven't aired yet, or that the show no longer keeps.
 - A title just added shows its poster and summary from Sonarr or Radarr until Jellyfin has it. Its page showed a broken picture and said Jellyfin couldn't be reached.
 - Pages stay inside a phone's screen. On a show's page the Leave after watched choices ran off the side, and the page scrolled sideways; a few other pages were slightly too wide.
+- **This Week in Jellyfin.** Shows that keep only their latest episodes, such as news and talk shows, are gathered in a Jellyfin collection called This Week, so they're easy to find. Settings → Household turns it off.
 - Adding a show that was in the library before starts it afresh. Episodes numbered differently since could still be listed as on disk, and ones that were there before weren't downloaded again.
 - A title's page says when Curatarr added a film for you. One Find Favorites had added was said to be added by hand.
 - **Pages have the same name on a phone and a computer.** Phones shortened some tabs, so one page could go by two names: Collections was Sets, and Subtitles was Subs.
