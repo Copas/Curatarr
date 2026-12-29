@@ -326,8 +326,40 @@ class DemoClient:
         return {"records": [{key: 2}]}
 
     def queue_records(self, quick=False):
-        self._check()
-        return []
+        if self.kind != "sonarr":
+            return []
+        return [
+            {
+                "id": 7,
+                "downloadId": "demo-7",
+                "seriesId": 900,
+                "episodeId": 9001,
+                "title": "Demo.Tonight.S03E04.1080p.WEB",
+                "status": "downloading",
+                "trackedDownloadState": "downloading",
+                "size": 2_000_000_000,
+                "sizeleft": 500_000_000,
+                "timeleft": "00:04:10",
+                "series": {"title": "Demo Tonight"},
+                "episode": {"seasonNumber": 3, "episodeNumber": 4},
+            },
+        ]
+
+    def calendar(self, start, _end):
+        if self.kind != "sonarr":
+            return []
+        return [
+            {
+                "seriesId": 900,
+                "seasonNumber": 3,
+                "episodeNumber": 5,
+                "title": "Five",
+                "monitored": True,
+                "hasFile": False,
+                "series": {"title": "Demo Tonight"},
+                "airDateUtc": (start + timedelta(days=2)).isoformat(),
+            },
+        ]
 
     def commands(self):
         self._check()

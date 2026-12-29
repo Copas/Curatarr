@@ -746,6 +746,8 @@ def action_name(action):
 
 
 ACTION_WORDS = {
+    "download_cancelled": "Download cancelled",
+    "download_replaced": "Asked for a different copy",
     "show_added": "Show added",
     "film_added": "Film added",
     "keep_latest_changed": "Keep only the latest episodes",

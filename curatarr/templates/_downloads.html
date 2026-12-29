@@ -1,0 +1,18 @@
+{# What's downloading now, redrawn by <live-downloads>. Needs `found` and `failed`. #}
+{% from '_confirm.html' import confirm_submit %}
+<live-downloads data-url="{{ url_for('main.downloads_now') }}">
+{% for app in failed %}<div class="alert alert-warning">{{ app }} isn't answering, so its downloads aren't shown.</div>{% endfor %}
+{% for d in found %}<article class="download">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+    <div><h3 class="h6 mb-0">{% if d.media %}<a href="{{ url_for('main.title', media_id=d.media.id) }}">{{ d.title }}</a>{% else %}{{ d.title }}{% endif %}{% if d.what %} <span class="text-secondary fw-normal">{{ d.what }}</span>{% endif %}</h3></div>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{{ url_for('main.download_action', service=d.service, queue_id=d.id, what='another') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ confirm_submit('Different copy', 'Delete this copy, never use it again, and look for another?', 'Find another', style='btn-outline-secondary', confirm_style='btn-primary') }}</form>
+      <form method="post" action="{{ url_for('main.download_action', service=d.service, queue_id=d.id, what='cancel') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ confirm_submit('Cancel', 'Stop this download and not look for another copy?', 'Stop it') }}</form>
+    </div>
+  </div>
+  <progress max="100" value="{{ d.done }}" aria-label="{{ d.title }} {{ d.what }} downloaded">{{ d.done }}%</progress>
+  <div class="small{{ ' text-warning' if d.bad else ' text-secondary' }}">{{ d.state }}{% if d.state == 'Downloading' %} · {{ d.done }}%{% endif %}{% if d.minutes is not none %} · about {% if d.minutes >= 60 %}{{ d.minutes // 60 }} h {% endif %}{{ d.minutes % 60 }} min left{% endif %}</div>
+  {% for text in d.trouble %}<div class="small text-secondary">{{ text }}</div>{% endfor %}
+  {% if d.release and d.release != d.title %}<div class="small text-secondary download-release">{{ d.release }}</div>{% endif %}
+</article>{% else %}{% if not failed %}<div class="empty-state"><p class="mb-0">Nothing is downloading right now.</p></div>{% endif %}{% endfor %}
+</live-downloads>

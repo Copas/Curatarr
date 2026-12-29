@@ -162,6 +162,10 @@ The review queue offers **Delete**, **Keep**, **Snooze** and **Never Purge**. Ti
   - **Only the latest episodes**: see below. Suggested for daily shows, news and talk shows.
   - **Everything**: Sonarr fetches it all and what comes later, and it's never trimmed.
   - The quality and folder suggested are the ones most of your library uses (for anime, most of your anime). Sonarr and Radarr still do the downloading. Administrators only; anyone else can ask in Seerr.
+- **Downloads** (Library → Downloads) lists what Sonarr and Radarr are fetching, trouble first, with progress and time left, and updates itself while it's open. Below it is what's due in the next seven days.
+  - **Different copy** deletes this one, tells Sonarr or Radarr never to use it again, and searches for another.
+  - **Cancel** stops the download, deletes what had arrived, and unmonitors the episode or film so it isn't fetched again.
+  - Both ask first, show in History, and are refused in dry run. Downloads that finished but couldn't be added are also on To do.
 - **Keep only the latest episodes**, for news and talk shows, daily ones included: on a show's page, under Actions, choose how many (1 to 500).
   - Sonarr monitors every episode still to come. One among the latest that never arrived is searched for once, a day after it aired. Older ones Sonarr was still looking for are unmonitored.
   - When more than that many are on disk, the oldest by air date are deleted through Sonarr at the hourly check, **watched or not and without a Leaving Soon notice**, and unmonitored so they don't come back. Nothing goes until a newer one has arrived, or while an episode of the show is downloading.

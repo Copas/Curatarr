@@ -105,6 +105,7 @@ def create_app(test_config=None):
         add_routes,  # noqa: F401  (adds Library → Add)
         artwork_routes,  # noqa: F401  (adds Pictures → Make and its workers)
         chapter_routes,  # noqa: F401  (adds the chapter pages to bp)
+        download_routes,  # noqa: F401  (adds Library → Downloads)
         flag_routes,  # noqa: F401  (adds the flags API)
         franchise_routes,  # noqa: F401  (adds Library → Collections)
         poster_routes,  # noqa: F401  (adds Pictures)

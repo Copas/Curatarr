@@ -844,6 +844,7 @@ class SonarrClient(Client):
                 "pageSize": 1000,
                 "includeUnknownSeriesItems": "true",
                 "includeEpisode": "true",
+                "includeSeries": "true",
             },
         )
         if page.get("totalRecords", 0) > len(page.get("records", [])):
@@ -858,6 +859,34 @@ class SonarrClient(Client):
             f"/api/v3/series/{series_id}",
             params={"deleteFiles": "true", "addImportListExclusion": "true"},
             destructive=True,
+        )
+
+    def cancel_download(self, queue_id):
+        """Stop a download and delete its files; the release isn't refused."""
+        return self.request(
+            "DELETE",
+            f"/api/v3/queue/{queue_id}",
+            params={
+                "removeFromClient": "true",
+                "blocklist": "false",
+                "skipRedownload": "true",
+            },
+            destructive=True,
+        )
+
+    def calendar(self, start, end):
+        """What's due between two times, monitored titles only."""
+        return self.request(
+            "GET",
+            "/api/v3/calendar",
+            params={
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "unmonitored": "false",
+                "includeSeries": "true",
+            },
+            read_timeout=10,
+            attempts=1,
         )
 
     def remove_failed_download(self, queue_id):
@@ -1132,6 +1161,34 @@ class RadarrClient(Client):
         if page.get("totalRecords", 0) > len(page.get("records", [])):
             raise IntegrationError("Radarr queue is too large to review safely")
         return page.get("records", [])
+
+    def cancel_download(self, queue_id):
+        """Stop a download and delete its files; the release isn't refused."""
+        return self.request(
+            "DELETE",
+            f"/api/v3/queue/{queue_id}",
+            params={
+                "removeFromClient": "true",
+                "blocklist": "false",
+                "skipRedownload": "true",
+            },
+            destructive=True,
+        )
+
+    def calendar(self, start, end):
+        """What's due between two times, monitored titles only."""
+        return self.request(
+            "GET",
+            "/api/v3/calendar",
+            params={
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "unmonitored": "false",
+                "includeSeries": "true",
+            },
+            read_timeout=10,
+            attempts=1,
+        )
 
     def remove_failed_download(self, queue_id):
         """Remove and blocklist one download without Radarr auto-redownloading."""

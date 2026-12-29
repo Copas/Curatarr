@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Downloads · Curatarr{% endblock %}
+{% block content %}
+<header class="page-heading"><div><h1>Downloads</h1><p class="text-secondary mb-0">What's on its way to the library. This page keeps itself up to date.</p></div></header>
+<section aria-labelledby="now-heading" class="mb-4"><h2 class="section-title" id="now-heading">Now</h2>
+{% include '_downloads.html' %}</section>
+<section aria-labelledby="coming-heading"><h2 class="section-title" id="coming-heading">Due this week</h2>
+{% if coming %}<ul class="list-group list-unstyled">{% for c in coming %}<li class="list-group-item d-flex flex-wrap justify-content-between gap-2"><span>{% if c.media %}<a href="{{ url_for('main.title', media_id=c.media.id) }}">{{ c.title }}</a>{% else %}<strong>{{ c.title }}</strong>{% endif %} <span class="text-secondary">{{ c.what }}{% if c.name and c.name != 'TBA' %} · {{ c.name }}{% endif %}</span></span><span class="text-secondary text-nowrap">{{ c.at|when }}</span></li>{% endfor %}</ul>
+{% else %}<p class="text-secondary">Nothing new is due in the next seven days.</p>{% endif %}</section>
+<script src="{{ url_for('static', filename='live-downloads.js', v='1') }}"></script>
+{% endblock %}
