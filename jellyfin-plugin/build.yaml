@@ -6,10 +6,10 @@ owner: "Copas"
 overview: "Leaving Soon instead of Delete, playable audio for each device, and posters per account, with Curatarr"
 description: >
   Makes Jellyfin and Curatarr work together. Delete in any Jellyfin app marks
-  a film or show Leaving Soon instead of deleting its files, so it leaves
-  through Radarr or Sonarr and can still be saved; each device plays the copy
-  and audio track it can play without converting; and each account can have
-  posters of its own.
+  a film Leaving Soon instead of deleting its file, so it can still be saved,
+  and removes a show through Sonarr; each device plays the copy and audio
+  track it can play without converting; each account can have posters of its
+  own; and Curatarr's skip markers become Jellyfin's Skip buttons.
 category: "General"
 artifacts:
   - "Jellyfin.Plugin.Curatarr.dll"

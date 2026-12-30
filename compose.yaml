@@ -22,6 +22,8 @@ services:
       CURATARR_AUTO_MIGRATE: "true"
       CURATARR_JELLYFIN_URL: ${CURATARR_JELLYFIN_URL:-}
       CURATARR_ALLOW_UNAUTHENTICATED: ${CURATARR_ALLOW_UNAUTHENTICATED:-false}
+      CURATARR_SESSION_COOKIE_SECURE: ${CURATARR_SESSION_COOKIE_SECURE:-false}
+      CURATARR_LOG_LEVEL: ${CURATARR_LOG_LEVEL:-INFO}
     ports:
       - "127.0.0.1:8787:8787"
     volumes:
@@ -41,6 +43,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://curatarr:${CURATARR_DB_PASSWORD}@db:5432/curatarr
       CURATARR_SECRET_KEY: ${CURATARR_SECRET_KEY:?Set CURATARR_SECRET_KEY}
+      CURATARR_LOG_LEVEL: ${CURATARR_LOG_LEVEL:-INFO}
     volumes:
       - config:/config
     depends_on:

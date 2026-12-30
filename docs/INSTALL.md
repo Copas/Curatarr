@@ -95,7 +95,7 @@ Chapters, subtitles, recap and preview detection, and dub checks need a few more
    sudo systemctl restart curatarr-worker
    ```
 
-Then switch it on per library in **Settings → Care**. If Sonarr and Radarr see the files under a different path than this machine does, add a path mapping there (for example `/tv => /mnt/media/tv`).
+Then switch it on per library in **Settings → Care**. If Sonarr and Radarr see the files under a different path than this machine does, add a path mapping there, under *Paths & tools* (for example `/tv => /mnt/media/tv`).
 
 ### Optional: generating artwork
 
@@ -118,7 +118,7 @@ sudo systemctl restart curatarr-web curatarr-worker
 | `CURATARR_SESSION_COOKIE_SECURE` | `false` | Set `true` behind HTTPS (the sign-in cookie is then `__Host-curatarr_session`, sent only over HTTPS to this exact host; turning it on signs everyone out once) |
 | `CURATARR_LOG_LEVEL` | `INFO` | `DEBUG` to log every outgoing request |
 
-[`.env.example`](../.env.example) lists every variable.
+[`.env.example`](../.env.example) lists the rest. In Docker, `.env` beside `compose.yaml` takes `CURATARR_JELLYFIN_URL`, `CURATARR_SESSION_COOKIE_SECURE` and `CURATARR_LOG_LEVEL`; the port and database are set in `compose.yaml` itself.
 
 ### Upgrade
 
@@ -211,7 +211,7 @@ services:
               capabilities: [gpu]
 ```
 
-Then run `docker compose up -d --build`. Only the worker needs the media. In Settings → Care, add a path mapping from how Sonarr and Radarr see the files to `/media` (for example `/tv => /media/tv`), and point the Ollama URL at an Ollama the container can reach (for Ollama on the host, `http://host.docker.internal:11434` with `extra_hosts: ["host.docker.internal:host-gateway"]` on the worker, or the host's LAN address). Transcription models download to `/config/models`.
+Then run `docker compose up -d --build`. Only the worker needs the media. In Settings → Care → Paths & tools, add a path mapping from how Sonarr and Radarr see the files to `/media` (for example `/tv => /media/tv`), and point the Ollama URL at an Ollama the container can reach (for Ollama on the host, `http://host.docker.internal:11434` with `extra_hosts: ["host.docker.internal:host-gateway"]` on the worker, or the host's LAN address). Transcription models download to `/config/models`.
 
 ---
 
@@ -262,7 +262,7 @@ Out of the box Curatarr only answers on this PC. To use it from phones and other
 - **On the same PC:** use `host.docker.internal` instead of `localhost`, for example `http://host.docker.internal:8096` for Jellyfin, `:8989` for Sonarr and `:7878` for Radarr. Windows Firewall must allow those apps to accept connections from Docker Desktop.
 - **On another machine:** use its normal address, such as `http://media-server:8096`.
 - **Jellyfin's webhook:** from Jellyfin on the same PC, send to `http://127.0.0.1:8787/api/v1/webhook/jellyfin`. From another machine, publish the port to your network first by changing `"127.0.0.1:8787:8787"` to `"8787:8787"` in `compose.yaml` and running `docker compose up -d`.
-- **Free-space rules:** enter the disk path exactly as Sonarr or Radarr shows it, such as `D:\Media\Movies` or `\\nas\Media\Movies`. Curatarr matches drive letters and UNC paths regardless of slash style or case. Use Settings → Cleanup → Preview to confirm the match.
+- **Free-space rules:** enter the disk path exactly as Sonarr or Radarr shows it, such as `D:\Media\Movies` or `\\nas\Media\Movies`. Curatarr matches drive letters and UNC paths regardless of slash style or case. Use Settings → Cleanup → *Preview what free-space cleanup would pick* to confirm the match.
 
 ### Chapter generation on Windows
 
@@ -286,7 +286,7 @@ services:
               capabilities: [gpu]
 ```
 
-Run `docker compose up -d --build` again. For media on a NAS, map it in Docker Desktop's *Settings → Resources → File sharing*, or mount the share into the container. Install **[Ollama for Windows](https://ollama.com/download/windows)**, run `ollama pull qwen3:14b` in PowerShell, and set the Ollama URL in Chapter settings to `http://host.docker.internal:11434`. Add a path mapping in Chapter settings from how Sonarr and Radarr see the files (for example `D:\Media\TV`) to the container path (`/media/TV`).
+Run `docker compose up -d --build` again. For media on a NAS, map it in Docker Desktop's *Settings → Resources → File sharing*, or mount the share into the container. Install **[Ollama for Windows](https://ollama.com/download/windows)**, run `ollama pull qwen3:14b` in PowerShell, and set the Ollama URL in Settings → Care → Paths & tools to `http://host.docker.internal:11434`. Add a path mapping there from how Sonarr and Radarr see the files (for example `D:\Media\TV`) to the container path (`/media/TV`).
 
 ### Upgrade, logs and backups on Windows
 
@@ -320,9 +320,9 @@ Logs: `docker compose logs --tail=100 web worker`. Don't use `docker compose dow
 
    Without the webhook, the hourly sync still picks up playback, just later.
 
-   **Optional: the Curatarr plugin for Jellyfin.** With it, Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs: a film is marked Leaving Soon (deleting it again deletes it now), a show is removed through Sonarr. In Settings → Connections, under *Curatarr plugin for Jellyfin*, click **Install in Jellyfin**. Curatarr installs it, restarts Jellyfin and sets it up when Jellyfin is back, so there's nothing to type or copy. See [jellyfin-plugin](../jellyfin-plugin/README.md).
+   **Optional: the Curatarr plugin for Jellyfin.** With it, Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs: a film is marked Leaving Soon (deleting it again deletes it now), a show is removed through Sonarr. In Settings → Connections, under *Curatarr plugin for Jellyfin*, click **Install in Jellyfin**. Curatarr installs it, restarts Jellyfin and sets it up when Jellyfin is back, so there's nothing to type or copy. See [jellyfin-plugin](../jellyfin-plugin/README.md). Skip buttons from Curatarr need [two more settings in Jellyfin](FEATURES.md#recaps-previews-and-skip-markers).
 4. **Sync.** Click **Sync now** on Home. It runs in the background; a large library takes about a minute. Settings → System shows when it's done. Then open **Settings → System → Does it all work?**: it tests your search sites, download app and folders, and says what to correct.
-5. **Review the rules.** Look over Settings → Downloads and Settings → Cleanup. Every library starts in **dry run**: Curatarr goes through the whole process and records what it *would* remove in History, but deletes nothing. Turn dry run off globally or per library when you're happy.
+5. **Review the rules.** Look over Settings → Downloads and Settings → Cleanup. Every library starts in **dry run**: Curatarr goes through the whole process and records what it *would* remove in History, but deletes nothing. Turn dry run off globally or per library when you're happy. (Guided setup turns it off when you choose *Ask me first* or *Clean up by itself* for when space runs low.)
 6. **Look at what it finds.** The checks (problem files, wrong dubs, the wrong show, files Roku can't seek in, …) start straight away, and what they find waits on **To do** with a button to fix each one. Once you trust a kind of fix, switch it on in **Settings → Automatic** and Curatarr does it by itself from then on. Find Favorites, which adds the rest of a favourite film's series to Radarr, is there too.
 7. **Optional:** switch on chapters per library in Settings → Care, allow household members in Settings → Connections → Household access, connect Seerr on the same page, and look over Settings → Household (requests, import lists, seasonal shelves).
 
@@ -330,7 +330,7 @@ Logs: `docker compose logs --tail=100 web worker`. Don't use `docker compose dow
 
 ## HTTPS and remote access
 
-Curatarr serves plain HTTP. To reach it from outside your home network, put it behind a reverse proxy that terminates TLS (Caddy, nginx, Traefik, or your NAS's built-in one) and set `CURATARR_SESSION_COOKIE_SECURE=true`. Have the proxy send HSTS (`Strict-Transport-Security`), starting with a short `max-age` such as 300 and raising it to a year once everything works over HTTPS; Curatarr doesn't send it itself, since a plain-HTTP install mustn't. Sign-in is checked against Jellyfin and repeated failures are rate-limited, but a VPN is still the safer way in.
+Curatarr serves plain HTTP. To reach it from outside your home network, put it behind a reverse proxy that terminates TLS (Caddy, nginx, Traefik, or your NAS's built-in one) and set `CURATARR_SESSION_COOKIE_SECURE=true` (in `/etc/curatarr/curatarr.env`, or `.env` with Docker). Have the proxy send HSTS (`Strict-Transport-Security`), starting with a short `max-age` such as 300 and raising it to a year once everything works over HTTPS; Curatarr doesn't send it itself, since a plain-HTTP install mustn't. Sign-in is checked against Jellyfin and repeated failures are rate-limited, but a VPN is still the safer way in.
 
 ---
 

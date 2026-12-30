@@ -63,3 +63,11 @@ For a 58-minute 1080p MKV episode on the NAS: scene detection took about 3 minut
 ## Requirements
 
 FFmpeg/ffprobe (Jellyfin's bundled copy is found automatically), MKVToolNix, and for Smart Chapters `pip install "curatarr[chapters]"`: `chapters-gpu` adds the CUDA libraries. Ollama with a chosen model is also needed. faster-whisper 1.2 is pinned to PyAV below 16, which removed an argument it still uses. The worker's service user must be able to modify the media files.
+
+## Since then
+
+- MP4 files get chapters too, in a checked copy that replaces the original (nothing re-encoded). AVI still can't hold them.
+- Work no longer stops whenever something plays: how many jobs run follows the processor, the graphics card, the media share and who's watching ([Sharing the machine with playback](../FEATURES.md#sharing-the-machine-with-playback)).
+- The default transcription model is large-v3-turbo, not `medium`.
+- Subtitles that are only pictures no longer count as English subtitles, by default.
+- Chapter maintenance is now **Care**.

@@ -51,6 +51,7 @@ To let others in, give each their own account in Jellyfin: Dashboard → Users.
 - **Do the first page soon.** Until you choose a name, anyone on your home network could choose one first.
 - **Home network only.** Don't open these ports on your router. For watching away from home, use a VPN such as Tailscale.
 - **Network folders.** The name and password for one are kept in the `.env` file on your computer. Give the network drive a fixed address in your router, as the install remembers it by its number.
+- **Not included yet.** Chapters, subtitles made from the soundtrack, skip markers and the checks for bad files need tools this install leaves out. Curatarr's [ordinary Docker install](INSTALL.md#docker-on-linux) can have them.
 - **Where things are.** Films and shows are in the folder you chose, under `media`; downloads pass through `usenet` beside it. Settings are in Docker, not in that folder.
 
 ## Later

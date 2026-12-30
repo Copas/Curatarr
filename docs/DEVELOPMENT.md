@@ -34,7 +34,7 @@ One word or phrase per line, matched as a whole word with its capitals as writte
 
 ## Demo mode
 
-Demo mode uses synthetic adapters and never contacts private services. After creating the database, set `CURATARR_DEMO_MODE=true` and run `flask --app curatarr demo-seed`. Sign in as `demo-admin` with password `demo`, and enable `demo-viewer` from the household list to try that view. The overview includes controls for playback, favorites, time and size changes, and simulated outages. Run `flask --app curatarr worker --once` or use Sync now on Home to evaluate the sample libraries.
+Demo mode uses synthetic adapters and never contacts private services. After creating the database, set `CURATARR_DEMO_MODE=true` and run `flask --app curatarr demo-seed`. Sign in as `demo-admin` with password `demo`, and enable `demo-viewer` from the household list to try that view. Home includes controls for playback, favorites, time and size changes, and simulated outages. Run `flask --app curatarr worker --once` or use Sync now on Home to evaluate the sample libraries.
 
 ## Tests
 
@@ -46,7 +46,7 @@ Demo mode uses synthetic adapters and never contacts private services. After cre
 
 Tests use synthetic media names and mocked integration boundaries. A few use real FFmpeg and MKVToolNix on generated files when those are installed, and skip otherwise. No real credentials or private media data belong in this repository.
 
-Page checks in a real browser are opt-in locally: `CURATARR_BROWSER_CHECKS=1 .venv/bin/pytest tests/test_browser.py` starts a demo Curatarr on a scratch database and runs `tests/browser/*.mjs` in headless Chrome (about two minutes; needs Chrome or Chromium and Node 22 or newer). They check text contrast in light and dark, the theme following the device, parts of pages redrawn in place, notes, the picture viewer, background checks and the security headers' effect. GitHub runs them on every push. Run them after changing a template, `style.css` or a script, and add a check for anything new a page does.
+Page checks in a real browser are opt-in locally: `CURATARR_BROWSER_CHECKS=1 .venv/bin/pytest tests/test_browser.py` starts a demo Curatarr on a scratch database and runs `tests/browser/*.mjs` in headless Chrome (about two minutes; needs Chrome or Chromium and Node 22 or newer). They check text contrast in light and dark, the theme following the device, parts of pages redrawn in place, the picture viewer, the security headers' effect, pages fitting a phone, and each page that does something of its own (guided setup, downloads, pick a copy and so on). GitHub runs them on every push. Run them after changing a template, `style.css` or a script, and add a check for anything new a page does.
 
 PostgreSQL contention tests are opt-in: point `CURATARR_TEST_POSTGRES_URL` at an isolated, migrated test database and run `pytest tests/test_postgres_concurrency.py`. They skip during the normal SQLite run.
 
@@ -54,7 +54,7 @@ PostgreSQL contention tests are opt-in: point `CURATARR_TEST_POSTGRES_URL` at an
 
 ## Configuration and records
 
-Configuration comes from the environment; [`.env.example`](../.env.example) lists every variable. The database URL is read from `DATABASE_URL`. If it's unset, Curatarr uses SQLite at `instance/curatarr.db`, and poster snapshots go to `instance/posters/` (or `CURATARR_DATA_DIR`). Both are git-ignored local state. Before running migrations, downgrades or demo seeding for verification, point `DATABASE_URL` and `CURATARR_DATA_DIR` at a scratch location so your working database isn't modified. The test suite already uses temporary databases and data directories.
+Configuration comes from the environment; [`.env.example`](../.env.example) lists the variables. The database URL is read from `DATABASE_URL`. If it's unset, Curatarr uses SQLite at `instance/curatarr.db`, and poster snapshots go to `instance/posters/` (or `CURATARR_DATA_DIR`). Both are git-ignored local state. Before running migrations, downgrades or demo seeding for verification, point `DATABASE_URL` and `CURATARR_DATA_DIR` at a scratch location so your working database isn't modified. The test suite already uses temporary databases and data directories.
 
 [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) tracks the current phase, open work, known issues and blockers. [docs/decisions/](decisions/) records design decisions. Update both alongside behaviour changes.
 

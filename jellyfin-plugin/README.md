@@ -6,7 +6,7 @@ Makes Jellyfin and Curatarr play nicely together. It lives in Curatarr's reposit
 
 **Delete goes through Curatarr.** Without the plugin, Delete in a Jellyfin app removes the files behind Radarr's and Sonarr's backs: Radarr may download the film again, and Curatarr's notice period, Keep and Never Purge are skipped. With it, Delete in any Jellyfin app (web, phone, TV) asks Curatarr first:
 
-- A **film Curatarr manages** is marked **Leaving Soon** instead of deleted. Its poster counts down, playing it or Keep in Curatarr saves it, and at the end of the notice period Curatarr deletes it through Radarr. **Deleting it again** (a film already Leaving Soon) deletes it now, as Delete in Curatarr's Review does.
+- A **film Curatarr manages** is marked **Leaving Soon** instead of deleted. Its poster counts down, playing it or Keep in Curatarr saves it, and at the end of the notice period Curatarr deletes it through Radarr. **Deleting it again** (a film already Leaving Soon) deletes it now, as a deletion approved in Curatarr does.
 - A **show** is removed: the whole series goes through Sonarr, with its files, and is kept off Sonarr's lists (plugin 0.10.0.0 with Curatarr 0.2.0rc128). Leaving Soon means nothing for a show; trimming one to its first episodes is **Reset to minimum**, the web menu's item for shows.
 - A title Curatarr **has to keep** (Never Purge, no file in Radarr) makes the delete fail. The web app shows Curatarr's reason (plugin 0.10.0.0); it's also in Jellyfin's log and Curatarr's History.
 - **Episodes, seasons, music and anything Curatarr doesn't know** are deleted by Jellyfin as usual.
@@ -25,6 +25,8 @@ Only people Jellyfin already lets delete an item can do any of this.
 
 **Each account can have posters of its own.** Jellyfin has one poster per title, for every account. With Curatarr's custom posters for one account (a title's Pictures panel, *Only for*, or Pictures → Setup → *Imported pictures are for*), that account sees its own in every app (web, phone, TV, Roku), and everyone else sees the usual one. Apps fetch posters from an address with a tag in it, taken from the item details they were sent; the plugin puts a tag standing for the account's poster in what's sent to that account, and when an app asks for an image with that tag, it serves that poster, resized and cached by Jellyfin as its own posters are. Rows of wide tiles (the Roku app's home rows, Continue Watching) use a title's landscape picture instead (its Thumb), so from 0.7.0.0 the plugin also swaps that for a landscape version Curatarr draws. From 0.8.0.0 an account can have each of a title's pictures of its own: its wide tile, background, logo (served as a PNG, see-through parts kept) and banner, including a show's on its episodes and seasons. The list comes from Curatarr every minute, and the pictures are kept in the plugin's data folder. It can be switched off in the plugin's settings.
 
+**Skip buttons from Curatarr** (plugin 0.11.0.0, with Curatarr 0.2.0rc143 or later). The intros, credits, recaps and previews Curatarr finds in episodes become Jellyfin's Skip buttons, with no need for Intro Skipper. It's off until you switch it on: tick **Serve Curatarr's skip segments** in the plugin's settings, then tick **Curatarr** as a media segment provider in each show library's settings in Jellyfin (and untick Intro Skipper). Changes reach Jellyfin within a minute.
+
 ## Requirements
 
 - Jellyfin 12.2
@@ -32,7 +34,7 @@ Only people Jellyfin already lets delete an item can do any of this.
 
 ## Install
 
-**From Curatarr** (easiest): Settings → **Curatarr plugin for Jellyfin** → **Install in Jellyfin**. Curatarr adds the plugin's repository to Jellyfin, installs the plugin and restarts Jellyfin; as soon as Jellyfin is back, it finds an address Jellyfin can reach it at (tested through the plugin) and gives the plugin that address and the webhook token, again whenever the token changes. A plugin installed by hand is connected with **Connect** on the same page. With **Install plugin updates automatically** on (the same page), a newer plugin is installed as soon as Curatarr needs it, and Jellyfin is restarted once nobody has watched anything for a while.
+**From Curatarr** (easiest): Settings → Connections → **Curatarr plugin for Jellyfin** → **Install in Jellyfin**. Curatarr adds the plugin's repository to Jellyfin, installs the plugin and restarts Jellyfin; as soon as Jellyfin is back, it finds an address Jellyfin can reach it at (tested through the plugin) and gives the plugin that address and the webhook token, again whenever the token changes. A plugin installed by hand is connected with **Connect** on the same page. With **Install plugin updates automatically** on (the same page), a newer plugin is installed as soon as Curatarr needs it, and Jellyfin is restarted once nobody has watched anything for a while.
 
 **By hand**: in Jellyfin, **Dashboard → Plugins → Repositories → +**, add
 

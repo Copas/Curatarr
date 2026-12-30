@@ -22,7 +22,7 @@ Curatarr (jobs, review, approval)  ◀── HTTP(S), worker token ──  worke
 - **A worker asks for work**, makes it, and sends it back. It only ever connects *to* Curatarr, so it needs no open port, and nothing needs a shared folder: reference photos are fetched from Curatarr for each task with the worker's token, and pictures are uploaded.
 - **Approving** a picture puts it on through the same code as the import folder (`custom_posters.apply`, or `import_for_accounts` for chosen accounts), so the original is kept and **Restore original** works as for any custom picture.
 - **Leases.** A worker holds a picture for 5 minutes at a time, renewed with each progress report. If a worker stops, crashes or loses the network, the picture goes back in the queue when its lease runs out and is tried again (3 tries by default). Curatarr restarting loses nothing. A picture made while Curatarr was unreachable is kept in the worker's outbox and sent when it's back.
-- **Several workers** can share the work: each offers the engines it has, and Curatarr gives each picture to a worker with an engine that can make it (or only the worker a job names). **Pictures made at once** (Workers → Settings) caps it across all of them, and each worker has its own limit.
+- **Several workers** can share the work: each offers the engines it has, and Curatarr gives each picture to a worker with an engine that can make it (or only the worker a job names). **At once, all workers** (Workers → Settings) caps it across all of them, and each worker has its own limit.
 
 ## Setting up a worker
 
@@ -70,11 +70,11 @@ The worker is part of the Curatarr package (`curatarr-artwork-worker`). On the c
 
 | Engine | Reference photos | Lettering | Notes |
 |---|---|---|---|
-| **Qwen-Image-Edit 2511** (ComfyUI) | yes, one photo each | good | recommended for pictures with people (see [Benchmarks](#results-on-a-12-gb-card)) |
+| **Qwen-Image-Edit 2511** (ComfyUI) | yes, one photo each | good | recommended for pictures with people (see [Results](#results-on-a-12-gb-card)) |
 | FLUX.2 Klein 4B (ComfyUI) | yes, several people | good, not perfect | used when Qwen-Image-Edit isn't installed |
 | FLUX.2 Klein 4B base (ComfyUI) | yes | | the undistilled model: many more steps; slower |
 | FLUX.2 Klein 9B (ComfyUI) | yes | | offered when its files are installed |
-| **Krea 2 Turbo** (ComfyUI) | no | the best measured | recommended for logos; never given jobs with reference photos |
+| **Krea 2 Turbo** (ComfyUI) | no | the best measured | recommended for logos and banners; never given jobs with reference photos |
 | SDXL + IP-Adapter FaceID (ComfyUI) | one person | poor | two people blend into one face |
 | **Codex image tool** | yes | not measured here (its daily allowance was used up) | uses the ChatGPT plan's image allowance; sends prompts and pictures to OpenAI |
 
@@ -100,7 +100,7 @@ Check each model's licence before use; FLUX.2 Klein's and InsightFace's model we
 
 ## Reference photos
 
-Put photos in a folder, each file named after who's in it (`Sam 1.jpg`, `Sam beach.png`, `Alex.jpg`), and give the folder on the Generate page; **Who's in them** limits it to some of them (up to three). A text file per person, named after them (`Sam.txt`), with a few words on them ("a woman of about 30, freckles, short platinum-blonde pixie cut") goes into the prompt beside their photos: it stops a model changing someone's sex or age in a busy picture. Use several photos of each person, different angles and lighting: each picture uses two of them (a different pair leads each time), plus the set's poster. Photos with the face clear and large work best. Only use photos of people who've agreed.
+Put photos in a folder, each file named after who's in it (`Sam 1.jpg`, `Sam beach.png`, `Alex.jpg`), and give the folder on **Pictures → Make**; **Who's in them** limits it to some of them (up to three). A text file per person, named after them (`Sam.txt`), with a few words on them ("a woman of about 30, freckles, short platinum-blonde pixie cut") goes into the prompt beside their photos: it stops a model changing someone's sex or age in a busy picture. Use several photos of each person, different angles and lighting: each picture uses two of them (a different pair leads each time), plus the set's poster. Photos with the face clear and large work best. Only use photos of people who've agreed.
 
 Where a person's face is small in a photo (under a fifth of its width), the worker crops it to head and shoulders before the model sees it, so the face isn't squeezed to a few dozen pixels.
 
@@ -126,7 +126,7 @@ Measured on an RTX 3080 Ti (12 GB) with 46 GB of memory, ComfyUI 0.33, the worke
 
 | Engine | Pictures | Seconds each | Title read back | Likeness | Verdict |
 |---|---|---|---|---|---|
-| FLUX.2 Klein 4B | 20 of 20 | 45 (10–166) | 0.93 | 0.64 (0.34–0.74) | **Recommended** for posters, wide tiles, backgrounds and banners: recognisable people, two people kept apart, matching sets |
+| FLUX.2 Klein 4B | 20 of 20 | 45 (10–166) | 0.93 | 0.64 (0.34–0.74) | The best of these with people, until Qwen-Image-Edit (below): recognisable people, two people kept apart, matching sets |
 | Krea 2 Turbo | 6 of 6 | 46 | 0.99 | (no photos) | **Recommended for logos**; the best lettering, long titles included, but it can't use reference photos or match a set |
 | SDXL + IP-Adapter FaceID | 20 of 20 | 76 | 0.23 | 0.22 | Not recommended: no usable lettering, and two people became one face (or a grid of the same face) |
 | FLUX.2 Klein 4B base | 1 | about 190 a try (18 s a step) | 0.77 | | Not recommended on 12 GB: much slower, no better |
@@ -147,7 +147,7 @@ What the pictures showed, beyond the numbers:
 - **"They play the story's own characters, in their costumes"** in the prompt.
 - Not the film's original poster as a mood reference: it brought in the actors' faces (likeness 0.02).
 
-When a job leaves the engine to Curatarr and no default is set under Workers, it uses Krea 2 Turbo for logos and banners and Qwen-Image-Edit (or, without it, FLUX.2 Klein) for everything else (FLUX.2 Klein 9B first, when installed). FLUX.2 Klein 9B (a gated download; accept its licence on Hugging Face, then put its files in ComfyUI's `models`) and Codex wasn't benchmarked (its allowance is the plan's), but a household compared ChatGPT's pictures with the local ones on their own titles and preferred ChatGPT's every time; a test poster through Curatarr's Codex worker took 2 minutes 20 seconds and scored 0.59 for likeness.
+When a job leaves the engine to Curatarr and no default is set under Workers, it uses Krea 2 Turbo for logos and banners and Qwen-Image-Edit (or, without it, FLUX.2 Klein) for everything else (FLUX.2 Klein 9B first, when installed). FLUX.2 Klein 9B is a gated download: accept its licence on Hugging Face, then put its files in ComfyUI's `models`. Neither it nor Codex was benchmarked (Codex's allowance is the plan's), but a household compared ChatGPT's pictures with the local ones on their own titles and preferred ChatGPT's every time; a test poster through Curatarr's Codex worker took 2 minutes 20 seconds and scored 0.59 for likeness.
 
 ## Privacy: what leaves the computer
 

@@ -21,7 +21,10 @@
 | `POST /api/v1/jellyfin/delete` | `X-Curatarr-Token` header | Used by the Curatarr plugin for Jellyfin before Jellyfin deletes an item. Body `{"itemId", "userName", "mode"}`. `mode` is `delete` (an app's Delete: Leaving Soon, or deleted now if it already is), `now` (the web app's Delete: deleted now), `leaving_soon` (the web app's Leaving Soon item; Reset to minimum for a show), `status` (with `kind`: `movie` or `series`) (whether the web menu offers Leaving Soon and Leave after I watch) or `leave_after_watched` / `keep_after_watched`. A film or show Curatarr manages answers `{"handled": true, "result": "leaving_soon", "deleting", "resetting" or "already", "message": "a sentence to show"}`; a deletion starts straight away, through Radarr or Sonarr. Delete on a show removes the whole show (Sonarr, files and all, with an import-list exclusion). One it must keep (Never Purge, no file in Radarr) gives `{"handled": true, "refused": "why"}`, and the delete should fail. Anything else gives `{"handled": false}`, and Jellyfin deletes it as usual. `{"check": true}` answers `{"ok": true}` |
 | `GET /api/v1/jellyfin/posters?v=2` | `X-Curatarr-Token` header | Used by the plugin: each account's own pictures (which item, whose, which kind, the tag to serve) |
 | `GET /api/v1/jellyfin/posters/<id>.jpg` | `X-Curatarr-Token` header | Used by the plugin: one of those pictures, with the Leaving Soon or Last call banner when the title has one (`size=large` or `wide`) |
+| `GET /api/v1/jellyfin/segments?after=<version>` | `X-Curatarr-Token` header | Used by the plugin: the skip markers changed since that version |
 | `GET /api/v1/problems/misfiled` | Sign-in or API key | Episodes Sonarr seems to have filed under the wrong episode, or whose file is named as another one, that need a person: series, filed as, looks like, and the evidence, with a link to To do |
+
+Artwork workers have addresses of their own under `/api/v1/artwork/worker/`, each needing that worker's token: see [ARTWORK.md](ARTWORK.md).
 
 `/api/v1/history?limit=20&exclude=admin_signed_in` returns the 20 newest actions without sign-ins. Repeat `type=` or `exclude=` to filter by action type (for example `type=dub_fixed`).
 
@@ -59,7 +62,7 @@ A season's or episode's review choices and Never Purge apply to its show. The an
 
 Curatarr runs on its own and doesn't depend on any dashboard. To add it to one, link to:
 
-- `/` for the overview and `/review` for the review queue (both require sign-in);
+- `/` for Home and `/todo` for To do (both require sign-in);
 - `/health` for a health check and `/api/v1/status` for counts and health (both public);
 - `/static/logo.svg` for the app icon, also in the repository at `curatarr/static/logo.svg`.
 

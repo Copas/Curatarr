@@ -18,7 +18,7 @@ Every picture lands in staging and waits for a person. Approving goes through `c
 
 ## Engines
 
-Measured on the development machine (RTX 3080 Ti, 12 GB; 46 GB RAM), with the benchmark in Posters → Benchmarks:
+Measured on the development machine (RTX 3080 Ti, 12 GB; 46 GB RAM), with the benchmark in Pictures → Looks and engines → Benchmarks:
 
 | Engine | Seconds each | Title read back | Likeness | |
 |---|---|---|---|---|
@@ -52,3 +52,7 @@ After making a picture the worker reads its title back (RapidOCR) and compares f
 - **Face refinement** (a detailer pass on faces; not tried). The faces FLUX.2 made from references scored well and looked right in review; a pass that redraws faces could change a likeness, so it would need its own benchmark first.
 - **Training per person** (LoRA): not needed for recognisable likeness with reference latents, and it would mean training on private photos; never done without the owner asking.
 - **FLUX.2 Klein 9B** is gated behind a licence acceptance on Hugging Face, so it isn't downloaded automatically; the worker offers it when its files are installed.
+
+## Since then
+
+Qwen-Image-Edit 2511 kept people recognisable better than FLUX.2 Klein in a second round, so it's tried first for pictures with people when it's installed; Krea 2 makes logos and banners. See [ARTWORK.md](../ARTWORK.md#results-on-a-12-gb-card).

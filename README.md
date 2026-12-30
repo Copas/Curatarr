@@ -46,7 +46,7 @@ Add these when you want more:
 | The **Curatarr plugin for Jellyfin** ([jellyfin-plugin](jellyfin-plugin/README.md)) | Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs (a film is marked Leaving Soon first, a show is removed), each device plays the copy and audio track it can play without converting, and each account can have posters (and other pictures) of its own |
 | **FFmpeg** and **MKVToolNix** | Chapters, English-dub checks, file problem checks |
 | **Local AI**: Whisper (installed with the `chapters` extra) and **Ollama** with a model (e.g. `qwen3:14b`), ideally on an NVIDIA GPU | Smart Chapters, subtitles, recap and preview detection, Fun facts, search by what was said |
-| Jellyfin **Intro Skipper** plugin | Not needed: Curatarr finds intros, credits, recaps and previews itself, and its own Jellyfin plugin shows the skip buttons. If it's installed, Curatarr reads its finds too and corrects them, and keeps them when it's uninstalled |
+| Jellyfin **Intro Skipper** plugin | Not needed: Curatarr finds intros, credits, recaps and previews itself, and its own Jellyfin plugin shows the skip buttons ([how to switch them on](docs/FEATURES.md#recaps-previews-and-skip-markers)). If it's installed, Curatarr reads its finds too and corrects them, and keeps them when it's uninstalled |
 | **Seerr** (or Jellyseerr/Overseerr) | Requested titles are kept until whoever asked has watched them |
 
 Everything runs on your own server. No cloud service, no account, no tracking. Free and open source (MIT).
@@ -104,7 +104,7 @@ Each problem is listed with a button to fix it, and once you trust a kind of fix
 - **Chapters** for files that have none, named from what's actually said (*Smart Chapters*, local Whisper + Ollama), or evenly spaced at scene changes.
 - **English subtitles** made from the soundtrack, for files that have none, or only picture subtitles a Roku can't draw.
 - **Skip "Previously on…" and "Next time on…"** with Jellyfin's own Skip button.
-- **Skip markers of its own**: intros, credits, recaps and previews, found by Curatarr. If you also run Intro Skipper, its plainly wrong guesses are hidden, each one undoable.
+- **Skip markers of its own**: intros, credits, recaps and previews, found by Curatarr in libraries with Smart Chapters. If you also run Intro Skipper, its plainly wrong guesses are hidden, each one undoable.
 - **The right audio first**: tracks labelled in the wrong language are relabelled, and the real English track becomes the default.
 - **Audio every TV can play**: films and episodes with DTS, TrueHD, FLAC or Opus sound get an AC3 copy beside the original, so a Roku or TV plays them directly instead of stumbling over conversion.
 - **Playback trouble noticed**: when a TV is given up on a few minutes in, more than once, Curatarr lists the file in To do with what's likely wrong, and gives it a TV-friendly audio track when the audio is the cause.
@@ -147,7 +147,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [Leaving Soon](docs/FEATURES.md#cleanup-is-driven-by-free-space) | Titles about to go count down on their poster, home-screen card and backdrop in Jellyfin, and gather in a Leaving Soon collection. Playing any of it saves it. | **On** |
 | [Free-space cleanup](docs/FEATURES.md#cleanup-is-driven-by-free-space) | When a disk runs low, the titles nobody has touched for longest go first, only as many as needed. | Set a disk to watch |
 | [Household settings](docs/FEATURES.md#what-the-households-choices-change) | Seerr requests stay until whoever asked has watched; favourites and rewatches go to the back of the line; what an import list added goes first. | **On** |
-| [What goes first](docs/FEATURES.md#what-the-households-choices-change) | Your own rules keep titles longer or let them go sooner, by director, list, genre or who added them. | Add a rule |
+| [What goes first](docs/FEATURES.md#what-goes-first) | Your own rules keep titles longer or let them go sooner, by director, list, genre or who added them. | Add a rule |
 | [Seasonal shelves](docs/FEATURES.md#what-the-households-choices-change) | Halloween films stay through October, Christmas ones through December; optionally they come back for their season. | **On** (return: Off) |
 | [Leave after watched](docs/FEATURES.md#leave-after-watched-and-never-compress) | One last watch, then it goes: Leaving Soon starts once it's been watched. Also settable from a remote through the API. | Per title |
 | [Compression first](docs/FEATURES.md#compression-first) | While Tdarr or another transcoder still has work queued, low space waits for it instead of marking titles Leaving Soon. | Off |
@@ -217,7 +217,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [The right copy and track for each device](docs/FEATURES.md#playing-smoothly-on-every-device) | Each player is pointed at the copy and audio track it plays as it is, instead of having Jellyfin convert. | With the plugin |
 | [Audio for web browsers](docs/FEATURES.md#playing-smoothly-on-every-device) | A stereo AAC track beside AC3, E-AC3 and DTS, for the files browser viewers are about to watch. TVs keep their surround. | **On**, with the plugin |
 | [Audio every TV plays](docs/FEATURES.md#playing-smoothly-on-every-device) | An AC3 copy beside DTS, TrueHD, FLAC or Opus, so Rokus and TVs don't stumble over conversion. | Off |
-| [Playback trouble](docs/FEATURES.md#playback-trouble) | Files a TV keeps being given up on a few minutes in are listed with what's likely wrong, and given a TV-friendly audio track when the audio is the cause. | On |
+| [Playback trouble](docs/FEATURES.md#playback-trouble) | Files a TV keeps being given up on a few minutes in are listed with what's likely wrong, and given a TV-friendly audio track when the audio is the cause. | **On** |
 | [Seeking on Roku](docs/FEATURES.md#seeking-on-roku) | Files Roku can't seek in are rebuilt (nothing re-encoded), so skipping ahead doesn't start over. | **On** (asks first) |
 | [Subtitle tracks](docs/FEATURES.md#subtitle-tracks) | Subtitle tracks in languages you don't keep are removed from MKV files (nothing re-encoded), so players can't pick the wrong one. | Off |
 | [Makes room for viewers](docs/FEATURES.md#sharing-the-machine-with-playback) | Measures CPU, GPU and who's watching, and backs off when someone starts a stream. | **On** |
@@ -247,7 +247,7 @@ Nothing re-encodes the picture. The only thing ever encoded is an extra audio tr
 
 Curatarr was built on a real 8,000-file library and is careful by design:
 
-- **Dry run is on by default** for every library. Curatarr shows what it *would* remove and why, until you switch that off.
+- **Dry run is on by default** for every library. Curatarr shows what it *would* remove and why, until you switch that off, or tell Guided setup what to do when space runs low.
 - **Deletions only go through Sonarr or Radarr**, after Curatarr rechecks playback, grace periods, the download queue and connection health. If anything can't be verified, nothing is deleted.
 - **Replace never leaves you with nothing.** It confirms a better copy can be found before it deletes the one you have.
 - **File edits never re-encode the picture.** Chapters and track flags are written in place with `mkvpropedit` (an MP4 gets its chapters in a checked copy, since it can't be edited in place). Removing language tracks, or adding an extra audio track (the one thing that encodes, and only that track), writes a copy that's checked before it replaces the original, which keeps every original track. One change is made to a file at a time, and one planned before another change landed is left for next time.
