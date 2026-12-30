@@ -217,7 +217,10 @@ def test_curatarrs_own_intro_is_added_where_intro_skipper_has_none(monkeypatch):
     }
     assert plugin.added == [("Introduction", 436, 557)] and plugin.hidden == []
     assert hidden[0]["id"] == "ours-1" and hidden[0]["added"]
-    assert hidden[0]["type"] == "Introduction" and "found none" in hidden[0]["reason"]
+    assert (
+        hidden[0]["type"] == "Introduction"
+        and "the season shares" in hidden[0]["reason"]
+    )
     # checked again by newer rules: taken away, then added again
     again = FakePlugin()
     assert _place_intro(_ep(None, 0, (436, 557)), again, "item", [], hidden)

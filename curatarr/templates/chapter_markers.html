@@ -1,15 +1,15 @@
 {% extends 'base.html' %}
 {% block title %}Skip markers · Curatarr{% endblock %}
-{% set kinds = {'recap': 'Recap marked', 'preview': 'Preview marked', 'hidden': 'Intro Skipper marker hidden'} %}
+{% set kinds = {'recap': 'Recap marked', 'preview': 'Preview marked', 'hidden': 'Marker hidden'} %}
 {% block content %}
 <div class="eyebrow">Care</div><h1>Skip markers</h1>
-<p class="text-secondary">Recaps and previews Curatarr marked, credits it started where the picture does, and Intro Skipper markers it hid as wrong, newest first. Open an episode in Jellyfin and jump to the time shown to check it; <strong>Undo</strong> reverses one if it's wrong.</p>
+<p class="text-secondary">Recaps and previews Curatarr marked, intros and credits it added or moved, and markers it hid as wrong, newest first. Open an episode in Jellyfin and jump to the time shown to check it; <strong>Undo</strong> reverses one if it's wrong.</p>
 <div class="d-flex flex-wrap gap-2 mb-3" aria-label="Show">
   <a class="btn btn-sm {{ 'btn-primary' if not kind else 'btn-outline-secondary' }}" href="{{ url_for('main.chapter_markers') }}">Everything</a>
-  {% for key, label in [('recap', 'Recaps'), ('preview', 'Previews'), ('hidden', 'Hidden markers'), ('intros', 'Intro comparison')] %}<a class="btn btn-sm {{ 'btn-primary' if kind == key else 'btn-outline-secondary' }}" href="{{ url_for('main.chapter_markers', kind=key) }}">{{ label }}</a>{% endfor %}
+  {% for key, label in [('recap', 'Recaps'), ('preview', 'Previews'), ('hidden', 'Intros, credits and hidden')] + ([('intros', 'Intro comparison')] if intro_skipper or kind == 'intros' else []) %}<a class="btn btn-sm {{ 'btn-primary' if kind == key else 'btn-outline-secondary' }}" href="{{ url_for('main.chapter_markers', kind=key) }}">{{ label }}</a>{% endfor %}
 </div>
 {% if kind == 'intros' %}
-<p class="text-secondary">Curatarr's own intro finder, on trial: it finds the title sequence by the sound the rest of the season shares, and is noted here beside Intro Skipper's intro as episodes are checked. It doesn't change any markers yet. Where the two disagree, open the episode in Jellyfin at the times shown to see which is right.</p>
+<p class="text-secondary">Where Curatarr's intros and the Intro Skipper plugin's differ, as episodes are checked. Curatarr adds the ones it's missing and corrects its edges. Where the two disagree, open the episode in Jellyfin at the times shown to see which is right.</p>
 <div class="d-flex flex-wrap gap-2 mb-3" aria-label="Show">
   <a class="btn btn-sm {{ 'btn-primary' if not verdict else 'btn-outline-secondary' }}" href="{{ url_for('main.chapter_markers', kind='intros') }}">Every disagreement · {{ (counts.values()|sum - counts.agree)|commas }}</a>
   {% for key, label in verdicts.items() %}<a class="btn btn-sm {{ 'btn-primary' if verdict == key else 'btn-outline-secondary' }}" href="{{ url_for('main.chapter_markers', kind='intros', verdict=key) }}">{{ label }} · {{ counts[key]|commas }}</a>{% endfor %}

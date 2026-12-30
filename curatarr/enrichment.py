@@ -5147,7 +5147,7 @@ def _add_intro(ep, plugin, item_id, own, hidden) -> str | None:
             "end": round(end, 1),
             "source": "Curatarr",
             "reason": f"Added an intro {_clock(start)}–{_clock(end)}, where the "
-            "sound the season shares starts and ends (Intro Skipper found none)",
+            "sound the season shares starts and ends",
             "at": utcnow().isoformat(),
         }
     )
@@ -5868,7 +5868,7 @@ def undo_marker(state: ChapterState, kind: str, segment_id: str | None = None) -
             f"Removed the {'intro' if hidden[0].get('type') == 'Introduction' else 'credits'} "
             "marker Curatarr added."
             if hidden[0].get("added")
-            else f"Restored Intro Skipper's {hidden[0]['type'].lower()} marker."
+            else f"Put back the {hidden[0]['type'].lower()} marker."
         )
     elif kind in ("recap", "preview"):
         field = kind

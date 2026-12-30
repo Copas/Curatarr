@@ -168,6 +168,24 @@ def test_one_that_never_arrives_says_so(picking, client):
     assert pick_copy.waiting(media, part) is None
 
 
+def test_one_whose_title_was_removed_is_no_longer_waited_for(picking, monkeypatch):
+    sonarr, media, part = picking
+    _pick(media, part)
+
+    def asked(status):
+        def episode(_episode_id):
+            raise IntegrationError("No", status)
+
+        return episode
+
+    monkeypatch.setattr(sonarr, "episode", asked(503))
+    pick_copy.sweep()
+    assert pick_copy.waiting(media, part)  # only out of reach for now
+    monkeypatch.setattr(sonarr, "episode", asked(404))
+    pick_copy.sweep()
+    assert pick_copy.waiting(media, part) is None
+
+
 def test_dry_run_replaces_nothing(picking):
     sonarr, media, part = picking
     set_setting("global_policy", {"dry_run": True})

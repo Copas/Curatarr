@@ -64,6 +64,7 @@ Run against a scratch database (spec section 92):
 
 ```bash
 export DATABASE_URL=sqlite:////tmp/curatarr-release.db CURATARR_DATA_DIR=/tmp/curatarr-release
+export CURATARR_SECRET_KEY=$(openssl rand -hex 32)  # any will do: the database is thrown away
 .venv/bin/pytest && .venv/bin/ruff check . && .venv/bin/ruff format --check .
 .venv/bin/flask --app curatarr db upgrade
 .venv/bin/flask --app curatarr db check            # models match migrations

@@ -356,6 +356,9 @@ def sweep() -> int:
         try:
             _follow(key, entry)
             db.session.commit()
-        except IntegrationError:
+        except IntegrationError as exc:
             db.session.rollback()  # looked at again next time
+            if exc.status_code == 404:  # removed from Radarr or Sonarr since
+                _save(key, None)
+                db.session.commit()
     return len(stored)

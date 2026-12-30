@@ -424,7 +424,7 @@ def chapter_recaps():
     request_skip_marker_check(library_id)
     flash(
         'Skip-marker checks will be queued within a minute: a "previously on" '
-        'recap, a "next time on" preview, Intro Skipper\'s own markers, and '
+        'recap, a "next time on" preview, the intro and credits, and '
         "whether each episode is the one it's filed as. Episodes without a saved "
         "transcript get only the parts that matter transcribed, once the chapter "
         "backlog is done.",
@@ -547,6 +547,17 @@ def chapter_part_action(part_id, action):
     return redirect(url_for("main.chapter_part", part_id=part.id))
 
 
+def _has_intro_skipper() -> bool:
+    """Its intros are only worth comparing while it's there."""
+    from .segments import intro_skipper_installed
+    from .services import client
+
+    try:
+        return intro_skipper_installed(client("jellyfin"))
+    except IntegrationError:
+        return False
+
+
 @bp.get("/chapters/markers")
 def chapter_markers():
     """Recent skip-marker changes to spot-check, each with an undo."""
@@ -571,6 +582,7 @@ def chapter_markers():
         "chapter_markers.html",
         rows=marker_review(kind),
         kind=kind,
+        intro_skipper=_has_intro_skipper(),
         file_label=file_label,
     )
 
@@ -588,7 +600,7 @@ def chapter_marker_undo(state_id):
         flash(str(exc), "warning")
     except IntegrationError as exc:
         db.session.rollback()
-        flash(f"Intro Skipper couldn't be reached: {exc}", "danger")
+        flash(f"Jellyfin couldn't be reached: {exc}", "danger")
     else:
         flash(message, "success")
     return redirect(

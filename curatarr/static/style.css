@@ -365,7 +365,7 @@
   }
 
   /* Setting cards */
-  .setting-cards { display: grid; gap: .6rem; }
+  .setting-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
   .setting-card {
     background: var(--app-surface); border: 1px solid var(--app-border); border-radius: .85rem; box-shadow: var(--app-shadow);
     > summary { list-style: none; display: flex; align-items: center; gap: .85rem; padding: .95rem 1.1rem; }

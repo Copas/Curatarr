@@ -320,3 +320,13 @@ def test_history_says_what_went(show, client):
     latest.sweep()
     page = client.get("/history").text
     assert "Episodes deleted" in page and "S59E01, S59E02 are older" in page
+
+
+def test_it_can_be_turned_off_for_a_show_sonarr_no_longer_has(show, client):
+    latest.save(show, 4)
+    show.sonarr_id = None
+    db.session.commit()
+    answer = client.post(f"/titles/{show.id}/latest", data={"off": "1"})
+    assert answer.status_code == 302
+    db.session.expire_all()
+    assert "keep_latest" not in show.override.override_json

@@ -79,7 +79,7 @@ def test_the_earlier_start_wins(monkeypatch):
     found = credits.credits_start("file", 2500.0, guess=2410.0)
     assert found.start == 2398.0 and "lettering" in found.how
     found = credits.credits_start("file", 2500.0, guess=2390.0)
-    assert found.start == 2388.0 and "Intro Skipper" in found.how
+    assert found.start == 2388.0 and "the marker there" in found.how
 
 
 class FakePlugin:

@@ -1785,7 +1785,7 @@ def test_review_page_lists_changes_and_undo_reverses_them(
     enrichment.request(target, "recap")
     enrichment.dispatch(synchronous=True)
     page = client.get("/chapters/markers").get_data(as_text=True)
-    assert "Recap marked" in page and "Intro Skipper marker hidden" in page
+    assert "Recap marked" in page and "Marker hidden" in page
     assert "replaced by Curatarr" in page
     state = db.session.query(ChapterState).filter_by(media_part_id=target.id).one()
 

@@ -312,7 +312,8 @@ def credits_start(path, duration, guess=None) -> Found | None:
         t, kind = snapped(path, guess)
         options.append(
             Found(
-                t, f"Intro Skipper's, moved to a {kind}" if kind else "Intro Skipper's"
+                t,
+                f"the marker there, moved to a {kind}" if kind else "the marker there",
             )
         )
     letters = lettering_start(path, duration)

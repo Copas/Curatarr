@@ -43,10 +43,9 @@ Add these when you want more:
 | Optional | Unlocks |
 |---|---|
 | Jellyfin **Webhook** plugin | Instant reactions to playback (otherwise Curatarr catches up hourly) |
-| The **Curatarr plugin for Jellyfin** ([jellyfin-plugin](jellyfin-plugin/README.md)) | Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs (a film is marked Leaving Soon first, a show is removed), each device plays the copy and audio track it can play without converting, and each account can have posters (and other pictures) of its own |
+| The **Curatarr plugin for Jellyfin** ([jellyfin-plugin](jellyfin-plugin/README.md)) | Skip buttons for intros, credits, recaps and previews; Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs (a film is marked Leaving Soon first, a show is removed); each device plays the copy and audio track it can play without converting; and each account can have posters (and other pictures) of its own |
 | **FFmpeg** and **MKVToolNix** | Chapters, English-dub checks, file problem checks |
 | **Local AI**: Whisper (installed with the `chapters` extra) and **Ollama** with a model (e.g. `qwen3:14b`), ideally on an NVIDIA GPU | Smart Chapters, subtitles, recap and preview detection, Fun facts, search by what was said |
-| Jellyfin **Intro Skipper** plugin | Not needed: Curatarr finds intros, credits, recaps and previews itself, and its own Jellyfin plugin shows the skip buttons ([how it works](docs/FEATURES.md#recaps-previews-and-skip-markers)). If it's installed, Curatarr reads its finds too and corrects them, and keeps them when it's uninstalled |
 | **Seerr** (or Jellyseerr/Overseerr) | Requested titles are kept until whoever asked has watched them |
 
 Everything runs on your own server. No cloud service, no account, no tracking. Free and open source (MIT).
@@ -104,7 +103,7 @@ Each problem is listed with a button to fix it, and once you trust a kind of fix
 - **Chapters** for files that have none, named from what's actually said (*Smart Chapters*, local Whisper + Ollama), or evenly spaced at scene changes.
 - **English subtitles** made from the soundtrack, for files that have none, or only picture subtitles a Roku can't draw.
 - **Skip "Previously on…" and "Next time on…"** with Jellyfin's own Skip button.
-- **Skip markers of its own**: intros, credits, recaps and previews, found by Curatarr in libraries with Smart Chapters. If you also run Intro Skipper, its plainly wrong guesses are hidden, each one undoable.
+- **Skip markers of its own**: intros, credits, recaps and previews, found by Curatarr in libraries with Smart Chapters and shown as Jellyfin's Skip buttons by its plugin. No other plugin needed.
 - **The right audio first**: tracks labelled in the wrong language are relabelled, and the real English track becomes the default.
 - **Audio every TV can play**: films and episodes with DTS, TrueHD, FLAC or Opus sound get an AC3 copy beside the original, so a Roku or TV plays them directly instead of stumbling over conversion.
 - **Playback trouble noticed**: when a TV is given up on a few minutes in, more than once, Curatarr lists the file in To do with what's likely wrong, and gives it a TV-friendly audio track when the audio is the cause.
@@ -198,8 +197,8 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 |---|---|---|
 | [Chapters](docs/FEATURES.md#chapters-and-subtitles) | Chapters for files that have none, named from what's said (local Whisper and Ollama) or spaced at scene changes. | Off until you choose |
 | [Subtitles](docs/FEATURES.md#chapters-and-subtitles) | English subtitles from the soundtrack (Whisper large-v3-turbo, every line kept), for files with none, or with only picture subtitles a Roku can't draw; each line timed from its words, at the reading speed you choose. | Off until you choose |
-| [Recaps and previews](docs/FEATURES.md#recaps-previews-and-skip-markers) | "Previously on…" and "Next time on…" get Jellyfin's Skip button. | With Intro Skipper or the plugin |
-| [Better skip markers](docs/FEATURES.md#recaps-previews-and-skip-markers) | Intros widened to the footage the season shares, end credits starting where the lettering does, recaps running to the intro or the fade after them; plainly wrong guesses hidden. Each change undoable; films have none. | With Intro Skipper or the plugin |
+| [Recaps and previews](docs/FEATURES.md#recaps-previews-and-skip-markers) | "Previously on…" and "Next time on…" get Jellyfin's Skip button. | With the plugin |
+| [Skip intros and credits](docs/FEATURES.md#recaps-previews-and-skip-markers) | Intros found by the footage the season shares, end credits starting where the lettering does, recaps running to the intro or the fade after them. Each change undoable; films have none. | With the plugin |
 | [The film's own soundtrack first](docs/FEATURES.md#playing-smoothly-on-every-device) | A commentary or audio description set as the default track gives way to the film's soundtrack. | **On** (asks first) |
 | [English first](docs/FEATURES.md#playing-smoothly-on-every-device) | A track heard to be English becomes first and default over another language's |
 | [Custom posters](docs/FEATURES.md#custom-posters) | Your own poster for any title, and its wide tile, background, logo and banner, uploaded or picked up from a folder (or made by an AI from prompts Curatarr writes), with the originals kept to restore. | One click |
@@ -271,7 +270,7 @@ Quick start on Linux, when you already have Jellyfin with Sonarr or Radarr:
 ```bash
 git clone https://github.com/Copas/Curatarr.git curatarr-release
 cd curatarr-release
-git checkout v0.3.1
+git checkout v0.4.0
 sudo EXTRAS=chapters-gpu ./scripts/install.sh   # or leave EXTRAS out for library management only
 ```
 

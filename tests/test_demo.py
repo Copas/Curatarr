@@ -28,7 +28,9 @@ def test_demo_seed_and_simulation(app):
         )
         action_id = db.session.query(LifecycleAction).first().id
         assert db.session.query(MediaIdentity).count() == 71
-    assert client.get(f"/history/{action_id}").status_code == 200
+    page = client.get(f"/history/{action_id}")
+    assert page.status_code == 200
+    assert '<dd class="col-sm-9">Done</dd>' in page.text  # not SUCCEEDED
 
 
 def test_every_demo_control_applies(app):

@@ -88,6 +88,7 @@ export default {
       }
       for (const page of pages) {
         await go(page);
+        await js("document.querySelectorAll('main details').forEach(d => { d.open = true; })"); // what's folded away counts too
         const over = await js(`(() => { const past = [...document.querySelectorAll("main *")].filter(e => {
             const r = e.getBoundingClientRect(); if (!r.width || r.right <= 321) return false;
             for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") return false;

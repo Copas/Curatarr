@@ -274,7 +274,7 @@ def save(media, count) -> None:
     from .policy import validate_policy
     from .services import audit, resolved_policy
 
-    if media.media_type != "series" or media.sonarr_id is None:
+    if media.media_type != "series" or (count is not None and media.sonarr_id is None):
         raise ValueError(f"{media.title} isn't a show matched to Sonarr.")
     if count is not None and resolved_policy(media)[0]["never_purge"]:
         raise ValueError(
