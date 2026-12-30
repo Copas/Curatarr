@@ -304,7 +304,7 @@ Logs: `docker compose logs --tail=100 web worker`. Don't use `docker compose dow
 ## First run
 
 1. **Sign in.** Open `http://<your-server>:8787` and sign in with a Jellyfin **administrator** account. On the very first sign-in, also enter your Jellyfin server's address (unless `CURATARR_JELLYFIN_URL` is set). Do this before exposing Curatarr beyond a trusted network: until then, anyone who can reach the page could bind it to a different server.
-2. **Connect your apps.** Follow the **Setup** checklist (Settings → System → Setup checklist) and add the API keys in Settings → Connections:
+2. **Connect your apps.** New to all this? **Settings → System → Guided setup** asks one question a page and tests each answer, Usenet included. Otherwise, follow the **Setup** checklist (Settings → System → Setup checklist) and add the API keys in Settings → Connections:
    - **Jellyfin:** Dashboard → API Keys → **+** (default port 8096)
    - **Sonarr** (for TV): Settings → General → Security → API Key (default port 8989)
    - **Radarr** (for films): Settings → General → Security → API Key (default port 7878)

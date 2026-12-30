@@ -217,17 +217,25 @@ def places(kind, row) -> dict:
 
     def usual(values, allowed):
         counts = Counter(v for v in values if v in allowed)
-        return counts.most_common(1)[0][0] if counts else allowed[0]
+        return counts.most_common(1)[0][0] if counts else None
+
+    from .guided import profile_for
+
+    app_kind = "sonarr" if kind == "series" else "radarr"
 
     return {
         "profiles": profiles,
         "folders": folders,
         "profile": usual(
             (m.get("qualityProfileId") for m in library), [i for i, _ in profiles]
-        ),
+        )
+        # Nothing here yet: what guided setup was told, not "Any".
+        or profile_for(app_kind, [{"id": i, "name": n} for i, n in profiles])
+        or profiles[0][0],
         "folder": usual(
             ((m.get("rootFolderPath") or "").rstrip("/") for m in library), folders
-        ),
+        )
+        or folders[0],
     }
 
 

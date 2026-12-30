@@ -467,6 +467,13 @@
   .add-count { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; }
   .add-choice:not(:has(:checked)) .add-count { display: none; }
 
+  /* Guided setup */
+  .guided { max-width: 42rem; }
+  .guided-done { font-size: .8rem; vertical-align: middle; }
+  .guided-list > li + li { margin-top: .6rem; }
+  .guided-steps { margin-top: .75rem; > li { padding-block: .3rem; } }
+  form:not(:has(option[value="other"]:checked)) > .guided-other { display: none; }
+
   /* Downloads */
   live-downloads { display: block; }
   .download {

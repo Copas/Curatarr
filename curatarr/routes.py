@@ -50,6 +50,7 @@ from .services import (
     action_context,
     api_key_valid,
     audit,
+    configured,
     dry_run_by_library,
     freed_by,
     hidden_accounts,
@@ -1144,7 +1145,12 @@ def _needs_you(status, setup_incomplete, admin) -> list[dict]:
                 "tone": "accent",
                 "title": "Continue setup",
                 "detail": "Connect Jellyfin, Sonarr and Radarr, then discover",
-                "href": url_for("main.setup"),
+                # Someone just starting is taken through it a question at a time.
+                "href": url_for(
+                    "main.setup"
+                    if configured("sonarr") or configured("radarr")
+                    else "main.guided_start"
+                ),
             },
         )
     # Not set up is the setup checklist's business (and Sonarr or Radarr may be
@@ -2601,7 +2607,6 @@ def _household_rules():
     from .picks import hidden_accounts as picks_hidden
     from .picks import offered_accounts as picks_accounts
     from .picks import summary as picks_summary
-    from .services import configured
     from .services import hidden_accounts as hidden_mode
 
     if request.method == "POST":

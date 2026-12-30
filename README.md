@@ -224,6 +224,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 |---|---|---|
 | [Jellyfin sign-in](docs/FEATURES.md#signing-in-and-who-sees-what) | Everyone signs in with their own Jellyfin account; household members can browse, search and say Keep, only administrators approve deletions. | **On** |
 | [Library](docs/FEATURES.md#library) | Every show and film in Jellyfin, filtered by recently watched, favourites, never watched, recently added or custom posters, for anyone or one person. | **On** |
+| [Guided setup](docs/FEATURES.md#guided-setup) | Goes from nothing to a first download, one question a page, testing each answer. | One click |
 | [Does it all work?](docs/FEATURES.md#does-it-all-work) | Tests every step from finding a copy to watching it, and says what's wrong and what to do about it. | One click |
 | [Ignored libraries](docs/FEATURES.md#ignored-libraries) | A Jellyfin library Curatarr doesn't manage (home videos, a private library) is left alone entirely. | Per library |
 | Phone-friendly | Every page works on a phone, in light or dark. | **On** |

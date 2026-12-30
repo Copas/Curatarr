@@ -185,6 +185,11 @@ def pages():
                     "check test problem search download folder indexer connection",
                 ),
                 (
+                    "Guided setup",
+                    url_for("main.guided_start"),
+                    "start first run usenet provider indexer sabnzbd folder",
+                ),
+                (
                     "Setup checklist",
                     url_for("main.setup"),
                     "first run libraries dry run",

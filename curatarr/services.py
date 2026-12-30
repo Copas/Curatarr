@@ -2659,7 +2659,8 @@ def operational_status(*, demo_mode=False):
     """Non-secret operational state for /api/v1/status and Home."""
     integrations = dict.fromkeys(CLIENTS, "unconfigured")
     for row in db.session.query(Integration).all():
-        integrations[row.kind] = row.health_state
+        if row.kind in CLIENTS:  # SABnzbd is only spoken to by guided setup
+            integrations[row.kind] = row.health_state
     if demo_mode:
         outage = setting("demo_outage")
         if outage in integrations:

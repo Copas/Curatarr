@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% set titles = {'jellyfin': 'Connect Jellyfin', 'want': 'What would you like to watch?', 'apps': 'Connect your apps', 'folders': 'Where should it be kept?', 'usenet': 'Where it all comes from', 'provider': 'Your Usenet provider', 'site': 'Your search site', 'quality': 'How good should the picture be?', 'space': 'When space runs low', 'people': "Who's watching?", 'finish': 'Does it all work?'} %}
+{% macro choice(name, value, title, about, checked=false, type='radio') %}<div class="form-check add-choice"><input class="form-check-input" type="{{ type }}" name="{{ name }}" value="{{ value }}" id="{{ name }}-{{ value }}"{% if type == 'radio' %} required{% endif %}{% if checked %} checked{% endif %}><label class="form-check-label" for="{{ name }}-{{ value }}"><strong>{{ title }}</strong>{% if about %}<br><span class="small text-secondary">{{ about }}</span>{% endif %}</label></div>{% endmacro %}
+{% macro box(name, label, help='', type='text', value='', placeholder='', required=true, mode='') %}<div class="mb-3"><label class="form-label" for="g-{{ name }}">{{ label }}{% if not required %} <span class="text-secondary">(optional)</span>{% endif %}</label><input class="form-control" id="g-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ typed.get(name, value) if type != 'password' else '' }}" placeholder="{{ placeholder }}" autocomplete="{{ 'new-password' if type == 'password' else 'off' }}" spellcheck="false" autocapitalize="none" autocorrect="off"{% if mode %} inputmode="{{ mode }}"{% endif %}{% if required %} required{% endif %}{% if help %} aria-describedby="g-{{ name }}-help"{% endif %}>{% if help %}<div class="form-text" id="g-{{ name }}-help">{{ help }}</div>{% endif %}</div>{% endmacro %}
+{% block title %}{{ titles[step] }} · Guided setup · Curatarr{% endblock %}
+{% block content %}
+{% include '_system_tabs.html' %}
+<div class="guided">
+<p class="text-secondary mb-1">Guided setup · step {{ number }} of {{ steps|length }}</p>
+<progress class="w-100 mb-3" aria-label="Guided setup" value="{{ number }}" max="{{ steps|length }}"></progress>
+<h1 id="guided-title">{{ titles[step] }}{% if done[step] and step != 'finish' %} <span class="badge text-bg-success guided-done">Done</span>{% endif %}</h1>
+{% if wrong %}<div class="alert alert-danger text-break" role="alert">{{ wrong }}</div>{% endif %}
+{% if down %}<div class="alert alert-warning">One of the apps this step needs isn't connected or didn't answer. <a href="{{ url_for('main.guided_page', step='jellyfin' if step == 'people' else 'apps') }}">Check its connection</a>.</div>
+{% else %}
+<form method="post" action="{{ url_for('main.guided_save', step=step) }}" aria-labelledby="guided-title" class="card p-3 mb-3">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{% set button = 'Save and go on' %}
+{% if step == 'jellyfin' %}
+  <p>Jellyfin is where you watch. Curatarr needs a key, so it can see what's there and what's been watched.</p>
+  <ol><li>Open Jellyfin and go to Dashboard → API Keys.</li><li>Press the plus, and call the key Curatarr.</li><li>Copy the long code it makes, and paste it here.</li></ol>
+  {{ box('url', "Jellyfin's address", '', 'url', jellyfin_url, 'http://localhost:8096') }}
+  {{ box('key', 'API key', 'Leave empty to keep the one you have.' if done.jellyfin else '', 'password', required=not done.jellyfin) }}
+  {% set button = 'Test and go on' %}
+{% elif step == 'want' %}
+  <fieldset><legend class="visually-hidden">What would you like to watch?</legend>
+  {% set want = said.want or ('both' if names|length == 2 else 'tv' if names == ('sonarr',) else 'movies' if names else 'both') %}
+  {{ choice('want', 'both', 'Shows and films', 'Uses two helpers: Sonarr for shows and Radarr for films.', want == 'both') }}
+  {{ choice('want', 'tv', 'Only shows', 'Uses Sonarr.', want == 'tv') }}
+  {{ choice('want', 'movies', 'Only films', 'Uses Radarr.', want == 'movies') }}</fieldset>
+{% elif step == 'apps' %}
+  <p>These do the work behind the scenes. Once they're connected, you won't need to open them.</p>
+  {% for kind in connected %}<p><span class="badge text-bg-success">Connected</span> {{ kind|title }}</p>{% endfor %}
+  {% for kind in needed %}<fieldset><legend class="h6">{{ kind|title }}, for {{ 'shows' if kind == 'sonarr' else 'films' }}</legend>
+  {{ box(kind ~ '_url', "Address", '', 'url', '', 'http://localhost:' ~ ('8989' if kind == 'sonarr' else '7878')) }}
+  {{ box(kind ~ '_key', 'API key', 'In ' ~ kind|title ~ ': Settings → General → API Key.', 'password') }}</fieldset>{% endfor %}
+  {% if ask_sabnzbd %}<fieldset><legend class="h6">SABnzbd, which downloads</legend>
+  {{ box('sabnzbd_url', "Address", 'An address the other apps can reach too.', 'url', sabnzbd_url, 'http://localhost:8080', required=not sabnzbd_url) }}
+  {{ box('sabnzbd_key', 'API key', "In SABnzbd: Config → General → API Key." ~ (' Leave empty to keep the one you have.' if sabnzbd_url else ''), 'password', required=not sabnzbd_url) }}</fieldset>
+  <p class="small text-secondary">Curatarr introduces them to each other, so there's nothing to set in SABnzbd.</p>
+  {% set button = 'Test and go on' %}{% else %}{% set button = 'Go on' %}{% endif %}
+{% elif step == 'folders' %}
+  <p>Choose somewhere with plenty of room: a film is often 2 to 10 GB, and a season of a show can be 20 GB. A drive in this computer, a USB drive or a network folder all work, as long as it's always connected.</p>
+  {% for row in rows %}{% for root in row.roots %}<p class="text-break"><span class="badge text-bg-{{ 'danger' if root.accessible is false else 'success' }}">{{ "Can't open" if root.accessible is false else 'Works' }}</span> {{ row.what|title }}: {{ root.path }}{% if root.freeSpace is not none and root.freeSpace is defined %} <span class="text-secondary">({{ root.freeSpace|size }} free)</span>{% endif %}</p>{% endfor %}
+  {{ box(row.kind, ('Another folder for ' if row.roots else 'Folder for ') ~ row.what, 'As ' ~ row.kind|title ~ ' sees it. If ' ~ row.kind|title ~ ' runs in Docker, that can differ from the address on your computer.' if not row.roots else '', placeholder='/data/media/' ~ ('tv' if row.kind == 'sonarr' else 'movies'), required=not row.roots) }}{% endfor %}
+  {% set button = 'Test and go on' %}
+{% elif step == 'usenet' %}
+  <p>Titles are fetched from <strong>Usenet</strong>, a very old part of the internet that's now mostly used to share files. You need two accounts, from two different companies:</p>
+  <ul class="guided-list"><li><strong>A provider</strong> stores the files and lets you download them. It's a monthly or yearly subscription. Look for "unlimited" and long retention, meaning how many days back its files go.</li>
+  <li><strong>A search site</strong>, also called an indexer, knows which files are what. Many have a free level to try, and cost a little each year for more. Some only take new members at certain times.</li></ul>
+  <p>Think of a library: the provider is the shelves, and the search site is the catalogue. You need both.</p>
+  <p>Prices vary a lot, and providers often have sales, so look around before paying. What's shared there isn't all free to copy: what you download, and whether that's allowed where you live, is up to you.</p>
+  <p>Sign up for both, keep the emails they send you, then come back. Your place here is kept.</p>
+  {% set button = 'I have both' %}
+{% elif step == 'provider' %}
+  {% for s in servers %}<p class="text-break"><span class="badge text-bg-success">Set up</span> {{ s.host }}</p>{% endfor %}
+  {% if not sabnzbd %}<p class="mb-0">{% if done.provider %}Your apps have a download app already, so there's nothing to do here.{% else %}Connect SABnzbd first, under Your apps.{% endif %}</p>{% set button = '' %}
+  {% else %}<p>The welcome email from your provider has all of this. The password is often a different one from the website's.</p>
+  {{ box('host', 'Server address', '', placeholder='news.example.com') }}
+  {{ box('username', 'Username') }}
+  {{ box('password', 'Password', type='password') }}
+  <details class="mb-3"{% if typed %} open{% endif %}><summary>More settings, which are usually right</summary><div class="pt-3">
+  {{ box('port', 'Port', value='563', mode='numeric') }}
+  {{ box('connections', 'Connections', "How many downloads run side by side. Not more than your provider allows.", value='8', mode='numeric') }}
+  {{ choice('ssl', '1', 'Encrypted connection (SSL)', 'Keep this on. Port 563 is the encrypted one.', not typed or typed.ssl == '1', type='checkbox') }}</div></details>
+  {% set button = 'Test and go on' %}{% endif %}
+{% elif step == 'site' %}
+  <p>On the site, your account or profile page shows an <strong>API key</strong>: a long code that lets your apps search for you.</p>
+  <div class="mb-3"><label class="form-label" for="g-site">Which site did you join?</label><select class="form-select" id="g-site" name="site" required><option value="">Choose…</option>{% for name in sites %}<option{% if typed.site == name %} selected{% endif %}>{{ name }}</option>{% endfor %}<option value="other"{% if typed.site == 'other' %} selected{% endif %}>Another one</option></select></div>
+  <div class="guided-other">{{ box('address', "The site's address", 'Often a special one for apps: look for "API" or "Newznab" on the site.', 'url', placeholder='https://api.example.com', required=false) }}</div>
+  {{ box('key', 'API key', type='password') }}
+  {% set button = 'Test and go on' %}
+{% elif step == 'quality' %}
+  <fieldset><legend class="visually-hidden">How good should the picture be?</legend>
+  {{ choice('quality', 'good', 'Good', 'Full HD (1080p). Looks great on most televisions. A film is often 4 to 10 GB.', said.quality in (none, 'good')) }}
+  {{ choice('quality', 'best', 'The best', '4K (2160p), for a large 4K television. A film can be 15 to 60 GB, and older devices may not play it smoothly.', said.quality == 'best') }}
+  {{ choice('quality', 'small', 'Smaller files', 'HD (720p), when room is short. A film is often 1 to 4 GB.', said.quality == 'small') }}</fieldset>
+  <p class="small text-secondary">This is what new titles start with. You can choose another each time you add one.</p>
+{% elif step == 'space' %}
+  {% if done.space %}<p class="mb-0">You've set this up already. Change it in <a href="{{ url_for('main.rules', section='retention') }}">Settings → Cleanup</a>.</p>{% set button = '' %}
+  {% else %}<p>Curatarr can make room when less than 15% of the drive is free, starting with what's gone unwatched longest.</p>
+  <fieldset><legend class="visually-hidden">When space runs low</legend>
+  {{ choice('space', 'ask', 'Ask me first', "It suggests what could go, and nothing is deleted until you say so.", true) }}
+  {{ choice('space', 'clean', 'Clean up by itself', "It deletes the titles left unwatched longest, without asking. They're marked Leaving Soon two weeks before, but when the drive is nearly full (less than 8% free) they go straight away.") }}
+  {{ choice('space', 'never', 'Never delete anything', "New downloads stop when the drive is full.") }}</fieldset>{% endif %}
+{% elif step == 'people' %}
+  <p>You can already sign in. Others with a Jellyfin account can be let in too, to say what they'd like to keep. They can't change settings.</p>
+  <fieldset><legend class="visually-hidden">Who can sign in</legend>{% for p in people %}{{ choice('user_id', p.id, p.name, '', p.id in let_in, type='checkbox') }}{% else %}<p class="mb-0 text-secondary">There's nobody else in Jellyfin yet. Add people there under Dashboard → Users, and let them in later from Settings.</p>{% endfor %}</fieldset>
+{% elif step == 'finish' %}
+  {% set left = steps|rejectattr('done')|rejectattr('key', 'equalto', 'finish')|list %}
+  {% if left %}<p class="mb-1">Still to do:</p><ul>{% for s in left %}<li><a href="{{ url_for('main.guided_page', step=s.key) }}">{{ s.label }}</a></li>{% endfor %}</ul>
+  {% else %}<p>That's everything. Here's a test of the whole chain:</p>{% endif %}
+  {% set button = 'Finish, and add something to watch' if not left else '' %}
+{% endif %}
+{% if button %}<div><button class="btn btn-primary">{{ button }}</button></div>{% endif %}
+</form>
+{% endif %}
+{% if step == 'finish' and not left %}<late-part class="d-block" data-url="{{ url_for('main.works_found') }}"><p class="text-secondary late-note" role="status">Testing each step. This can take a minute…</p></late-part><noscript><a href="{{ url_for('main.works_found') }}">See the results</a></noscript>
+<script src="{{ url_for('static', filename='late-part.js', v='1') }}"></script>{% endif %}
+<nav class="d-flex justify-content-between mb-4" aria-label="Setup steps">{% if before %}<a class="btn btn-outline-secondary" href="{{ url_for('main.guided_page', step=before) }}">Back</a>{% else %}<span></span>{% endif %}{% if after %}<a class="btn btn-outline-secondary" href="{{ url_for('main.guided_page', step=after) }}">{{ 'Next' if done[step] else 'Skip for now' }}</a>{% endif %}</nav>
+<details class="card p-3"><summary>All steps</summary><ol class="guided-steps mb-0">{% for s in steps %}<li><a href="{{ url_for('main.guided_page', step=s.key) }}"{% if s.key == step %} aria-current="step"{% endif %}>{{ s.label }}</a>{% if s.done %} <span class="badge text-bg-success">Done</span>{% endif %}</li>{% endfor %}</ol></details>
+</div>
+{% endblock %}

@@ -407,6 +407,15 @@ class DemoClient:
         ]
 
     def request(self, method, path, **_kwargs):
+        if method == "GET" and path == "/api/v3/indexer/schema":
+            address = [{"name": "baseUrl", "value": "https://site.example"}]
+            return [
+                {
+                    "implementation": "Newznab",
+                    "fields": [],
+                    "presets": [{"name": "Example Site", "fields": address}],
+                }
+            ]
         self._check()
         last = path.rstrip("/").split("/")[-1]
         if not last.isdigit():

@@ -205,6 +205,15 @@ Policy resolves **title override → library → global → built-in default**. 
 
 ---
 
+## Guided setup
+
+Settings → System → Guided setup asks one question a page and tests each answer before saving it: Jellyfin, what you want (shows, films or both), Sonarr, Radarr and SABnzbd, the folders, your Usenet provider, your search site, picture quality, what to do when space runs low, and who else may sign in. It ends with *Does it all work?*
+
+- Steps are ticked from what the apps themselves say, so you can stop halfway, and an app that's set up already is left as it is. Cleanup rules you have are never changed from here.
+- Connecting SABnzbd also adds it to Sonarr and Radarr, and tells SABnzbd to let them in. Its key is kept encrypted, like the others.
+- Search sites Sonarr knows by name are listed; any other Newznab site can be added by its address.
+- The picture quality is what the first titles you add start with. Once there are titles, new ones start with what most of those use.
+
 ## Does it all work?
 
 Settings → System → Does it all work? tests every step a title goes through, and says what's wrong in plain words with what to do about it. Nothing is downloaded or deleted.
