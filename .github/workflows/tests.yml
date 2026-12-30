@@ -43,7 +43,7 @@ jobs:
           function Check($media, $first, $second) {
             powershell -NoProfile -ExecutionPolicy Bypass -File everything/setup.ps1 -OnlyWrite -Folder out -Media $media
             if ($LASTEXITCODE -ne 0) { throw "$media was refused" }
-            $lines = Get-Content out/.env
+            $lines = @(Get-Content out/.env)
             if ($lines[0] -cne $first) { throw "$media became $($lines[0])" }
             if ($second -and $lines[1] -cne $second) { throw "$media became $($lines[1])" }
           }

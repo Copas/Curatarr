@@ -43,6 +43,8 @@ services:
     restart: "no"
     user: root
     network_mode: none
+    # Otherwise each start would leave an empty, unnamed volume behind.
+    tmpfs: [/config]
     entrypoint: ["python", "-m", "curatarr.together"]
     command: []
     environment:
