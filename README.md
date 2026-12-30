@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="#get-started">Get started</a> ·
   <a href="#feature-list">Features</a> ·
   <a href="docs/INSTALL.md">Install</a> ·
   <a href="docs/FEATURES.md">How it works</a> ·
@@ -20,14 +21,24 @@
 
 ---
 
-## What you need
+## Get started
+
+**Starting from nothing?** One install on a Windows or Linux computer gives you Jellyfin to watch with, everything that finds and downloads films and shows, and Curatarr to run it all from, already connected. Curatarr then walks you through the rest, one question at a time.
+
+### ➡️ [Install everything in one go](docs/EVERYTHING.md)
+
+**Already have Jellyfin, with Sonarr or Radarr?** [Add Curatarr to them](docs/INSTALL.md).
+
+## What works with it
+
+The one install brings Jellyfin, Sonarr and Radarr with it. Adding Curatarr to apps you already have, you need:
 
 | | |
 |---|---|
 | **Jellyfin** | Required. Curatarr reads who watched what, and you sign in with your Jellyfin account. |
 | **Sonarr** and/or **Radarr** | At least one. With Sonarr, Curatarr looks after your TV shows; with Radarr, your films; with both, everything. |
 
-That's all you need to get started. Add these when you want more:
+Add these when you want more:
 
 | Optional | Unlocks |
 |---|---|
@@ -255,7 +266,7 @@ Known limits are listed in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#k
 | **Windows 10 / 11** | Docker Desktop (WSL 2). | [Windows](docs/INSTALL.md#windows) |
 | **macOS** | Docker Desktop, following the Windows steps in Terminal. Not regularly tested; the AI features run on the CPU. | [Windows](docs/INSTALL.md#windows) |
 
-Quick start on Linux:
+Quick start on Linux, when you already have Jellyfin with Sonarr or Radarr:
 
 ```bash
 git clone https://github.com/Copas/Curatarr.git curatarr-release
