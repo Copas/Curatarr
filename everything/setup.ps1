@@ -113,6 +113,13 @@ if (-not $zone) {
 }
 if ($zone) { $lines += "TZ=$zone" }
 
+# Anything else in there was added by hand: keep it.
+if (Test-Path $settings) {
+    $ours = 'MEDIA|SHARE|SHARE_USER|SHARE_PASSWORD'
+    if ($zone) { $ours += '|TZ' }
+    $lines += @([System.IO.File]::ReadAllLines($settings) | Where-Object { $_.Trim() -and $_ -notmatch "^\s*($ours)\s*=" })
+}
+
 # Without the mark Windows PowerShell would put at the start of the file.
 [System.IO.File]::WriteAllLines($settings, [string[]]$lines)
 Write-Host "Saved your answers in $settings"

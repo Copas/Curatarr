@@ -265,10 +265,7 @@ Smart Chapters needs the `chapters` or `chapters-gpu` extra, Ollama with a model
 
 ## Recaps, previews and skip markers
 
-**To get the skip buttons without Intro Skipper**, with the Curatarr plugin (0.11.0.0 or later) installed:
-
-1. In Jellyfin, Dashboard → Plugins → Curatarr, tick **Serve Curatarr's skip segments** (off by default) and save.
-2. In each show library's settings in Jellyfin, tick **Curatarr** under the media segment providers, and untick Intro Skipper if it's there.
+**To get the skip buttons without Intro Skipper**, install the Curatarr plugin (0.11.0.0 or later) from Settings → Connections. Curatarr switches its skip buttons on in Jellyfin by itself, once Intro Skipper isn't installed. To switch them off, untick **Serve Curatarr's skip segments** in Jellyfin's Dashboard → Plugins → Curatarr, or untick **Curatarr** under the media segment providers in one library's settings; Curatarr leaves them off. If a library shows none, check that **Curatarr** is ticked there.
 
 Curatarr finds the markers in libraries with [Smart Chapters](#chapters-and-subtitles) on, whose transcripts it uses.
 

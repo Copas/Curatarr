@@ -41,6 +41,11 @@ LIBRARY = {
     "radarr": ("Movies", "movies"),
 }
 DONE = "together_connected"
+PLUGIN = "together_plugin"
+# Curatarr as Jellyfin reaches it.
+OURS = "http://web:8787"
+# Ollama, for whoever installs it on the computer itself.
+OLLAMA = "http://host.docker.internal:11434"
 
 
 def on() -> bool:
@@ -206,8 +211,32 @@ def keep_key(jellyfin, token):
 def connect():
     """Introduce whatever isn't yet. Safe to run again, and it leaves alone
     anything changed since. ValueError says what's in the way."""
-    if not on() or setting(DONE):
+    if not on():
         return
+    if not setting(DONE):
+        _introduce()
+    add_plugin()
+
+
+def add_plugin():
+    """Curatarr's plugin in Jellyfin, for its skip buttons and so that a
+    delete there goes through Curatarr. Once: removed later, it stays away."""
+    if not on() or not setting(DONE) or setting(PLUGIN):
+        return
+    from . import jellyfin_plugin
+    from .services import rotate_webhook_token
+
+    if not setting("webhook_token"):
+        rotate_webhook_token()
+    if jellyfin_plugin.set_up([OURS], restart=False) == "installed":
+        # It loads when Jellyfin restarts, which can wait until nobody's
+        # watching: right now Jellyfin is looking through its new libraries.
+        jellyfin_plugin.restart(when_idle=True)
+    set_setting(PLUGIN, True)
+    db.session.commit()
+
+
+def _introduce():
     from .guided import _save_sabnzbd, sabnzbd
     from .usenet import add_folder, connect_sabnzbd, save_provider
 
@@ -262,6 +291,8 @@ def connect():
         # and a new library is quick to go through.
         if setting("reconciliation_interval_seconds") is None:
             set_setting("reconciliation_interval_seconds", 600)
+        if setting("chapter_options") is None:
+            set_setting("chapter_options", {"ollama_url": OLLAMA})
         set_setting(DONE, True)
         db.session.commit()
 

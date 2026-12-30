@@ -46,7 +46,7 @@ Add these when you want more:
 | The **Curatarr plugin for Jellyfin** ([jellyfin-plugin](jellyfin-plugin/README.md)) | Delete in any Jellyfin app goes through Radarr and Sonarr instead of deleting files behind their backs (a film is marked Leaving Soon first, a show is removed), each device plays the copy and audio track it can play without converting, and each account can have posters (and other pictures) of its own |
 | **FFmpeg** and **MKVToolNix** | Chapters, English-dub checks, file problem checks |
 | **Local AI**: Whisper (installed with the `chapters` extra) and **Ollama** with a model (e.g. `qwen3:14b`), ideally on an NVIDIA GPU | Smart Chapters, subtitles, recap and preview detection, Fun facts, search by what was said |
-| Jellyfin **Intro Skipper** plugin | Not needed: Curatarr finds intros, credits, recaps and previews itself, and its own Jellyfin plugin shows the skip buttons ([how to switch them on](docs/FEATURES.md#recaps-previews-and-skip-markers)). If it's installed, Curatarr reads its finds too and corrects them, and keeps them when it's uninstalled |
+| Jellyfin **Intro Skipper** plugin | Not needed: Curatarr finds intros, credits, recaps and previews itself, and its own Jellyfin plugin shows the skip buttons ([how it works](docs/FEATURES.md#recaps-previews-and-skip-markers)). If it's installed, Curatarr reads its finds too and corrects them, and keeps them when it's uninstalled |
 | **Seerr** (or Jellyseerr/Overseerr) | Requested titles are kept until whoever asked has watched them |
 
 Everything runs on your own server. No cloud service, no account, no tracking. Free and open source (MIT).

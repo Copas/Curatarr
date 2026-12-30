@@ -201,6 +201,10 @@ def test_the_worker_api_needs_no_form_token_but_a_worker_token(app, client):
 def test_a_set_is_made_reviewed_and_put_on(app, client, tmp_path, monkeypatch):
     _library, media, _part = _movie()
     jellyfin = _jellyfin(monkeypatch, _picture("#223344"))
+    # The seed decides a pretend picture's colour. By chance two could look the
+    # same, and a picture that's showing already isn't put on again.
+    seeds = iter(range(1, 100))
+    monkeypatch.setattr(artwork_jobs.secrets, "randbelow", lambda _n: next(seeds))
     _row, _token, worker = _worker(app, client, tmp_path)
     response = client.post(
         "/library/posters/generate",

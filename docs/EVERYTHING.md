@@ -51,8 +51,39 @@ To let others in, give each their own account in Jellyfin: Dashboard → Users.
 - **Do the first page soon.** Until you choose a name, anyone on your home network could choose one first.
 - **Home network only.** Don't open these ports on your router. For watching away from home, use a VPN such as Tailscale.
 - **Network folders.** The name and password for one are kept in the `.env` file on your computer. Give the network drive a fixed address in your router, as the install remembers it by its number.
-- **Not included yet.** Chapters, subtitles made from the soundtrack, skip markers and the checks for bad files need tools this install leaves out. Curatarr's [ordinary Docker install](INSTALL.md#docker-on-linux) can have them.
+- **Skip buttons, chapters, subtitles and bad-file checks** are ready to use, and off until you choose them on Curatarr's **Care** page. Skip Intro and Skip Credits come with Smart Chapters. They work through each file's sound and picture, which keeps a computer without an [NVIDIA card](#with-an-nvidia-card) busy for a long time; Curatarr stops while someone is watching. Smart Chapters and subtitles want 16 GB of memory in the computer.
+- **Jellyfin restarts once by itself**, about ten minutes after you start, when nobody is watching. That loads Curatarr's plugin, which brings the skip buttons and lets Curatarr handle a delete made in Jellyfin.
 - **Where things are.** Films and shows are in the folder you chose, under `media`; downloads pass through `usenet` beside it. Settings are in Docker, not in that folder.
+
+## With an NVIDIA card
+
+Making subtitles and chapters is many times faster on one. Two small files in the folder with `compose.yaml` hand it to Curatarr:
+
+1. Add this line to `.env`:
+
+   ```
+   EXTRAS=chapters-gpu
+   ```
+
+2. Make a file called `compose.override.yaml` with this in it:
+
+   ```yaml
+   services:
+     worker:
+       deploy:
+         resources:
+           reservations:
+             devices:
+               - driver: nvidia
+                 count: 1
+                 capabilities: [gpu]
+   ```
+
+3. Run `docker compose up -d --build` there. On Linux, install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) first; on Windows, an up-to-date NVIDIA driver is enough.
+
+## Named chapters
+
+Chapters are numbered (*Chapter 1, 2…*) unless a language model names them. For names, install [Ollama](https://ollama.com/download) on the same computer, run `ollama pull qwen3:8b`, and choose that model in Settings → Care → Chapters. Curatarr already looks for Ollama there. On Linux, Ollama has to accept connections from Docker: set `OLLAMA_HOST=0.0.0.0` for its service, and keep port 11434 closed to other computers in your firewall.
 
 ## Later
 

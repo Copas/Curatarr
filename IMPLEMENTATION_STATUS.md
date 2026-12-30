@@ -213,7 +213,7 @@ v0.3.1 released (2026-12-29); running live. Since then, on main and not yet rele
 - Sonarr and Radarr record when a file was added to them, not when it first appeared in Jellyfin; titles re-imported into Radarr (for example during a library move) count as newly acquired from that date.
 - Chapter concurrency is counted in the database before starting a job, not claimed atomically, so two worker processes could briefly exceed it. Each file is still protected by its own lease.
 - AVI files get no chapters, since the format can't hold them. Generated subtitles do cover them.
-- The install of everything (`everything/`) has no media tools, so Care's features don't run in it. It hasn't been tried yet on a real Windows computer with Docker Desktop, with a network folder or with a real Usenet provider.
+- The install of everything (`everything/`) hasn't been tried yet on a real Windows computer with Docker Desktop, with a network folder or with a real Usenet provider.
 - Jellyfin's Roku app does not show chapter markers on its progress bar; phone and web clients do.
 - Transcripts made before the stable cache key (the first ~25 files) cannot be matched to their files, so those files are transcribed again if they need subtitles.
 

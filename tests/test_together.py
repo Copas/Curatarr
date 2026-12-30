@@ -15,7 +15,7 @@ from curatarr import db, together
 from curatarr.integrations import IntegrationError
 from curatarr.models import Integration
 from curatarr.secrets import decrypt_secret
-from curatarr.services import setting
+from curatarr.services import set_setting, setting
 
 
 @pytest.fixture
@@ -209,6 +209,8 @@ def test_everything_is_introduced_once(app, monkeypatch):
         lambda kind, arr, sab: arr.has["downloadclient"].append(kind),
     )
     monkeypatch.setattr(usenet, "add_folder", lambda arr, f: arr.roots.append(f))
+    plugin = []
+    monkeypatch.setattr(together, "add_plugin", lambda: plugin.append(1))
     told = []
 
     def notice(arr, kind, made, name, values):
@@ -220,7 +222,7 @@ def test_everything_is_introduced_once(app, monkeypatch):
 
     monkeypatch.setattr(usenet, "save_provider", notice)
     together.connect_quietly()  # the last app wasn't ready
-    assert not setting(together.DONE)
+    assert not setting(together.DONE) and not plugin
     together.connect_quietly()
     together.connect_quietly()
     assert setting(together.DONE)
@@ -232,6 +234,34 @@ def test_everything_is_introduced_once(app, monkeypatch):
         ("Movies", "/data/media/movies"),
     ]
     assert told == ["jellyfin-key", "failed", "jellyfin-key"]
+    assert setting("chapter_options") == {"ollama_url": together.OLLAMA}
+
+
+def test_the_plugin_is_put_in_jellyfin_once(app, monkeypatch):
+    from curatarr import jellyfin_plugin
+
+    asked = []
+
+    def set_up(addresses, restart):
+        asked.append((addresses, restart, bool(setting("webhook_token"))))
+        if len(asked) == 1:
+            raise IntegrationError("The download didn't work.")
+        return "installed"
+
+    monkeypatch.setattr(jellyfin_plugin, "set_up", set_up)
+    set_setting(together.DONE, True)
+    together.add_plugin()
+    assert not asked  # not that kind of install
+    app.config["TOGETHER"] = True
+    with pytest.raises(IntegrationError):
+        together.add_plugin()
+    token = setting("webhook_token")
+    together.add_plugin()
+    together.add_plugin()  # someone who removes it isn't given it again
+    assert asked == [(["http://web:8787"], False, True)] * 2
+    assert setting("webhook_token") == token
+    # Jellyfin is still looking through its new libraries: no restart yet.
+    assert setting("jellyfin_plugin")["restart_when_idle"] is True
 
 
 def test_a_notice_is_switched_on_for_changed_files():
@@ -286,6 +316,8 @@ def test_links_open_where_the_browser_can(app, monkeypatch):
 )
 def test_the_windows_script_writes_the_answers(tmp_path, media, saved):
     script = Path(__file__).parents[1] / "everything/setup.ps1"
+    # Run again: the answers are replaced, what was added by hand stays.
+    (tmp_path / ".env").write_text("MEDIA='F:/Old'\nEXTRAS=chapters-gpu\n")
     run = ["pwsh", "-NoProfile", "-File", str(script), "-OnlyWrite"]
     subprocess.run(
         [*run, "-Folder", str(tmp_path), "-Media", media],
@@ -294,12 +326,17 @@ def test_the_windows_script_writes_the_answers(tmp_path, media, saved):
         env=os.environ | {"SHARE_USER": "alex", "SHARE_PASSWORD": "pa$$ word"},
     )
     lines = (tmp_path / ".env").read_text().splitlines()
-    assert [line for line in lines if not line.startswith("TZ=")] == saved
+    assert [line for line in lines if not line.startswith("TZ=")] == [
+        *saved,
+        "EXTRAS=chapters-gpu",
+    ]
 
 
 def test_the_docker_file_shares_one_folder_and_opens_two_doors():
     text = (Path(__file__).parents[1] / "everything/compose.yaml").read_text()
     # A finished download can only be found where every app sees the same path.
     assert text.count("- ${MEDIA:-./media}:/data") == 6
+    # Chapters, skip buttons and file checks need them.
+    assert "EXTRAS: ${EXTRAS:-chapters}" in text
     assert '"8096:8096"' in text and ":8787" in text
     assert ":8989" not in text and ":7878" not in text and ":8080" not in text

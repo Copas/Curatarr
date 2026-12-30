@@ -154,6 +154,34 @@ def test_a_new_token_reaches_the_plugin(app, jellyfin):
         assert jellyfin.config["Token"] == "a-new-token"
 
 
+def test_its_skip_buttons_are_switched_on_once(app, jellyfin):
+    jellyfin.status = "Active"
+    with app.app_context():
+        jellyfin_plugin.set_up(ADDRESSES)
+        assert "SkipSegments" not in jellyfin.config  # an older plugin has none
+        jellyfin.config["SkipSegments"] = False
+        jellyfin.extra = [{"Id": "x", "Name": "Intro Skipper", "Status": "Active"}]
+        jellyfin_plugin.configure()
+        assert jellyfin.config["SkipSegments"] is False  # it makes the buttons
+        jellyfin.extra = []
+        jellyfin_plugin.configure()
+        assert jellyfin.config["SkipSegments"] is True
+        assert jellyfin.config["InterceptDeletes"] is True
+        jellyfin.config["SkipSegments"] = False  # switched off by hand
+        jellyfin_plugin.configure()
+        assert jellyfin.config["SkipSegments"] is False
+
+
+def test_skip_buttons_already_on_can_be_switched_off(app, jellyfin):
+    jellyfin.status = "Active"
+    jellyfin.config["SkipSegments"] = True
+    with app.app_context():
+        jellyfin_plugin.set_up(ADDRESSES)
+        jellyfin.config["SkipSegments"] = False
+        jellyfin_plugin.configure()
+        assert jellyfin.config["SkipSegments"] is False
+
+
 def test_a_release_jellyfin_cant_find_yet_says_so(app, jellyfin):
     jellyfin.missing = True
     with app.app_context(), pytest.raises(ValueError, match="couldn't find"):

@@ -225,8 +225,15 @@ def _finish_jellyfin_plugin():
 
 def _sync_jellyfin_plugin():
     try:
-        from . import jellyfin_plugin
+        from . import jellyfin_plugin, together
+        from .integrations import IntegrationError
 
+        try:
+            together.add_plugin()
+        except (IntegrationError, ValueError) as exc:
+            # Its download didn't work. The next look tries again.
+            db.session.rollback()
+            current_app.logger.warning("Adding the Jellyfin plugin: %s", exc)
         jellyfin_plugin.sync()
     except Exception:
         db.session.rollback()

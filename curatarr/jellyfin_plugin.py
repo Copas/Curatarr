@@ -9,6 +9,10 @@ reach it at (the plugin's own Test, tried with the address the button was
 pressed from and the usual local ones) and gives the plugin that address and
 the webhook token. Nothing is typed or copied. They're given again whenever
 they differ (a new token), at each reconciliation.
+
+Its skip buttons are switched on too, once, where Intro Skipper isn't there to
+make them: Jellyfin has every source of them on in each library unless someone
+unticks it, so the plugin's own setting is all it takes.
 """
 
 from . import db
@@ -27,7 +31,8 @@ REPOSITORY = {
 #  at Jellyfin's next restart, "latest": the newest in Jellyfin's catalogue,
 #  "restart_when_idle": restart Jellyfin once nobody's watching,
 #  "idle_since": when playback was last seen to stop,
-#  "auto_update": install updates and restart once nobody's watching}
+#  "auto_update": install updates and restart once nobody's watching,
+#  "skip_buttons": they've been on, so off is now someone's choice}
 KEY = "jellyfin_plugin"
 # The plugin version this Curatarr's features are made for.
 WANTED = "0.8.0.0"
@@ -218,10 +223,24 @@ def _find_address(jellyfin, token) -> str | None:
     return None
 
 
+def _skip_buttons_wanted(jellyfin, current) -> bool:
+    """Whether to switch on the plugin's skip buttons: they're off, never were
+    on, and Intro Skipper isn't making them. (An older plugin has none.)"""
+    from .segments import INTRO_SKIPPER_NAMES
+
+    if current.get("SkipSegments") is not False or _stored().get("skip_buttons"):
+        return False
+    return not any(
+        str(p.get("Name") or "").lower() in INTRO_SKIPPER_NAMES
+        for p in jellyfin.plugins()
+    )
+
+
 def configure(jellyfin=None) -> bool:
     """Give the loaded plugin Curatarr's address and the webhook token when
-    it lacks them; returns whether it has them now. Never raises."""
-    from .services import client, setting
+    it lacks them, and switch its skip buttons on the first time; returns
+    whether it's connected now. Never raises."""
+    from .services import audit, client, setting
 
     token = setting("webhook_token")
     if not token:
@@ -233,9 +252,24 @@ def configure(jellyfin=None) -> bool:
             return False
         current = jellyfin.plugin_configuration(PLUGIN_ID)
         wanted = {"CuratarrUrl": url, "Token": token}
+        switch_on = _skip_buttons_wanted(jellyfin, current)
+        if switch_on:
+            wanted["SkipSegments"] = True
         if any(current.get(key) != value for key, value in wanted.items()):
             jellyfin.set_plugin_configuration(PLUGIN_ID, current | wanted)
-        _store(pending=False)
+        if switch_on:
+            audit(
+                "jellyfin_skip_buttons_on",
+                None,
+                "Switched on Curatarr's skip buttons in Jellyfin.",
+                "jellyfin-skip-buttons",
+            )
+        _store(
+            pending=False,
+            skip_buttons=switch_on
+            or bool(current.get("SkipSegments"))
+            or bool(_stored().get("skip_buttons")),
+        )
         return True
     except IntegrationError:
         return False

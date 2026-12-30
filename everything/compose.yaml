@@ -8,11 +8,16 @@
 #   SHARE=//nas/media       the network folder, with SHARE_USER and
 #                           SHARE_PASSWORD, when MEDIA=share
 #   TZ=America/New_York     your time zone
+#   EXTRAS=chapters-gpu     only with an NVIDIA card: see docs/EVERYTHING.md
 name: curatarr-everything
 
 x-curatarr: &curatarr
   image: curatarr-everything
-  build: ${CURATARR_SOURCE:-https://github.com/Copas/Curatarr.git#main}
+  build:
+    context: ${CURATARR_SOURCE:-https://github.com/Copas/Curatarr.git#main}
+    args:
+      # The tools for Care: chapters, subtitles, skip buttons and file checks.
+      EXTRAS: ${EXTRAS:-chapters}
   restart: unless-stopped
   user: "${PUID:-1000}:${PGID:-1000}"
   environment:
@@ -21,6 +26,9 @@ x-curatarr: &curatarr
     CURATARR_AUTO_MIGRATE: "true"
     DATABASE_URL: sqlite:////config/curatarr.db
     TZ: ${TZ:-Etc/UTC}
+  extra_hosts:
+    # This computer itself, where Ollama can be. Windows has the name already.
+    - host.docker.internal:host-gateway
   volumes:
     - curatarr:/config
     - ${MEDIA:-./media}:/data
