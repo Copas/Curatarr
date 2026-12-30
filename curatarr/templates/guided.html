@@ -46,9 +46,16 @@
 {% elif step == 'usenet' %}
   <p>Titles are fetched from <strong>Usenet</strong>, a very old part of the internet that's now mostly used to share files. You need two accounts, from two different companies:</p>
   <ul class="guided-list"><li><strong>A provider</strong> stores the files and lets you download them. It's a monthly or yearly subscription. Look for "unlimited" and long retention, meaning how many days back its files go.</li>
-  <li><strong>A search site</strong>, also called an indexer, knows which files are what. Many have a free level to try, and cost a little each year for more. Some only take new members at certain times.</li></ul>
+  <li><strong>A search site</strong>, also called an indexer, knows which files are what. It usually costs a little each year: a free membership, where there is one, often can't download. Some only take new members at certain times.</li></ul>
   <p>Think of a library: the provider is the shelves, and the search site is the catalogue. You need both.</p>
   <p>Prices vary a lot, and providers often have sales, so look around before paying. What's shared there isn't all free to copy: what you download, and whether that's allowed where you live, is up to you.</p>
+  {% macro names(title, rows) %}<h2 class="h6 fw-semibold mt-3">{{ title }}</h2><ul class="guided-list">{% for name, url, about in rows %}<li><a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ name }}</a>: {{ about }}</li>{% endfor %}</ul>{% endmacro %}
+  <p class="mb-0">Don't know where to start? Choose one from each list. There are many others, and you can use any you like.</p>
+  {{ names('Providers', providers) }}
+  {{ names('Search sites', search_sites) }}
+  <p class="small text-secondary">Checked {{ checked }}. Curatarr isn't connected with any of them and gets nothing if you join.</p>
+  <h2 class="h6 fw-semibold">Do I need a VPN?</h2>
+  <p>Not normally. Your connection to the provider is encrypted, and you aren't sharing files with other people. Your provider still knows who you are, and your internet company can see that you use it. A VPN is an optional extra, and doesn't change what you're allowed to download.</p>
   <p>Sign up for both, keep the emails they send you, then come back. Your place here is kept.</p>
   {% set button = 'I have both' %}
 {% elif step == 'provider' %}

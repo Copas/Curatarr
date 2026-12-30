@@ -12,7 +12,8 @@ Already have Jellyfin, Sonarr or Radarr? Keep them, and install just Curatarr: [
 
 - A computer that stays on: Windows 10 or 11, or Linux, with 8 GB of memory or more.
 - Somewhere with plenty of room. A film is often 2 to 10 GB, and a season of a show can be 20 GB. A drive in the computer, a USB drive or a network folder all work, as long as it's always connected.
-- Two accounts, which usually cost a few dollars a month: a **Usenet provider** and a **search site**. You don't need them yet: Curatarr explains both and asks for them one at a time.
+- Two accounts, which usually cost a few dollars a month: a **Usenet provider** and a **search site**. You don't need them yet: Curatarr explains both and asks for them one at a time. [Which ones?](#which-usenet-accounts)
+- No VPN, normally. [Why not?](#do-i-need-a-vpn)
 
 ## Windows
 
@@ -39,6 +40,29 @@ docker compose up -d --build
 ```
 
 `/path/to/media` is the folder for your films and shows; it can be on any drive or network mount your account can write to. Then open `http://<this-computer>:8787`.
+
+## Which Usenet accounts?
+
+You need one provider, which stores the files, and one search site, which knows which files are what. These are a few to start with; there are many others, and you can use any you like.
+
+Providers:
+
+- **[Usenet.Farm](https://usenet.farm/)**: A free 10 GB trial that asks for no payment details, so it's an easy way to see whether this is for you.
+- **[Newshosting](https://www.newshosting.com/)**: Files go back about 18 years. Its cheapest plan has a limit, so look for the one that says unlimited.
+- **[Eweka](https://www.eweka.nl/en)**: Dutch, and priced in euros. Files go back about 18 years, and downloads have no limit.
+
+Search sites:
+
+- **[NZBFinder](https://nzbfinder.ws/register)**: Paid by the year. The basic plan is plenty for one home.
+- **[NZBPlanet](https://nzbplanet.net/register)**: Free to join and look around. Downloading takes a paid membership.
+
+Checked 30 December 2026. Curatarr isn't connected with any of them and gets nothing if you join. Prices change often, so look around before paying. Not everything on Usenet is free to copy: what you download, and whether that's allowed where you live, is up to you.
+
+## Do I need a VPN?
+
+Not normally. Your connection to the provider is encrypted, and you aren't sharing files with other people. Your provider still knows who you are, and your internet company can see that you use it. A VPN is an optional extra, and doesn't change what you're allowed to download.
+
+Watching away from home is different: see [Good to know](#good-to-know).
 
 ## Watching on a TV or phone
 

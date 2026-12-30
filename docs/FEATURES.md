@@ -217,6 +217,7 @@ Settings → System → Guided setup asks one question a page and tests each ans
 - Steps are ticked from what the apps themselves say, so you can stop halfway, and an app that's set up already is left as it is. Cleanup rules you have are never changed from here.
 - **Choosing what happens when space runs low switches dry run off**, unless you choose *Never delete anything*: with *Ask me first* titles wait on To do for your say, and with *Clean up by itself* they go after two weeks as Leaving Soon, or straight away when less than 8% of the drive is free.
 - Connecting SABnzbd also adds it to Sonarr and Radarr, and tells SABnzbd to let them in. Its key is kept encrypted, like the others.
+- The Usenet page names a few providers and search sites to start with, with the date they were checked, and says whether you need a VPN.
 - Search sites Sonarr knows by name are listed; any other Newznab site can be added by its address.
 - The picture quality is what the first titles you add start with. Once there are titles, new ones start with what most of those use.
 

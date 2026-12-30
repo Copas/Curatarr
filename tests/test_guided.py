@@ -307,3 +307,15 @@ def test_home_sends_someone_new_here_and_others_to_the_checklist(client, monkeyp
     assert 'href="/start"' in client.get("/").text
     monkeypatch.setattr(routes, "configured", lambda kind: kind == "sonarr")
     assert 'href="/setup"' in client.get("/").text
+
+
+def test_newcomers_get_names_to_start_with_and_an_answer_about_vpns(client):
+    from pathlib import Path
+
+    page = client.get("/start/usenet").text
+    guide = (Path(__file__).parent.parent / "docs/EVERYTHING.md").read_text()
+    assert "Do I need a VPN?" in page and "## Do I need a VPN?" in guide
+    assert usenet.CHECKED in page and usenet.CHECKED in guide
+    for name, url, about in usenet.PROVIDERS + usenet.SEARCH_SITES:
+        assert f'href="{url}"' in page and name in page
+        assert f"- **[{name}]({url})**: {about}" in guide

@@ -11,6 +11,9 @@ from .models import Integration, utcnow
 from .policy import effective_policy
 from .services import client, configured, save_integration, set_setting, setting
 from .usenet import (
+    CHECKED,
+    PROVIDERS,
+    SEARCH_SITES,
     SabnzbdClient,
     add_folder,
     connect_sabnzbd,
@@ -300,6 +303,14 @@ def save_provider_login(form):
     sab.save_server(server)
 
 
+def show_usenet():
+    return {
+        "providers": PROVIDERS,
+        "search_sites": SEARCH_SITES,
+        "checked": CHECKED,
+    }
+
+
 def show_site():
     kinds = wanted()
     return {"sites": sorted(known_sites(client(kinds[0]))) if kinds else []}
@@ -434,6 +445,7 @@ def save_jellyfin(form):
 SHOW = {
     "apps": show_apps,
     "folders": show_folders,
+    "usenet": show_usenet,
     "provider": show_provider,
     "site": show_site,
     "people": show_people,

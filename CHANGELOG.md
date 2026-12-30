@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Which Usenet accounts, and whether you need a VPN.** Guided setup and [EVERYTHING.md](docs/EVERYTHING.md) now name a few providers and search sites to start with, and answer the VPN question (normally no). They said what the two accounts were but not where to get them, and that many search sites have a free level to try, when a free membership often can't download.
+
 ## 0.4.0 (2026-12-30)
 
 0.4.0 makes Curatarr the one app to open. Add films and shows, watch them download and pick another copy here, without going to Sonarr or Radarr. Someone starting from nothing can install everything in one go and be guided to a first download.
