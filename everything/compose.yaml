@@ -1,0 +1,131 @@
+# Everything in one go: Jellyfin to watch with, Sonarr, Radarr and SABnzbd to
+# fetch, and Curatarr to run it all from. The apps come already connected.
+# How to use it: docs/EVERYTHING.md. This file works on its own.
+#
+# It reads its answers from a file called .env beside it:
+#   MEDIA=D:/Media          where films and shows are kept: a folder on any
+#                           drive, or the word share for a network folder
+#   SHARE=//nas/media       the network folder, with SHARE_USER and
+#                           SHARE_PASSWORD, when MEDIA=share
+#   TZ=America/New_York     your time zone
+name: curatarr-everything
+
+x-curatarr: &curatarr
+  image: curatarr-everything
+  build: ${CURATARR_SOURCE:-https://github.com/Copas/Curatarr.git#main}
+  restart: unless-stopped
+  user: "${PUID:-1000}:${PGID:-1000}"
+  environment:
+    CURATARR_TOGETHER: "true"
+    CURATARR_JELLYFIN_URL: http://jellyfin:8096
+    CURATARR_AUTO_MIGRATE: "true"
+    DATABASE_URL: sqlite:////config/curatarr.db
+    TZ: ${TZ:-Etc/UTC}
+  volumes:
+    - curatarr:/config
+    - ${MEDIA:-./media}:/data
+
+x-helper: &helper
+  restart: unless-stopped
+  environment:
+    PUID: ${PUID:-1000}
+    PGID: ${PGID:-1000}
+    TZ: ${TZ:-Etc/UTC}
+  depends_on:
+    prepare:
+      condition: service_completed_successfully
+
+services:
+  # Runs for a moment each time, before the others: makes the keys they know
+  # each other by, and the folders they share.
+  prepare:
+    <<: *curatarr
+    restart: "no"
+    user: root
+    network_mode: none
+    entrypoint: ["python", "-m", "curatarr.together"]
+    command: []
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - curatarr:/configs/curatarr
+      - jellyfin:/configs/jellyfin
+      - jellyfin-cache:/configs/jellyfin-cache
+      - sonarr:/configs/sonarr
+      - radarr:/configs/radarr
+      - sabnzbd:/configs/sabnzbd
+      - ${MEDIA:-./media}:/data
+
+  web:
+    <<: *curatarr
+    ports:
+      - "${CURATARR_PORT:-8787}:8787"
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  worker:
+    <<: *curatarr
+    entrypoint: ["flask", "--app", "curatarr", "worker"]
+    command: []
+    depends_on:
+      web:
+        condition: service_healthy
+
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+    ports:
+      - "8096:8096"
+    volumes:
+      - jellyfin:/config
+      - jellyfin-cache:/cache
+      - ${MEDIA:-./media}:/data
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+
+  # These three can't be opened from outside: Curatarr does it for you.
+  sonarr:
+    <<: *helper
+    image: lscr.io/linuxserver/sonarr:latest
+    volumes:
+      - sonarr:/config
+      - ${MEDIA:-./media}:/data
+  radarr:
+    <<: *helper
+    image: lscr.io/linuxserver/radarr:latest
+    volumes:
+      - radarr:/config
+      - ${MEDIA:-./media}:/data
+  sabnzbd:
+    <<: *helper
+    image: lscr.io/linuxserver/sabnzbd:latest
+    volumes:
+      - sabnzbd:/config
+      - ${MEDIA:-./media}:/data
+
+volumes:
+  curatarr:
+  jellyfin:
+  jellyfin-cache:
+  sonarr:
+  radarr:
+  sabnzbd:
+  # Only used, and only made, when MEDIA=share.
+  share:
+    driver_opts:
+      type: cifs
+      device: ${SHARE:-//none/none}
+      o: "username=${SHARE_USER:-guest},password=${SHARE_PASSWORD:-},uid=${PUID:-1000},gid=${PGID:-1000},file_mode=0664,dir_mode=0775,iocharset=utf8,vers=3.0"

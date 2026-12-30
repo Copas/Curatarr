@@ -1,0 +1,67 @@
+# Everything in one go
+
+For someone starting from nothing. One install gives you:
+
+- **Jellyfin**, the app you watch with, on your TV, phone and computer;
+- **Curatarr**, where you choose what to watch and see what's on its way;
+- **Sonarr**, **Radarr** and **SABnzbd**, which find and download. They come already connected, and you never need to open them.
+
+Already have Jellyfin, Sonarr or Radarr? Keep them, and install just Curatarr: [INSTALL.md](INSTALL.md).
+
+## What you need
+
+- A computer that stays on: Windows 10 or 11, or Linux, with 8 GB of memory or more.
+- Somewhere with plenty of room. A film is often 2 to 10 GB, and a season of a show can be 20 GB. A drive in the computer, a USB drive or a network folder all work, as long as it's always connected.
+- Two accounts, which usually cost a few dollars a month: a **Usenet provider** and a **search site**. You don't need them yet: Curatarr explains both and asks for them one at a time.
+
+## Windows
+
+1. Install **[Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)**, choosing **WSL 2** if it asks. Restart if it says so, start Docker Desktop, and wait until it says *Engine running*. In its Settings → General, switch on **Start Docker Desktop when you sign in**.
+2. Open **PowerShell** from the Start menu, paste this, and press Enter:
+
+   ```powershell
+   Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Copas/Curatarr/main/everything/setup.ps1 -OutFile "$env:TEMP\curatarr-setup.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\curatarr-setup.ps1"
+   ```
+
+3. It asks where to keep your films and shows. Type a folder, such as `D:\Media`, or a network folder, such as `\\nas\media`.
+4. The first time takes a while. Then Curatarr opens in your browser. Choose a name and a password, and answer its questions, one a page.
+
+If Windows asks whether to let Docker through the firewall, say yes for **private networks**, so your TV can reach Jellyfin.
+
+## Linux
+
+Docker Engine with the Compose plugin. In a new folder:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Copas/Curatarr/main/everything/compose.yaml
+printf 'MEDIA=%s\nPUID=%s\nPGID=%s\nTZ=%s\n' /path/to/media "$(id -u)" "$(id -g)" "$(cat /etc/timezone)" > .env
+docker compose up -d --build
+```
+
+`/path/to/media` is the folder for your films and shows; it can be on any drive or network mount your account can write to. Then open `http://<this-computer>:8787`.
+
+## Watching on a TV or phone
+
+Install the **Jellyfin** app there. It asks for a server: `http://<your-computer>:8096`, with your computer's number on your network (on Windows, `ipconfig` shows it as *IPv4 Address*). Sign in with the name and password you chose.
+
+To let others in, give each their own account in Jellyfin: Dashboard → Users.
+
+## Good to know
+
+- **Do the first page soon.** Until you choose a name, anyone on your home network could choose one first.
+- **Home network only.** Don't open these ports on your router. For watching away from home, use a VPN such as Tailscale.
+- **Network folders.** The name and password for one are kept in the `.env` file on your computer. Give the network drive a fixed address in your router, as the install remembers it by its number.
+- **Where things are.** Films and shows are in the folder you chose, under `media`; downloads pass through `usenet` beside it. Settings are in Docker, not in that folder.
+
+## Later
+
+Run these in the folder with `compose.yaml` (on Windows, `cd ~\Curatarr` first).
+
+| To | Do |
+|---|---|
+| Keep films somewhere else | Move the files, then run the setup again (Windows) or change `MEDIA` in `.env` and run `docker compose up -d` |
+| Update everything | `docker compose pull --ignore-buildable`, then `docker compose up -d --build` |
+| Stop, and start again | `docker compose stop`, `docker compose start` |
+| See what's wrong | `docker compose ps`, and `docker compose logs --tail 50` |
+
+Never add `--volumes` or `-v` to `docker compose down`: that deletes every setting. Your films and shows would stay.

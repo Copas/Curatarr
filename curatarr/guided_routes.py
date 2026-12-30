@@ -2,7 +2,7 @@
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
-from . import db, guided
+from . import db, guided, together
 from .auth import jellyfin_url
 from .integrations import IntegrationError
 from .routes import NAV_SECTIONS, bp
@@ -13,6 +13,7 @@ NAV_SECTIONS["main.guided_page"] = "settings"
 @bp.get("/start")
 def guided_start():
     """Where it was left off."""
+    together.connect_quietly()
     return redirect(
         url_for("main.guided_page", step=guided.next_step(guided.progress()))
     )

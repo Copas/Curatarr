@@ -2103,7 +2103,7 @@ def integration_guides(integrations):
             "port": info["port"],
             "suggested_url": suggested,
             "key_url": (base or suggested) + info["key_path"]
-            if (base or suggested)
+            if (base or suggested) and not current_app.config["TOGETHER"]
             else None,
         }
     return guides

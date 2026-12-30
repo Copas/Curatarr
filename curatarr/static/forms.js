@@ -87,3 +87,26 @@
     setTimeout(function () { Array.prototype.forEach.call(e.target.elements, function (el) { sync(el); }); });
   }, true);
 })();
+
+// "Show password": a tick box with data-shows="the field's id". It's hidden
+// in the page and appears here, as it does nothing without a script.
+(function () {
+  function ready() {
+    document.querySelectorAll("input[data-shows]").forEach(function (box) {
+      box.checked = false; // a reload can bring the tick back, with the password hidden
+      box.closest(".form-check").hidden = false;
+    });
+  }
+  document.addEventListener("change", function (event) {
+    var field = event.target.dataset && document.getElementById(event.target.dataset.shows);
+    if (field) field.type = event.target.checked ? "text" : "password";
+  });
+  // Hidden again as it's sent, so the browser saves it as a password.
+  document.addEventListener("submit", function (event) {
+    event.target.querySelectorAll("input[data-shows]").forEach(function (box) {
+      box.checked = false;
+      document.getElementById(box.dataset.shows).type = "password";
+    });
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
+})();

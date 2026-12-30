@@ -13,6 +13,15 @@ from .integrations import Client, IntegrationError
 
 SECRET = re.compile(r"(?i)((?:api_?key|token|password|passwd|r)=)[^&\s\"'\]]+")
 CATEGORY = {"sonarr": "tv", "radarr": "movies"}
+FILES_CHANGED = (
+    "onDownload",
+    "onUpgrade",
+    "onRename",
+    "onSeriesDelete",
+    "onEpisodeFileDelete",
+    "onMovieDelete",
+    "onMovieFileDelete",
+)
 CATEGORY_FIELD = {"sonarr": "tvCategory", "radarr": "movieCategory"}
 
 
@@ -96,7 +105,7 @@ def _server(server):
 
 
 def _made(app, kind, implementation, name, values):
-    """A new search site or download app, filled in from the app's own form."""
+    """A new search site, download app or notice, filled in from the app's own form."""
     form = next(
         (
             row
@@ -114,6 +123,11 @@ def _made(app, kind, implementation, name, values):
         made.update(
             enableRss=True, enableAutomaticSearch=True, enableInteractiveSearch=True
         )
+    elif kind == "notification":
+        # It comes with every event off, and says nothing about anything then.
+        for event in FILES_CHANGED:
+            if made.get("supports" + event[0].upper() + event[1:]):
+                made[event] = True
     else:
         made["enable"] = True
     for field in made.get("fields") or []:

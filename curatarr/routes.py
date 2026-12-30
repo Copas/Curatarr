@@ -401,6 +401,11 @@ def sign_in_page():
                 url_for("main.sign_in_page", next=request.args.get("next")), 303
             )
         return redirect(_safe_next(request.args.get("next")), 303)
+    if current_app.config["TOGETHER"] and not configured("jellyfin"):
+        from . import together
+
+        if together.asleep() or together.is_new():
+            return redirect(url_for("main.welcome"))
     return render_template(
         "login.html",
         needs_server_url=needs_server_url(),

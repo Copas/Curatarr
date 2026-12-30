@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Welcome · Curatarr{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-md-6 col-lg-5"><div class="card p-4">
+{% if starting %}
+  <h1 class="h3">Almost ready</h1>
+  <p role="status">Still starting: {{ starting|map('title')|map('replace', 'Sabnzbd', 'SABnzbd')|join(', ') }}. The first time can take a few minutes. This page carries on by itself.</p>
+{% else %}
+  <h1 class="h3">Welcome</h1>
+  <p>Choose a name and a password. You'll use them here and in Jellyfin, the app you watch with, on your TV and phone.</p>
+  {% if wrong %}<div class="alert alert-danger" role="alert">{{ wrong }}</div>{% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="form-label" for="username">Name</label>
+    <input class="form-control mb-3" type="text" id="username" name="username" value="{{ name or '' }}" autocomplete="username" spellcheck="false" autocapitalize="none" autocorrect="off" maxlength="50" enterkeyhint="next" required>
+    <label class="form-label" for="new-password">Password</label>
+    <input class="form-control" type="password" id="new-password" name="password" autocomplete="new-password" minlength="8" aria-describedby="password-help" enterkeyhint="done" required>
+    <div class="form-text" id="password-help">At least 8 characters. You'll type it on your TV once. Write it down: it can't be sent to you again.</div>
+    <div class="form-check mt-3 mb-3" hidden><input class="form-check-input" type="checkbox" id="show-password" data-shows="new-password"><label class="form-check-label" for="show-password">Show password</label></div>
+    <button class="btn btn-primary mt-2">Create account</button>
+  </form>
+{% endif %}
+</div></div></div>
+{% endblock %}

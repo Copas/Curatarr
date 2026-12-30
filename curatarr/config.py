@@ -8,9 +8,19 @@ def _bool(name: str, default: bool) -> bool:
     return os.getenv(name, str(default)).lower() in {"1", "true", "yes", "on"}
 
 
+def _secret_key() -> str:
+    """From the environment, or the one the install of everything made."""
+    key = os.getenv("CURATARR_SECRET_KEY")
+    if not key and _bool("CURATARR_TOGETHER", False):
+        from .together import saved_keys
+
+        key = saved_keys().get("secret")
+    return key or "development-only-change-me"
+
+
 def configure_app(app, overrides: dict) -> None:
     app.config.update(
-        SECRET_KEY=os.getenv("CURATARR_SECRET_KEY", "development-only-change-me"),
+        SECRET_KEY=_secret_key(),
         SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL", "sqlite:///curatarr.db"),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         MAX_CONTENT_LENGTH=1024 * 1024,
@@ -20,6 +30,7 @@ def configure_app(app, overrides: dict) -> None:
         SESSION_COOKIE_PATH="/",
         PERMANENT_SESSION_LIFETIME=timedelta(days=7),
         CSRF_ENABLED=_bool("CURATARR_CSRF_ENABLED", True),
+        TOGETHER=_bool("CURATARR_TOGETHER", False),
         DEMO_MODE=_bool("CURATARR_DEMO_MODE", False),
         ALLOW_UNAUTHENTICATED=_bool("CURATARR_ALLOW_UNAUTHENTICATED", False),
     )

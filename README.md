@@ -249,6 +249,7 @@ Known limits are listed in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#k
 
 | Your server | How | Guide |
 |---|---|---|
+| **Nothing yet** (Windows or Linux) | One install of everything: Jellyfin, Sonarr, Radarr, SABnzbd and Curatarr, already connected. | [Everything in one go](docs/EVERYTHING.md) |
 | **Linux** (Debian, Ubuntu, Fedora, …) | Native install with systemd. Simplest, and the easiest way to use an NVIDIA GPU. | [Linux](docs/INSTALL.md#linux) |
 | **Linux** with Docker | Docker Compose, with PostgreSQL included. | [Docker on Linux](docs/INSTALL.md#docker-on-linux) |
 | **Windows 10 / 11** | Docker Desktop (WSL 2). | [Windows](docs/INSTALL.md#windows) |

@@ -1,5 +1,7 @@
 # Installing Curatarr
 
+**Starting from nothing?** [Everything in one go](EVERYTHING.md) installs Jellyfin, Sonarr, Radarr, SABnzbd and Curatarr together, already connected. This page is for adding Curatarr to apps you have.
+
 Pick the section for your server, follow it top to bottom, then do [First run](#first-run).
 
 | Your server | Section | Notes |

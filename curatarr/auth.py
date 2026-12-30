@@ -124,6 +124,10 @@ def sign_in(username, password, remote_addr, server_url=None):
         raise SignInError("Jellyfin could not be reached.") from exc
     user = result.get("User") if isinstance(result, dict) else None
     token = result.get("AccessToken") if isinstance(result, dict) else None
+    if token and _is_admin(user):
+        from .together import keep_key
+
+        keep_key(jellyfin, token)
     if token:
         try:
             jellyfin.end_session(token, device)

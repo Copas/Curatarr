@@ -2,7 +2,7 @@
 
 from urllib.parse import quote, urlsplit, urlunsplit
 
-from flask import g, request
+from flask import current_app, g, request
 from markupsafe import Markup, escape
 
 from . import db
@@ -34,7 +34,8 @@ def web_base() -> str | None:
     if row and row.base_url:
         parts = urlsplit(row.base_url)
         host = parts.hostname or ""
-        if host in LOOPBACK:
+        # In the install of everything it goes by a name only the apps know.
+        if host in LOOPBACK or (current_app.config["TOGETHER"] and host == "jellyfin"):
             visible = urlsplit(f"//{request.host}").hostname or host
             if ":" in visible:
                 visible = f"[{visible}]"

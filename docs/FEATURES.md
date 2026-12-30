@@ -207,6 +207,8 @@ Policy resolves **title override → library → global → built-in default**. 
 
 ## Guided setup
 
+Starting from nothing? [Everything in one go](EVERYTHING.md) installs all the apps already connected, and this then begins at the Usenet accounts.
+
 Settings → System → Guided setup asks one question a page and tests each answer before saving it: Jellyfin, what you want (shows, films or both), Sonarr, Radarr and SABnzbd, the folders, your Usenet provider, your search site, picture quality, what to do when space runs low, and who else may sign in. It ends with *Does it all work?*
 
 - Steps are ticked from what the apps themselves say, so you can stop halfway, and an app that's set up already is left as it is. Cleanup rules you have are never changed from here.

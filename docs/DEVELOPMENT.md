@@ -78,6 +78,8 @@ PREFIX=/tmp/c/opt CONFIG_DIR=/tmp/c/etc DATA_DIR=/tmp/c/data \
   SERVICE_USER=$(id -un) NO_SYSTEMD=1 ./scripts/install.sh
 ```
 
+After changing `everything/` or `curatarr/together.py`, start the install of everything from nothing with `CURATARR_SOURCE` set to the checkout, and follow it until a file reaches Jellyfin.
+
 Then start the app on a fresh database and in demo mode (`demo-seed`, `worker --once`), confirm `/health` and the main pages load. Move **Unreleased** in `CHANGELOG.md` into a dated `## X.Y.Z` section, bump the version in `pyproject.toml` and in the install instructions (README and `docs/INSTALL.md`), and push an annotated `vX.Y.Z` tag (`git tag -a vX.Y.Z -m "Curatarr X.Y.Z"`).
 
 The Jellyfin plugin is released on its own, with `plugin-v…` tags: see [Releasing](../jellyfin-plugin/README.md#releasing) in its README. Its notes go in `CHANGELOG.md` under **Jellyfin plugin**, and its release workflow won't run without them.
