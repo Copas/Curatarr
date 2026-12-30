@@ -13,30 +13,24 @@ from .integrations import Client, IntegrationError
 
 SECRET = re.compile(r"(?i)((?:api_?key|token|password|passwd|r)=)[^&\s\"'\]]+")
 # A few to start with, for someone who knows none. Checked on their own pages:
-# still running, and taking new members without an invite. No prices, as they
-# change. docs/EVERYTHING.md has the same ones (a test compares them).
+# still running, with a sign-up page that doesn't ask for an invite. No prices,
+# as they change. docs/EVERYTHING.md has the same ones (a test compares them).
 CHECKED = "30 December 2026"
 PROVIDERS = (
     (
+        "NewsDemon",
+        "https://www.newsdemon.com/usenet-access",
+        "Files go back about 16 years. Choose an unlimited plan.",
+    ),
+    (
+        "ViperNews",
+        "https://www.vipernews.com/",
+        "No download limit on its monthly plans; the cheaper ones are slower.",
+    ),
+    (
         "Usenet.Farm",
         "https://usenet.farm/",
-        (
-            "A free 10 GB trial that asks for no payment details, so it's an easy way "
-            "to see whether this is for you."
-        ),
-    ),
-    (
-        "Newshosting",
-        "https://www.newshosting.com/",
-        (
-            "Files go back about 18 years. Its cheapest plan has a limit, so look for "
-            "the one that says unlimited."
-        ),
-    ),
-    (
-        "Eweka",
-        "https://www.eweka.nl/en",
-        "Dutch, and priced in euros. Files go back about 18 years, and downloads have no limit.",
+        "Has a free 10 GB trial that asks for no payment details.",
     ),
 )
 SEARCH_SITES = (
@@ -46,9 +40,9 @@ SEARCH_SITES = (
         "Paid by the year. The basic plan is plenty for one home.",
     ),
     (
-        "NZBPlanet",
-        "https://nzbplanet.net/register",
-        "Free to join and look around. Downloading takes a paid membership.",
+        "NZBgeek",
+        "https://nzbgeek.info/register.php",
+        "One of the best known. Downloading takes a paid membership.",
     ),
 )
 CATEGORY = {"sonarr": "tv", "radarr": "movies"}
