@@ -2732,6 +2732,7 @@ TITLE_SHOWS = {
     "watched": "Watched lately",
     "played": "Ever watched",
     "unwatched": "Never watched",
+    "stale": "Not watched in 3 months",
     "favorites": "Favorites",
     "posters": "Custom posters",
 }
@@ -2744,8 +2745,100 @@ TITLE_SORTS = {
     "added": "Newest first",
     "oldest": "Oldest first",
 }
+TITLE_AGES = {
+    "": "Any time",
+    "30": "A month or more",
+    "90": "3 months or more",
+    "180": "6 months or more",
+    "365": "A year or more",
+}
 TITLES_PAGE = 48
 RECENTLY_WATCHED = timedelta(days=90)
+
+
+def _here_for(days):
+    """Titles added at least this long ago, or nobody knows when."""
+    return or_(
+        MediaIdentity.added_at.is_(None),
+        MediaIdentity.added_at <= utcnow() - timedelta(days=int(days)),
+    )
+
+
+def _space_lists(media_type, library_id, show, age):
+    """By space's ready-made lists, each with how many titles and how much disk.
+    Biggest first, everyone's viewing counted, in the type and library chosen."""
+    from .models import UserMediaState
+
+    last = (
+        db.session.query(
+            UserMediaState.media_identity_id.label("media_id"),
+            func.max(UserMediaState.last_played_at).label("at"),
+        )
+        .group_by(UserMediaState.media_identity_id)
+        .subquery()
+    )
+    sizes = (
+        db.session.query(
+            MediaIdentity.id, func.sum(MediaPart.size_bytes).label("bytes")
+        )
+        .join(Library)
+        .join(MediaPart, MediaPart.media_identity_id == MediaIdentity.id)
+        .outerjoin(last, last.c.media_id == MediaIdentity.id)
+        .filter(
+            Library.media_type.in_(("tv", "movies")),
+            MediaIdentity.missing_since.is_(None),
+            MediaPart.has_file.is_(True),
+            MediaPart.size_bytes > 0,
+        )
+        .group_by(MediaIdentity.id)
+    )
+    if media_type:
+        sizes = sizes.filter(MediaIdentity.media_type == media_type)
+    if library_id:
+        sizes = sizes.filter(MediaIdentity.library_id == library_id)
+    never = last.c.at.is_(None)
+    lists = (
+        ("Everything", "", "", ()),
+        ("Never watched", "unwatched", "", (never,)),
+        (
+            "Never watched, here 3 months or more",
+            "unwatched",
+            "90",
+            (never, _here_for(90)),
+        ),
+        (
+            TITLE_SHOWS["stale"],
+            "stale",
+            "",
+            (last.c.at < utcnow() - RECENTLY_WATCHED,),
+        ),
+    )
+    found = []
+    for label, its_show, its_age, narrow in lists:
+        each = sizes.filter(*narrow).subquery()
+        count, size = (
+            db.session.query(func.count(), func.coalesce(func.sum(each.c.bytes), 0))
+            .select_from(each)
+            .one()
+        )
+        found.append(
+            {
+                "label": label,
+                "count": count,
+                "size": size,
+                "active": show == its_show and age == its_age,
+                "href": url_for(
+                    "main.titles",
+                    view="space",
+                    show=its_show,
+                    age=its_age or None,
+                    type=media_type or None,
+                    library=library_id or None,
+                    sort="disk",
+                ),
+            }
+        )
+    return found
 
 
 @bp.get("/titles")
@@ -2775,6 +2868,9 @@ def titles():
     if show == "added":  # the old name for this order
         show, sort = "", sort or "added"
     if media_type not in {"", "series", "movie"} or show not in TITLE_SHOWS:
+        abort(400)
+    age = chosen.get("age") or ""
+    if age not in TITLE_AGES:
         abort(400)
     if sort not in TITLE_SORTS:
         sort = "size" if view else "recent" if show == "watched" else "title"
@@ -2812,6 +2908,8 @@ def titles():
         rows_query = rows_query.filter(MediaIdentity.media_type == media_type)
     if library_id:
         rows_query = rows_query.filter(MediaIdentity.library_id == library_id)
+    if age:
+        rows_query = rows_query.filter(_here_for(age))
     # Whose plays and favourites count: one person's, or anyone's shown here.
     # By space, everyone's: what a hidden account watches isn't "never watched".
     everyone = db.session.query(UserMediaState.media_identity_id)
@@ -2831,6 +2929,14 @@ def titles():
     elif show == "unwatched":
         rows_query = rows_query.filter(
             MediaIdentity.id.notin_(played.subquery().select())
+        )
+    elif show == "stale":
+        lately = plays.filter(
+            UserMediaState.last_played_at >= utcnow() - RECENTLY_WATCHED
+        )
+        rows_query = rows_query.filter(
+            MediaIdentity.id.in_(played.subquery().select()),
+            MediaIdentity.id.notin_(lately.subquery().select()),
         )
     elif show == "favorites":
         rows_query = rows_query.filter(
@@ -2926,6 +3032,7 @@ def titles():
         "type": media_type,
         "show": show or None,
         "who": who or None,
+        "age": age or None,
         "library": library_id or None,
         "sort": sort,
     }
@@ -2942,6 +3049,11 @@ def titles():
         shows=TITLE_SHOWS,
         sort=sort,
         sorts=TITLE_SORTS,
+        age=age,
+        ages=TITLE_AGES,
+        lists=_space_lists(media_type, library_id, None if who else show, age)
+        if view and not only
+        else [],
         who=who,
         people=people,
         libraries=libraries,

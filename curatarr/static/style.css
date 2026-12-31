@@ -607,6 +607,7 @@
     label { margin: 0; min-width: 0; }
     .library-search { grid-column: span 2; }
     .library-more { grid-column: 1 / -1; }
+    @media (min-width: 768px) { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
   }
   .library-more > summary { width: fit-content; padding: .3rem 0; color: var(--app-link); }
   .tile-pick {
@@ -617,6 +618,11 @@
   .table-picks {
     th[scope="row"] { font-weight: inherit; min-width: 15rem; }
     .pick-cell { width: 2.75rem; }
+    .sort-link { color: inherit; text-decoration: none; white-space: nowrap; }
+    .sort-link:is(:hover, :focus-visible) { text-decoration: underline; }
+    [aria-sort] > .sort-link { color: var(--app-strong); }
+    [aria-sort="ascending"] > .sort-link::after { content: " \2191" / ""; }
+    [aria-sort="descending"] > .sort-link::after { content: " \2193" / ""; }
     .pick-num { text-align: end; white-space: nowrap; }
     .pick-title > a:first-child { font-weight: 600; text-decoration: none; color: var(--app-strong); }
     .pick-title > a:first-child:is(:hover, :focus-visible) { text-decoration: underline; }

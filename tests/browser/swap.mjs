@@ -118,8 +118,22 @@ export default {
     return !before.idle && before.shown && /^1 picked · frees .*B$/.test(before.says) && after.stayed && after.kept && !after.tick && after.focus && after.other && after.rows === before.rows && after.says.startsWith("1 picked") && !after.path.includes("only") ? true : { before, after };
   },
 
-  async "Library by space keeps loading rows as you scroll"({ go, js, sleep }) {
+  async "Library's ready-made lists and headings order it, and follow the filters"({ go, js, sleep }) {
     await go("/titles?view=space");
+    const list = `[...document.querySelectorAll('[aria-label="Ready-made lists"] a')].find(a => a.textContent.trim().startsWith('Never watched'))`;
+    const first = await js(`({ href: ${list}?.getAttribute('href'), many: ${list}?.querySelector('.chip-note').textContent })`);
+    if (!first.href) return "no ready-made lists";
+    await go(first.href);
+    const never = await js(`({ on: ${list}.getAttribute('aria-current'), sorted: document.querySelector('[aria-sort]')?.textContent.trim(),
+      seen: [...document.querySelectorAll('tr[data-title] [data-label="Last watched"]')].filter(c => c.textContent.trim() !== 'Nobody yet').length })`);
+    await js(`(() => { const s = document.querySelector('#title-filter [name=type]'); s.value = 'movie'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const typed = `${list}?.getAttribute('href').includes('type=movie')`;
+    for (let n = 0; n < 40 && !(await js(typed)); n++) await sleep(200);
+    return never.on === "page" && never.sorted === "On disk" && !never.seen && (await js(typed)) ? true : { first, never };
+  },
+
+  async "Library by space keeps loading rows as you scroll"({ go, js, sleep }) {
+    await go("/titles?view=space&show=&sort=title");
     const count = "document.querySelectorAll('tr[data-title]').length", before = await js(count);
     await js("window.scrollTo(0, document.body.scrollHeight)");
     for (let n = 0; n < 25 && (await js(count)) === before; n++) await sleep(200);

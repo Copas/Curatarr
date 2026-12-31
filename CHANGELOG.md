@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Find what nobody watches.** Library → By space opens with ready-made lists, each with how many titles and how much disk: never watched, never watched and here 3 months or more, and not watched in 3 months, biggest on disk first. It took two choices hidden under More filters before, and something added yesterday looked the same as something ignored for a year. **Here for** narrows either view of Library by how long titles have been here, and a click on a column heading sorts by it.
 - **Which Usenet accounts, and whether you need a VPN.** Guided setup and [EVERYTHING.md](docs/EVERYTHING.md) now name a few providers and search sites to start with, and answer the VPN question (normally no). They said what the two accounts were but not where to get them, and that many search sites have a free level to try, when a free membership often can't download.
 
 ## 0.4.0 (2026-12-30)

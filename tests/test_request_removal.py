@@ -21,6 +21,7 @@ from curatarr.models import (
     utcnow,
 )
 from curatarr.policy import _aware
+from curatarr.services import set_setting
 
 
 def _film(*, added_days_ago=3, watched_hours_ago=2):
@@ -511,3 +512,65 @@ def test_a_shows_reset_is_offered_only_when_it_would_do_something(app, client):
     db.session.expire_all()
     page = client.get(url).text
     assert "Nothing to trim" in page and f'href="{url}/reset"' not in page
+
+
+def test_library_by_space_has_ready_made_lists(app, client):
+    import html
+    import re
+
+    with app.app_context():
+        _film()  # 100 bytes, watched 2 hours ago
+        _old_unwatched_film("Ignored", days=120, size=300)
+        _old_unwatched_film("Just In", days=2, size=700)
+        dropped = _old_unwatched_film("Dropped", days=200, size=200)
+        db.session.add(
+            UserMediaState(
+                media_identity_id=dropped.id,
+                jellyfin_user_id="viewer",
+                last_played_at=utcnow() - timedelta(days=100),
+            )
+        )
+        db.session.commit()
+
+    page = client.get("/titles?view=space").text
+    nav = re.search(r'aria-label="Ready-made lists">(.*?)</nav>', page, re.DOTALL)[1]
+    lists = {
+        html.unescape(label).strip(): (html.unescape(href), int(count))
+        for href, label, count in re.findall(
+            r'href="([^"]+)"[^>]*>([^<]+)<span class="chip-note">(\d+)', nav
+        )
+    }
+    names = ("Ignored", "Just In", "Dropped", "Not Very Good")
+
+    def shown(href):
+        text = client.get(href).text
+        found = [n for n in names if f">{n}</a>" in text]
+        return sorted(found, key=lambda n: text.index(f">{n}</a>"))
+
+    expected = {
+        "Everything": ["Just In", "Ignored", "Dropped", "Not Very Good"],
+        "Never watched": ["Just In", "Ignored"],
+        "Never watched, here 3 months or more": ["Ignored"],
+        "Not watched in 3 months": ["Dropped"],
+    }
+    assert {k: shown(v[0]) for k, v in lists.items()} == expected
+    assert {k: v[1] for k, v in lists.items()} == {
+        k: len(v) for k, v in expected.items()
+    }
+    assert client.get("/titles?view=space&age=7").status_code == 400
+    # A choice of one person's viewing is none of these lists.
+    with app.app_context():
+        set_setting("jellyfin_user_names", {"viewer": "Pat"})
+        db.session.commit()
+    page = client.get("/titles?view=space&show=unwatched&who=viewer").text
+    assert 'class="chip-link active" href="/titles?view=space&amp;show' not in page
+
+
+def test_by_space_headings_sort_and_turn_round(app, client):
+    with app.app_context():
+        _film()
+    page = client.get("/titles?view=space&show=&sort=oldest").text
+    assert page.count("aria-sort=") == 1 and 'aria-sort="ascending"' in page
+    assert "sort=added" in page and "sort=disk" in page
+    page = client.get("/titles?view=space&show=&sort=added").text
+    assert 'aria-sort="descending"' in page and "sort=oldest" in page

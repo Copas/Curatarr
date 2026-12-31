@@ -3024,7 +3024,7 @@ def sort_space_rows(rows, sort):
     return sorted(rows, key=keys.get(sort, keys["size"]))
 
 
-LIBRARY_VIEW_FIELDS = ("type", "show", "who", "library", "sort")
+LIBRARY_VIEW_FIELDS = ("type", "show", "who", "age", "library", "sort")
 
 
 def library_space_view(user_id, args):
