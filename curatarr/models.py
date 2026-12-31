@@ -443,6 +443,36 @@ class WatchStateSnapshot(db.Model, Timed):
     restored_at = db.Column(db.DateTime(timezone=True))
 
 
+class WatchRecord(db.Model, Timed):
+    """What one person has watched of a film or an episode, kept for good
+    (watch_history.py). It names the title itself, so it means something
+    whatever happens to the file, to Jellyfin or to Curatarr's other rows."""
+
+    __tablename__ = "watch_history"
+    id = db.Column(db.String(36), primary_key=True, default=uuid)
+    jellyfin_user_id = db.Column(db.String(100), nullable=False)
+    title_key = db.Column(db.String(150), nullable=False, index=True)
+    item_key = db.Column(db.String(170), nullable=False)  # with season and episode
+    # Not a foreign key: this outlives it.
+    media_identity_id = db.Column(db.String(36), index=True)
+    media_type = db.Column(db.String(20), nullable=False)
+    title = db.Column(db.String(512), nullable=False)
+    year = db.Column(db.Integer)
+    tmdb_id = db.Column(db.Integer)
+    tvdb_id = db.Column(db.Integer)
+    imdb_id = db.Column(db.String(100))
+    season_number = db.Column(db.Integer)
+    episode_number = db.Column(db.Integer)
+    finished = db.Column(db.Boolean, default=False, nullable=False)
+    times = db.Column(db.Integer, default=1, nullable=False)
+    # Jellyfin's own count when last looked at; it starts again at nothing
+    # when a title comes back after its history there was cleared.
+    jellyfin_count = db.Column(db.Integer)
+    first_watched_at = db.Column(db.DateTime(timezone=True))
+    last_watched_at = db.Column(db.DateTime(timezone=True))
+    __table_args__ = (db.UniqueConstraint("jellyfin_user_id", "item_key"),)
+
+
 class ChapterState(db.Model, Timed):
     """Chapter enrichment for one media file (see enrichment.py).
 

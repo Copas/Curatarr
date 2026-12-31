@@ -8,6 +8,7 @@ from io import BytesIO
 
 from flask import (
     Blueprint,
+    Response,
     abort,
     current_app,
     flash,
@@ -633,6 +634,7 @@ NAV_SECTIONS = {
     "main.search": "library",
     "main.history": "history",
     "main.history_detail": "history",
+    "main.watched": "history",
     "main.settings": "settings",
     "main.settings_all": "settings",
     "main.setup": "settings",
@@ -2422,6 +2424,45 @@ def history():
         filters=filters,
         media_titles=media_titles_for(rows),
         **history_filter_options(),
+    )
+
+
+WATCHED_PAGE = 100
+
+
+@bp.get("/history/watched")
+def watched():
+    """What everyone has watched, deleted titles included (watch_history.py)."""
+    from . import watch_history
+
+    if request.args.get("as") == "csv":
+        return Response(
+            watch_history.as_csv(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=watched.csv"},
+        )
+    people = sorted(account_names().items(), key=lambda a: a[1].lower())
+    chosen = {
+        "q": request.args.get("q", "").strip()[:200],
+        "person": request.args.get("person", ""),
+        "type": request.args.get("type", ""),
+        "gone": "1" if request.args.get("gone") else "",
+    }
+    rows = watch_history.titles(
+        person=chosen["person"],
+        kind=chosen["type"],
+        text=chosen["q"],
+        gone=bool(chosen["gone"]),
+    )
+    page = max(request.args.get("page", 1, type=int), 1)
+    return render_template(
+        "watched.html",
+        rows=rows[(page - 1) * WATCHED_PAGE : page * WATCHED_PAGE],
+        total=len(rows),
+        page=page,
+        more=len(rows) > page * WATCHED_PAGE,
+        chosen=chosen,
+        people=people,
     )
 
 

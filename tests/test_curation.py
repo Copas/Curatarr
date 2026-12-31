@@ -404,3 +404,19 @@ def test_leaving_soon_is_kept_apart_from_what_needs_a_decision(app, client):
     decide, leaving = page.split('id="leaving-heading"')
     assert "Undecided" in decide and "Going" not in decide
     assert "Going" in leaving and "nothing to do" in leaving
+
+
+def test_by_space_says_why_a_title_cant_be_picked(app, client, monkeypatch):
+    film = _film("Asked For", tmdb=55)
+    db.session.add(
+        MediaPart(
+            media_identity_id=film.id, kind="movie_file", has_file=True, size_bytes=5
+        )
+    )
+    db.session.commit()
+    real = curation.signals
+    asked = {"request": {"user": "Riley"}}
+    monkeypatch.setattr(curation, "signals", lambda media: real(media) | asked)
+    page = client.get("/titles?view=space&show=").text
+    assert "Can't be picked: Riley requested it" in page.replace("&#39;", "'")
+    assert 'type="checkbox" disabled' in page and 'name="media_id"' not in page

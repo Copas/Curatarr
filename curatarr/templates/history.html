@@ -2,7 +2,7 @@
 {% block title %}History · Curatarr{% endblock %}
 {% block content %}
 <h1>History</h1><p class="text-secondary">Everything Curatarr has done and why, newest first.</p>
-<nav class="chip-row mb-3" aria-label="Show">{% for value, label in [('', 'Everything'), ('cleanup', 'Cleanup'), ('downloads', 'Downloads'), ('failed', 'Went wrong')] %}<a href="{{ url_for('main.history', show=value or none) }}" class="chip-link{% if filters.show == value %} active{% endif %}"{% if filters.show == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% include '_history_nav.html' %}
 {% set narrowed = filters.q or filters.library or filters.type or filters.state or filters['from'] or filters.to or filters.user %}
 <details class="history-filters mb-4" id="history-filters"{% if narrowed %} open{% endif %}><summary>More filters</summary>
 <form method="get" class="row g-2 mt-1">{% if filters.show %}<input type="hidden" name="show" value="{{ filters.show }}">{% endif %}

@@ -88,6 +88,7 @@ export default {
         if (type === "series") pages.add(`${first}/shrink`);
       }
       pages.add("/add?q=demo");
+      pages.add("/history/watched");
       for (const page of pages) {
         await go(page);
         await js("document.querySelectorAll('main details').forEach(d => { d.open = true; })"); // what's folded away counts too
