@@ -2121,7 +2121,13 @@ def settings_view():
     }
 
 
-CLEANUP_ACTIONS = ("delete_media", "would_delete", "delete_blocked", "shrunk")
+CLEANUP_ACTIONS = (
+    "delete_media",
+    "would_delete",
+    "delete_blocked",
+    "shrunk",
+    "season_shrunk",
+)
 FAILED_STATES = ("FAILED_RETRYABLE", "FAILED_FINAL", "UNKNOWN_RECONCILE")
 # History's quick filters: what each one lists.
 HISTORY_SHOWS = {
@@ -2795,7 +2801,7 @@ def save_title_override(media, form):
 
 
 def title_view(media):
-    from . import curation, shrink
+    from . import curation, shrink, shrink_show
     from .policy import reclaimable_bytes, retained
 
     values, sources = resolved_policy(media)
@@ -2825,6 +2831,17 @@ def title_view(media):
         "requested": requested_waiting(media),
         "signals": curation.signals(media),
         "shrink": shrink.view(media),
+        "shrink_seasons": shrink_show.offered(media),
+        "shrinking": shrink_show.under_way(media),
+        "deleted": media.missing_since is not None
+        and db.session.query(LifecycleAction.id)
+        .filter(
+            LifecycleAction.media_identity_id == media.id,
+            LifecycleAction.action_type.in_(("delete_media", "show_removed")),
+            LifecycleAction.state == "SUCCEEDED",
+        )
+        .first()
+        is not None,
     }
 
 

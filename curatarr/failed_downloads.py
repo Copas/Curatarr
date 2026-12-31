@@ -109,10 +109,10 @@ def _dry_run_for(service, group):
 
 def review():
     """One review card per download, even when a season pack has many rows."""
-    from . import pick_copy
+    from . import pick_copy, shrink_show
     from .services import set_setting, setting
 
-    picked = pick_copy.names()
+    picked = pick_copy.names() | shrink_show.names()
     found, errors = [], []
     seen = setting(SEEN_KEY, {}) or {}
     kept = dict(seen)

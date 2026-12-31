@@ -23,6 +23,21 @@ export default {
     const all = await js(shown);
     return found.length === 3 && suggested === "latest" && first === "first" && all === "" ? true : { found, suggested, first, all };
   },
+  async "a search result is downloaded where it is"({ go, js, sleep }) {
+    await go("/add?q=demo");
+    const before = await js(`({ forms: document.querySelectorAll(".add-now").length,
+      counts: [...document.querySelectorAll(".add-now input[type=number]")].filter((e) => e.checkVisibility()).map((e) => e.name).sort().join() })`);
+    if (before.forms !== 3 || before.counts !== "first,latest") return before;
+    // Refused: the controls stay, and say why.
+    await js(`{ window.still = true; const f = document.querySelector('.add-now[action$="/movie/90001"]'); f.elements.folder.value = "/nowhere"; f.requestSubmit(); }`);
+    for (let i = 0; i < 40 && !(await js(`!!document.querySelector(".add-error")`)); i++) await sleep(250);
+    const why = await js(`document.querySelector(".add-error")?.textContent`);
+    await js(`{ const f = document.querySelector('.add-now[action$="/movie/90001"]'); f.elements.folder.value = "/demo/movies"; f.querySelector("button").focus(); f.requestSubmit(); }`);
+    for (let i = 0; i < 40 && !(await js(`!!document.querySelector(".add-done")`)); i++) await sleep(250);
+    const after = await js(`({ still: window.still, forms: document.querySelectorAll(".add-now").length, done: document.querySelector(".add-done")?.textContent.trim(),
+      said: document.querySelector("[data-said]").textContent, focus: document.activeElement.className })`);
+    return /folders/.test(why) && after.still && after.forms === 2 && /^Added Demo/.test(after.done) && /^Added Demo/.test(after.said) && /add-done/.test(after.focus) ? true : { why, after };
+  },
   async "a wrong number says so once left, not while typing, and clears when fixed"({ go, js, send, sleep }) {
     await send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await go("/shows/reset-unwatched");

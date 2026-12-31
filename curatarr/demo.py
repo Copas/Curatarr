@@ -845,6 +845,10 @@ class DemoClient:
             for n, (name, source, height, size, refused) in enumerate(kinds)
         ]
 
+    def season_releases(self, *_args, **_kwargs):
+        self._check()
+        return []
+
     def grab(self, _release):
         self._check()
         return {}

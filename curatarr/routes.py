@@ -624,6 +624,7 @@ NAV_SECTIONS = {
     "main.titles": "library",
     "main.title": "library",
     "main.title_reset": "library",
+    "main.show_shrink": "library",
     "main.title_latest": "library",
     "main.title_remove": "library",
     "main.free_space": "library",
@@ -769,6 +770,8 @@ ACTION_WORDS = {
     "auto_fix_started": "Searched automatically",
     "auto_fix_gave_up": "Couldn't be fixed; stopped trying",
     "shrunk": "Shrunk to a smaller copy",
+    "season_shrunk": "Shrunk to smaller copies",
+    "shrink_asked": "Smaller copies asked for",
     "movie_folder_check": "Folder left behind",
     "seasonal_returned": "Brought back for its season",
     "compat_audio_added": "Added TV-friendly audio",
@@ -2156,6 +2159,32 @@ def title_shrink(media_id, action):
     if request.form.get("back") == "review":
         return redirect(url_for("main.review"))
     return redirect(url_for("main.title", media_id=media.id))
+
+
+@bp.route("/titles/<media_id>/shrink", methods=["GET", "POST"])
+def show_shrink(media_id):
+    """Choose which of a show's seasons to shrink (shrink_show.py)."""
+    from . import shrink_show
+
+    media = db.session.get(MediaIdentity, media_id)
+    if not media or media.media_type != "series":
+        abort(404)
+    if request.method == "POST":
+        stopped = request.form.get("stop", "")
+        if stopped.isdigit():
+            shrink_show.stop(media, int(stopped))
+        else:
+            numbers = [int(n) for n in request.form.getlist("season") if n.isdigit()]
+            who = (current_user() or {}).get("name")
+            try:
+                lower = request.form.get("lower") == "1"
+                flash(shrink_show.request(media, numbers, who, lower=lower), "success")
+            except ValueError as exc:
+                flash(str(exc), "danger")
+        return redirect(url_for("main.show_shrink", media_id=media.id))
+    return render_template(
+        "show_shrink.html", media=media, seasons=shrink_show.seasons(media)
+    )
 
 
 @bp.post("/titles/<media_id>/remove")

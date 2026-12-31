@@ -55,7 +55,14 @@ def add():
     kind = kind if kind in KINDS else ""
     found, failed = adding.search(text, kind) if text else ([], [])
     return render_template(
-        "add.html", query=text, kind=kind, kinds=KINDS, found=found, failed=failed
+        "add.html",
+        query=text,
+        kind=kind,
+        kinds=KINDS,
+        found=found,
+        failed=failed,
+        first=adding.usual_first(),
+        latest=adding.LATEST,
     )
 
 
@@ -66,24 +73,34 @@ def _number(name):
         return None
 
 
+def _results(query):
+    kind = request.form.get("type", "")
+    return url_for("main.add", q=query, type=kind if kind in KINDS else None)
+
+
 @bp.route("/add/<kind>/<int:outside_id>", methods=["GET", "POST"])
 def add_title(kind, outside_id):
     if kind not in ("series", "movie"):
         abort(404)
     app_name = "Sonarr" if kind == "series" else "Radarr"
     who = (current_user() or {}).get("name")
+    # From a search's results: back there, or (with script) only that result:
+    # HTML once it's added, plain words when it wasn't.
+    listed, query = request.form.get("listed"), request.form.get("q", "")[:200]
     keep = request.form.get("keep", "")
     try:
         if request.method == "POST":
             place = (_number("profile"), request.form.get("folder", ""))
             if kind == "movie":
                 name = adding.add_film(outside_id, *place, who=who)
-                flash(
+                said = (
                     f"Added {name}. Radarr is searching for it, and downloads it "
-                    "when there's a copy out.",
-                    "success",
+                    "when there's a copy out."
                 )
-                return redirect(url_for("main.add"))
+                if listed == "part":
+                    return render_template("_add_done.html", said=said)
+                flash(said, "success")
+                return redirect(_results(query) if listed else url_for("main.add"))
             media = adding.add_show(
                 outside_id,
                 *place,
@@ -91,21 +108,32 @@ def add_title(kind, outside_id):
                 _number("latest" if keep == "latest" else "first"),
                 who=who,
             )
-            flash(
+            said = (
                 f"Added {media.title}. The episodes are on their way: Curatarr asks "
-                "Sonarr for them in the next minute or two.",
-                "success",
+                "Sonarr for them in the next minute or two."
             )
+            if listed == "part":
+                return render_template("_add_done.html", said=said, media=media)
+            flash(said, "success")
+            if listed:
+                return redirect(_results(query))
             return redirect(url_for("main.title", media_id=media.id))
     except ValueError as exc:
         db.session.rollback()
+        if listed == "part":
+            return str(exc), 200, {"Content-Type": "text/plain; charset=utf-8"}
         flash(str(exc), "danger")
     except LookupError as exc:
+        if listed == "part":
+            return exc.args[0], 200, {"Content-Type": "text/plain; charset=utf-8"}
         flash(exc.args[0], "danger")
         return redirect(url_for("main.add"))
     except IntegrationError:
         db.session.rollback()
-        flash(f"{app_name} didn't answer, so nothing was added. Try again.", "danger")
+        said = f"{app_name} didn't answer, so nothing was added. Try again."
+        if listed == "part":
+            return said, 200, {"Content-Type": "text/plain; charset=utf-8"}
+        flash(said, "danger")
     try:
         row = adding.look_up(kind, outside_id)
         places = adding.places(kind, row)

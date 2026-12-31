@@ -1837,6 +1837,8 @@ def _execute_action(action_id):
                 curation.remember_for_return(media, movie)
                 for part in media.parts:
                     part.has_file = False
+                # Else it's listed as here until the next sync, up to an hour.
+                media.missing_since = utcnow()
             else:
                 arr = client("sonarr")
                 policy, _ = resolved_policy(media)
@@ -1995,6 +1997,7 @@ def reconcile_unknown_actions():
                     if exc.status_code != 404:
                         continue
                     complete = True
+                    media.missing_since = media.missing_since or utcnow()
                     for part in media.parts:
                         part.has_file = False
             else:

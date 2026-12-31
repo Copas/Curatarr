@@ -24,6 +24,6 @@
     {% if places.folders|length > 1 %}<div class="col-md-6"><label class="form-label w-100">Folder<select class="form-select" name="folder">{% for folder in places.folders %}<option value="{{ folder }}"{% if (chosen.get('folder') or places.folder) == folder %} selected{% endif %}>{{ folder }}</option>{% endfor %}</select></label></div>
     {% else %}<input type="hidden" name="folder" value="{{ places.folder }}">{% endif %}
   </div>
-  <div><button class="btn btn-primary">Add {{ 'show' if show else 'film' }}</button></div>
+  <div><button class="btn btn-primary">Download</button></div>
 </form>{% endif %}
 {% endblock %}

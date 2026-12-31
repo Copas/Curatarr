@@ -91,6 +91,11 @@ def test_validated_movie_delete_calls_radarr_once(app, monkeypatch):
         assert execute_approved(candidate.id) == "succeeded"
         assert calls == [42]
         assert candidate.state == "COMPLETED"
+        # Gone at once, not at the next sync, and its page says so.
+        assert media.missing_since is not None
+        page = app.test_client().get(f"/titles/{media.id}").text
+        assert "This was deleted on" in page and "/add/movie/321" in page
+        assert 'id="actions"' not in page and "Open in Jellyfin" not in page
         assert (
             db.session.query(LifecycleAction)
             .filter_by(action_type="delete_media", state="SUCCEEDED")

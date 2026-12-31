@@ -1086,6 +1086,16 @@ class SonarrClient(ArrClient):
             attempts=1,
         )
 
+    def season_releases(self, series_id, season_number, wait=300):
+        """The same for a season: whole seasons and single episodes alike."""
+        return self.request(
+            "GET",
+            "/api/v3/release",
+            params={"seriesId": series_id, "seasonNumber": season_number},
+            read_timeout=wait,
+            attempts=1,
+        )
+
     def ignore_replaced(self, series_id, title, media_title):
         """Never grab this release again for the show, from any indexer."""
         ignore_replaced(

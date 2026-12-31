@@ -64,7 +64,7 @@ It knows what your household cares about, too:
 - **What an import list dragged in** and nobody played goes first.
 - **In someone's playlist?** Automatic cleanup leaves it alone (you can still remove it yourself).
 - **Halloween films stay through October** (and Christmas ones through December), and can even come back before their season.
-- **Shrink instead of delete:** swap a 25 GB copy of a film you keep for a 6 GB one, only if one exists.
+- **Shrink instead of delete:** swap a 25 GB copy of a film you keep for a 6 GB one, only if one exists. Whole seasons of a show too.
 - **A disk forecast** says when you'll run low at this week's pace, and what would go first.
 - **Recently watched and added** on Home: what each person watched lately, and what just arrived.
 
@@ -151,7 +151,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [Leave after watched](docs/FEATURES.md#leave-after-watched-and-never-compress) | One last watch, then it goes: Leaving Soon starts once it's been watched. Also settable from a remote through the API. | Per title |
 | [Compression first](docs/FEATURES.md#compression-first) | While Tdarr or another transcoder still has work queued, low space waits for it instead of marking titles Leaving Soon. | Off |
 | [Never compress](docs/FEATURES.md#leave-after-watched-and-never-compress) | Lists the files Tdarr or another transcoder must leave alone: ones you flag, and favourites if you like. | Per title, season or episode |
-| [Shrink instead of delete](docs/FEATURES.md#shrink-instead-of-delete) | Swaps a big copy of a film you keep for one half the size, only if one exists. | One click |
+| [Shrink instead of delete](docs/FEATURES.md#shrink-instead-of-delete) | Swaps a big copy of a film, or a show's seasons, for one half the size, only if one exists. | One click |
 | [Library by space](docs/FEATURES.md#library) | Every film and show by what removing it would free, with who has watched it. | **On** |
 | [Disk forecast](docs/FEATURES.md#disk-forecast) | When each disk runs low at this week's pace, and what would go first. | **On** |
 | [Last call](docs/FEATURES.md#last-call) | Films nobody has watched in a while get a "Last call · ♥ to keep" banner and a Jellyfin collection, a few a week, before Leaving Soon; a heart in any app keeps one. | Off |

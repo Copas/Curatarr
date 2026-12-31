@@ -517,6 +517,13 @@ def _dispatch_chapters():
         db.session.rollback()
         current_app.logger.exception("Following up on picked copies failed")
     try:
+        from . import shrink_show
+
+        shrink_show.sweep()  # before failed downloads too, for the same reason
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Shrinking shows failed")
+    try:
         from . import failed_downloads
 
         failed_downloads.sweep()

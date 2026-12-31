@@ -458,7 +458,19 @@
   .add-result { display: flex; gap: 1rem; align-items: flex-start; }
   .add-results .add-result {
     padding: .75rem; border: 1px solid var(--app-border); border-radius: .85rem; background: var(--app-surface);
-    &:has(a:hover) { border-color: var(--app-accent); }
+    &.is-here { border-color: var(--app-success); }
+  }
+  .add-here { display: inline-flex; align-items: center; gap: .25rem; vertical-align: middle; }
+  /* A result's own controls: under its words, wrapping as they must. */
+  .add-now {
+    display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-top: .75rem;
+    .form-label { margin: 0; font-size: .8rem; color: var(--app-muted); max-width: 100%; }
+    .form-select, .form-control { margin-top: .15rem; }
+    [type="number"] { width: 6rem; }
+    &:not(:has([name="keep"] option[value="first"]:checked)) .add-first,
+    &:not(:has([name="keep"] option[value="latest"]:checked)) .add-latest { display: none; }
+    .add-error { flex-basis: 100%; }
+    @media (max-width: 575.98px) { .form-label:has(select), .btn { flex: 1 1 100%; } }
   }
   .add-poster { flex: none; width: 80px; height: 120px; object-fit: cover; border-radius: .4rem; background: var(--app-bg); }
   .add-about { flex: 1; min-width: 0; }
@@ -466,6 +478,12 @@
   .add-choice { padding-block: .6rem; }
   .add-count { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; }
   .add-choice:not(:has(:checked)) .add-count { display: none; }
+
+  /* Shrink a show: its seasons */
+  .shrink-season { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem 1rem; padding-block: .5rem; border-top: 1px solid var(--app-border); }
+  .shrink-tick { display: flex; align-items: center; gap: .6rem; min-height: 2rem; }
+  .shrink-state { overflow-wrap: anywhere; }
+  .title-gone { font-size: .9rem; vertical-align: middle; }
 
   /* Guided setup */
   .guided { max-width: 42rem; }

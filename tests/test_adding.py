@@ -118,7 +118,7 @@ def test_search_finds_both_and_says_whats_here(apps, client):
     db.session.add(media)
     db.session.commit()
     page = client.get("/add?q=talk&type=series").text
-    assert "Already in your library" in page and f"/titles/{media.id}" in page
+    assert "In your library" in page and f"/titles/{media.id}" in page
     assert "The Talk" not in page
 
 
@@ -320,3 +320,39 @@ def test_a_show_that_left_and_comes_back_starts_afresh(apps, client):
         )
     ]
     assert asked == [[8, 9]]
+
+
+def test_a_result_can_be_downloaded_from_the_list(apps, client):
+    page = client.get("/add?q=talk").text
+    assert page.count('class="add-now"') == 2
+    assert '<option value="latest" selected>' in page  # a talk show
+    sent = form(keep="latest", listed="part", q="talk")
+    wrong = client.post("/add/series/70", data=sent | {"latest": "0"})
+    assert wrong.mimetype == "text/plain" and "number of episodes" in wrong.text
+    done = client.post("/add/series/70", data=sent)
+    assert "Added Evening Talk" in done.text and "<html" not in done.text
+    assert apps["sonarr"].added[0][1] == {"keep_latest": 2}
+    back = client.post("/add/movie/900", data=form(listed="page", q="talk", type=""))
+    assert back.headers["Location"].startswith("/add?q=talk")  # without script
+
+
+def test_the_list_says_how_much_is_here(apps, client):
+    film = MediaIdentity(
+        library_id=db.session.query(Library).one().id,
+        media_type="movie",
+        title="The Talk",
+        year=2020,  # no TMDB number: known by its name and year
+    )
+    db.session.add(film)
+    db.session.commit()
+    page = client.get("/add?q=talk&type=movie").text
+    assert "In your library" in page and "nothing is downloaded yet" in page
+    size = 3 * 1024**3
+    db.session.add(
+        MediaPart(
+            media_identity_id=film.id, kind="movie_file", has_file=True, size_bytes=size
+        )
+    )
+    db.session.commit()
+    page = client.get("/add?q=talk&type=movie").text
+    assert "You have it: 3.0 GB" in page and "add-now" not in page

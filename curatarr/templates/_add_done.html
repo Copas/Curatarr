@@ -1,0 +1,1 @@
+<p class="add-done mt-2 mb-0" tabindex="-1">{{ icon('check', 16) }} {{ said }} {% if media %}<a href="{{ url_for('main.title', media_id=media.id) }}">Open it</a>{% else %}<a href="{{ url_for('main.downloads') }}">Downloads</a>{% endif %}</p>

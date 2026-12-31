@@ -86,17 +86,19 @@ def _known(kind, row):
     """The title in Curatarr, when it's already in the library."""
     field = MediaIdentity.tvdb_id if kind == "series" else MediaIdentity.tmdb_id
     outside = row.get("tvdbId" if kind == "series" else "tmdbId")
-    if not outside:
-        return None
-    return (
-        db.session.query(MediaIdentity)
-        .filter(
-            MediaIdentity.media_type == kind,
-            field == outside,
-            MediaIdentity.missing_since.is_(None),
-        )
-        .first()
+    here = db.session.query(MediaIdentity).filter(
+        MediaIdentity.media_type == kind, MediaIdentity.missing_since.is_(None)
     )
+    if outside and (found := here.filter(field == outside).first()):
+        return found
+    # A few titles have no number of their own: the same name and year will do.
+    if not (row.get("title") and row.get("year")):
+        return None
+    return here.filter(
+        field.is_(None),
+        MediaIdentity.title == row["title"],
+        MediaIdentity.year == row["year"],
+    ).first()
 
 
 def _newsy(row) -> bool:
@@ -130,12 +132,15 @@ def describe(kind, row) -> dict:
         # In Sonarr or Radarr already, whether or not Curatarr has caught up.
         "here": bool(row.get("id")) or media is not None,
         "media": media,
+        "size": sum(p.size_bytes for p in media.parts if p.has_file) if media else 0,
     }
 
 
 def search(text, kind="") -> tuple[list[dict], list[str]]:
     """Films and shows matching ``text``: (results, apps that didn't answer).
-    Shows and films take turns, each in the order its app found them."""
+    Shows and films take turns, each in the order its app found them. Those not
+    here yet come with ``places``, so they can be added from the list."""
+    from . import still_looking
     from .services import client, configured
 
     asks = {}
@@ -143,9 +148,14 @@ def search(text, kind="") -> tuple[list[dict], list[str]]:
         if kind in ("", media_type) and configured(app):
             asks[media_type] = client(app)
     db.session.commit()  # nothing held while they look it up
-    found, failed = {}, []
+    found, failed, offered = {}, [], {}
     with ThreadPoolExecutor(2) as pool:
         jobs = {k: pool.submit(c.lookup, text) for k, c in asks.items()}
+        for media_type in asks:  # meanwhile
+            try:
+                offered[media_type] = _offers(media_type)
+            except (IntegrationError, ValueError):
+                db.session.rollback()  # its own page says what's wrong
     for media_type, job in jobs.items():
         try:
             rows = job.result() or []
@@ -153,9 +163,14 @@ def search(text, kind="") -> tuple[list[dict], list[str]]:
             failed.append("Sonarr" if media_type == "series" else "Radarr")
             continue
         key = "tvdbId" if media_type == "series" else "tmdbId"
-        found[media_type] = [
-            describe(media_type, r) for r in rows if isinstance(r, dict) and r.get(key)
-        ][:SHOWN]
+        found[media_type] = []
+        for row in [r for r in rows if isinstance(r, dict) and r.get(key)][:SHOWN]:
+            item = describe(media_type, row)
+            if not item["here"] and media_type in offered:
+                item["places"] = _suggest(media_type, row, offered[media_type])
+                if media_type == "movie":
+                    item["special"] = still_looking.as_special(item["title"])
+            found[media_type].append(item)
     shows, films = found.get("series", []), found.get("movie", [])
     mixed = []
     for i in range(max(len(shows), len(films))):
@@ -200,6 +215,11 @@ def _anime(row) -> bool:
 def places(kind, row) -> dict:
     """The quality profiles and folders to choose from, with the ones most
     of the library (for anime, of the anime) uses suggested."""
+    return _suggest(kind, row, _offers(kind))
+
+
+def _offers(kind) -> tuple[list, list, list]:
+    """What there is to choose from: (quality profiles, folders, the library)."""
     from .services import client
 
     app = client("sonarr" if kind == "series" else "radarr")
@@ -210,7 +230,11 @@ def places(kind, row) -> dict:
             f"{'Sonarr' if kind == 'series' else 'Radarr'} has no quality "
             "profile or folder set up yet."
         )
-    library = (app.series() if kind == "series" else app.movies()) or []
+    return profiles, folders, (app.series() if kind == "series" else app.movies()) or []
+
+
+def _suggest(kind, row, offers) -> dict:
+    profiles, folders, library = offers
     if kind == "series":
         same = [s for s in library if _anime(s) == _anime(row)]
         library = same or library

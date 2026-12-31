@@ -9,7 +9,7 @@ from .integrations import IntegrationError
 from .models import MediaIdentity, MediaPart, utcnow
 from .routes import NAV_SECTIONS, bp
 
-NAV_SECTIONS["main.pick_copy"] = "library"
+NAV_SECTIONS["main.pick_copy_page"] = "library"
 GOOD_FOR = 25 * 60  # s: Radarr and Sonarr forget a search after half an hour
 
 

@@ -85,7 +85,9 @@ export default {
         const [first] = (await links("main")).filter((h) => /^\/titles\/[^/?]+$/.test(h));
         if (!first) return `no ${type} to look at`;
         pages.add(first);
+        if (type === "series") pages.add(`${first}/shrink`);
       }
+      pages.add("/add?q=demo");
       for (const page of pages) {
         await go(page);
         await js("document.querySelectorAll('main details').forEach(d => { d.open = true; })"); // what's folded away counts too
