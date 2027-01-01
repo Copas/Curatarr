@@ -364,10 +364,7 @@
   .chip-star .icon, .fav-star .icon { fill: currentColor; }
   .fav-star { color: light-dark(#876200, #d4a017); font-size: .8125rem; white-space: nowrap; }
   .chip-danger { color: var(--app-danger); border-color: color-mix(in srgb, var(--app-danger) 40%, transparent); }
-  .chip-row {
-    display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding-bottom: .1rem;
-    &::-webkit-scrollbar { display: none; }
-  }
+  .chip-row { display: flex; flex-wrap: wrap; gap: .4rem; padding-bottom: .1rem; }
   .chip-link {
     display: inline-flex; align-items: center; gap: .3rem; padding: .35rem .85rem; border-radius: 999px; border: 1px solid var(--app-border); color: var(--app-text); text-decoration: none; font-size: .875rem; white-space: nowrap;
     &.active { background: var(--app-accent); border-color: var(--app-accent); color: var(--app-bg); font-weight: 600; }
@@ -377,7 +374,6 @@
     .chip-link:not(.active):hover { background: var(--app-surface); color: var(--app-strong); }
   }
   @media (max-width: 575.98px) {
-    .chip-row { flex-wrap: wrap; overflow: visible; }
     .chip-link { max-width: 100%; white-space: normal; }  /* a long one wraps */
   }
 
@@ -694,7 +690,6 @@
   .map-tone-recent { background: var(--map-recent); }
   .map-tone-year { background: var(--map-year); }
   .map-tone-old { background: var(--map-old); }
-  .map-tone-new { background: var(--map-new); }
   .map-tone-never { background: var(--map-never); color: var(--map-on-never); }
   .map-head, .map-rest { border-radius: 0; background: var(--app-surface); > span { line-height: 1.5rem; } > span:first-child { padding-top: 0; } }
   .map-rest { color: var(--app-link); > span:first-child { font-weight: 500; } }

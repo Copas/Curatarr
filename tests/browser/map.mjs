@@ -3,6 +3,7 @@
 const blocks = `[...document.querySelectorAll(".map-block")]`;
 const until = async (js, sleep, test) => { for (let n = 0; n < 50; n++) { if (await js(test)) return true; await sleep(150); } return false; };
 const crumb = `document.querySelector(".map-crumbs [aria-current]")?.textContent || ""`;
+const remove = `form[action$='/leaving-soon']`, shrink = `form[action$='/shrink/shrink']`;
 
 export default {
   async "blocks are to scale, inside the map and never overlap"({ go, js, sleep }) {
@@ -53,6 +54,20 @@ export default {
     const hidden = await js(`document.querySelector(".map-card").hidden`);
     return from !== to && to !== undefined && hidden ? true : { from, to, hidden };
   },
+  async "Shrink asks, then looks for a smaller copy in place, and can be cancelled"({ go, js, sleep }) {
+    await go("/titles?view=map&type=movie");
+    await until(js, sleep, `${blocks}.length > 2`);
+    await js(`window.__stay = 1; document.querySelector("space-map").blocks.filter((b) => b.node.id).sort((a, b) => b.node.size - a.node.size)[0].el.click()`);
+    if (!(await until(js, sleep, `document.querySelector(".map-card ${shrink}")`))) return "the biggest film has no Shrink";
+    await js(`document.querySelector(".map-card ${shrink} .confirm-inline > button").click()`);
+    await sleep(300);
+    const asked = await js(`document.querySelector(".map-card ${shrink} .confirm-pop").matches(":popover-open")`);
+    await js(`document.querySelector(".map-card ${shrink} .confirm-pop-actions button:last-child").click()`);
+    const looking = await until(js, sleep, `document.querySelector(".map-card")?.innerText.includes("Looking for a smaller copy")`);
+    await js(`document.querySelector('.map-card form[action$="/shrink/cancel"] button')?.click()`);
+    const back = await until(js, sleep, `document.querySelector(".map-card ${shrink}")`);
+    return asked && looking && back && (await js("window.__stay === 1")) ? true : { asked, looking, back };
+  },
   async "Remove asks, then marks it in place"({ go, js, sleep }) {
     await go("/titles?view=map");
     await until(js, sleep, `${blocks}.length > 2`);
@@ -62,13 +77,13 @@ export default {
       const picked = await js(`(() => { const b = document.querySelector("space-map").blocks[${n}]; if (!b.node.id) return ""; b.el.click(); return b.node.id; })()`);
       if (!picked) continue;
       await until(js, sleep, `document.querySelector('.map-card [data-title="${picked}"]')`);
-      form = await js(`!!document.querySelector(".map-card form .confirm-pop")`);
+      form = await js(`!!document.querySelector(".map-card ${remove}")`);
     }
     if (!form) return "nothing can be removed";
-    await js(`window.__stay = 1; document.querySelector(".map-card form .confirm-inline > button").click()`);
+    await js(`window.__stay = 1; document.querySelector(".map-card ${remove} .confirm-inline > button").click()`);
     await sleep(300);
-    const asked = await js(`document.querySelector(".map-card .confirm-pop").matches(":popover-open")`);
-    await js(`document.querySelector(".map-card .confirm-pop .btn-danger").click()`);
+    const asked = await js(`document.querySelector(".map-card ${remove} .confirm-pop").matches(":popover-open")`);
+    await js(`document.querySelector(".map-card ${remove} .confirm-pop .btn-danger").click()`);
     const marked = await until(js, sleep, `document.querySelector(".map-card")?.innerText.includes("Leaving")`);
     return asked && marked && await js("window.__stay === 1") ? true : { asked, marked, card: await js(`document.querySelector(".map-card")?.innerText`) };
   },

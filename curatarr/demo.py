@@ -137,7 +137,8 @@ def seed_demo():
                 media_identity_id=media.id,
                 kind="movie_file",
                 has_file=True,
-                size_bytes=2_000_000_000,
+                # One big enough for Shrink.
+                size_bytes=9_000_000_000 if index == 7 else 2_000_000_000,
             )
         )
         if index % 5 == 0:

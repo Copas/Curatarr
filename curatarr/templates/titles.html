@@ -2,7 +2,7 @@
 {% from '_confirm.html' import confirm_submit %}
 {% block title %}Library · Curatarr{% endblock %}
 {% block content %}
-{% from '_signals.html' import favorite_star, flip with context %}
+{% from '_signals.html' import favorite_star, flip with context %}{% from '_shrink.html' import shrink_actions with context %}
 {% set narrowed = query or media_type or show or who or age or library_id %}
 {% macro page_url(number) %}{{ url_for('main.titles', page=number, **chosen) }}{% endmacro %}
 {% macro tick(media, row) %}{% if is_admin and row and row.can_go %}<input class="form-check-input" type="checkbox" name="media_id" value="{{ media.id }}" form="picks" data-frees="{{ row.frees }}" aria-label="Pick {{ media|labelled }}">{% elif is_admin and row and row.held and not row.leaving and not row.never_purge %}<input class="form-check-input" type="checkbox" disabled aria-label="{{ media|labelled }} can't be picked: {{ row.held }}">{% endif %}{% endmacro %}
@@ -42,7 +42,7 @@
     <p class="small text-secondary mb-0">{% if row.last_played %}Last watched {{ row.last_played|when('date') }}{% if is_admin and row.viewers %} by {{ row.viewers|join(', ') }}{% endif %}{% elif row.last_any %}Only watched by an account you've hidden{% else %}Nobody has watched it{% endif %}{% if row.added %} · added {{ row.added|when('date') }}{% endif %}</p>
     {% if is_admin %}<div class="small">{{ standing(row, here) }}{% if row.held and not row.leaving and not row.never_purge %}<span class="text-warning">Can't be removed: {{ row.held }}</span>{% endif %}</div>{% endif %}</div>
   <div class="map-actions">{% if media.media_type == 'series' %}<button type="button" class="btn btn-sm btn-outline-secondary" data-map-seasons="{{ media.id }}">See its seasons</button>{% endif %}
-    {% if shrinkable and shrinkable[media.id] %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.show_shrink', media_id=media.id) if media.media_type == 'series' else url_for('main.title', media_id=media.id) ~ '#actions' }}">Shrink…</a>{% endif %}
+    {% set small = shrinkable and shrinkable[media.id] %}{% if media.media_type == 'movie' and small and (small.offered or small.status) %}{{ shrink_actions(media, small, back=url_for('main.titles', view='map')) }}{% elif media.media_type == 'series' and small %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.show_shrink', media_id=media.id) }}">Choose seasons to shrink</a>{% endif %}
     {% if is_admin and row.can_go %}<form method="post" action="{{ url_for('main.free_space_mark') }}" data-title="{{ media.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="media_id" value="{{ media.id }}"><input type="hidden" name="back" value="{{ url_for('main.titles', view='map') }}">{{ confirm_submit('Remove', ('Mark it Leaving Soon? Its poster says so, and if nobody plays any of it during the notice period, its episodes are deleted down to the ones always kept, freeing ' if media.media_type == 'series' else 'Mark it Leaving Soon? Its poster says so, and if nobody plays it during the notice period, it is deleted, freeing ') ~ (row.frees|size) ~ '.', 'Mark Leaving Soon') }}</form>{% endif %}
     <button type="button" class="btn btn-sm btn-link" data-map-close>Close</button></div>
 </div>{% endif %}{% endfor %}

@@ -132,6 +132,12 @@ export default {
     return never.on === "page" && never.sorted === "On disk" && !never.seen && (await js(typed)) ? true : { first, never };
   },
 
+  async "every ready-made list is in sight, on a second line if need be"({ go, js }) {
+    await go("/titles?view=space");
+    const r = await js(`(() => { const row = document.querySelector('[aria-label="Ready-made lists"]'), edge = row.getBoundingClientRect().right + 1, all = [...row.children]; return { n: all.length, wide: row.scrollWidth > row.clientWidth + 1, cut: all.filter((a) => a.getBoundingClientRect().right > edge).length }; })()`);
+    return r.n === 5 && !r.wide && !r.cut ? true : r;
+  },
+
   async "Library by space keeps loading rows as you scroll"({ go, js, sleep }) {
     await go("/titles?view=space&show=&sort=title");
     const count = "document.querySelectorAll('tr[data-title]').length", before = await js(count);

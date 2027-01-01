@@ -94,13 +94,13 @@ def test_the_tree_has_every_title_by_library_biggest_first(library, client):
     films = tree["children"][1]["children"]
     assert [(f["label"], f["tone"]) for f in films] == [
         ("Never Seen", "never"),
-        ("Brand New", "new"),
+        ("Brand New", "never"),
         ("Long Ago", "old"),
         ("Ago", "year"),
         ("Lately", "recent"),
     ]
     tones = {t["key"]: (t["size"], t["count"]) for t in tree["tones"]}
-    assert tones["never"] == (60 * GB, 2) and tones["new"] == (8 * GB, 1)
+    assert tones["never"] == (68 * GB, 3)
 
 
 def test_filters_and_one_persons_viewing(library, client):
@@ -114,9 +114,7 @@ def test_filters_and_one_persons_viewing(library, client):
     sam = _tree(client, library=films, who="u2")
     tones = {f["label"]: f["tone"] for f in sam["children"]}
     assert tones["Lately"] == "never" and tones["Long Ago"] == "old"
-    assert "Not watched by Sam, here 3 months or more" in [
-        t["label"] for t in sam["tones"]
-    ]
+    assert "Not watched by Sam" in [t["label"] for t in sam["tones"]]
 
 
 def test_a_hidden_accounts_film_isnt_never_watched(library, client):
@@ -168,6 +166,20 @@ def test_the_page_and_a_titles_card(library, client):
     assert "See its seasons" in card and "/shrink" in card and "Remove" in card
     film = client.get(f"/titles?view=map&only={library['lately'].id}").text
     assert "See its seasons" not in film and "by Alex" in film
+
+
+def test_shrink_works_from_a_films_card(library, client):
+    media = library["never"]
+    here = f"/titles?view=map&only={media.id}"
+    card = client.get(here).text
+    assert f'action="/titles/{media.id}/shrink/shrink"' in card and "Shrink…" in card
+    answer = client.post(f"/titles/{media.id}/shrink/shrink", data={"back": here})
+    assert answer.location == here  # not off to its own page
+    card = client.get(here).text
+    assert "Looking for a smaller copy" in card and "Shrink…" not in card
+    # A show's card leads to the page where its seasons are picked.
+    show = client.get(f"/titles?view=map&only={library['show'].id}").text
+    assert "Choose seasons to shrink" in show
 
 
 def test_remove_marks_it_leaving_soon_like_by_space(library, client):

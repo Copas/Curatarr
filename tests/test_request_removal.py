@@ -522,14 +522,19 @@ def test_library_by_space_has_ready_made_lists(app, client):
         _film()  # 100 bytes, watched 2 hours ago
         _old_unwatched_film("Ignored", days=120, size=300)
         _old_unwatched_film("Just In", days=2, size=700)
-        dropped = _old_unwatched_film("Dropped", days=200, size=200)
-        db.session.add(
-            UserMediaState(
-                media_identity_id=dropped.id,
-                jellyfin_user_id="viewer",
-                last_played_at=utcnow() - timedelta(days=100),
+        for name, size, ago in (
+            ("Dropped", 200, 100),
+            ("Long Dropped", 150, 250),
+            ("Ancient", 120, 500),
+        ):
+            film = _old_unwatched_film(name, days=600, size=size)
+            db.session.add(
+                UserMediaState(
+                    media_identity_id=film.id,
+                    jellyfin_user_id="viewer",
+                    last_played_at=utcnow() - timedelta(days=ago),
+                )
             )
-        )
         db.session.commit()
 
     page = client.get("/titles?view=space").text
@@ -540,7 +545,8 @@ def test_library_by_space_has_ready_made_lists(app, client):
             r'href="([^"]+)"[^>]*>([^<]+)<span class="chip-note">(\d+)', nav
         )
     }
-    names = ("Ignored", "Just In", "Dropped", "Not Very Good")
+    watched = ["Dropped", "Long Dropped", "Ancient"]
+    names = ("Ignored", "Just In", *watched, "Not Very Good")
 
     def shown(href):
         text = client.get(href).text
@@ -548,10 +554,11 @@ def test_library_by_space_has_ready_made_lists(app, client):
         return sorted(found, key=lambda n: text.index(f">{n}</a>"))
 
     expected = {
-        "Everything": ["Just In", "Ignored", "Dropped", "Not Very Good"],
+        "Everything": ["Just In", "Ignored", *watched, "Not Very Good"],
         "Never watched": ["Just In", "Ignored"],
-        "Never watched, here 3 months or more": ["Ignored"],
-        "Not watched in 3 months": ["Dropped"],
+        "Watched 3+ months ago": watched,
+        "Watched 6+ months ago": watched[1:],
+        "Watched 1+ years ago": watched[2:],
     }
     assert {k: shown(v[0]) for k, v in lists.items()} == expected
     assert {k: v[1] for k, v in lists.items()} == {

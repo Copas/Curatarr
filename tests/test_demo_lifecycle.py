@@ -48,14 +48,16 @@ def test_demo_quota_cleanup_runs_end_to_end(app):
     runner = app.test_cli_runner()
     with app.app_context():
         library = _enable_automatic_movie_cleanup()
-        assert _stored_movie_bytes(library) > 80_000_000_000
+        before = _stored_movie_bytes(library)
+        assert before > 80_000_000_000
     result = runner.invoke(args=["reconcile"])
     assert result.exit_code == 0, result.output
     with app.app_context():
         deleted = _deletes("SUCCEEDED")
         assert deleted > 0
         assert _deletes() == deleted
-        assert _stored_movie_bytes(library) <= 70_000_000_000
+        after = _stored_movie_bytes(library)
+        assert after <= 70_000_000_000
         completed = (
             db.session.query(PurgeCandidate)
             .filter_by(state="COMPLETED", reason_code="quota")
@@ -65,7 +67,7 @@ def test_demo_quota_cleanup_runs_end_to_end(app):
         # The pre-seeded TV notice is not due and other libraries keep review.
         assert db.session.query(PurgeCandidate).filter_by(state="LEAVING_SOON").count()
     status = app.test_client().get("/api/v1/status").get_json()
-    assert status["reclaimed_bytes"] == deleted * 2_000_000_000
+    assert status["reclaimed_bytes"] == before - after
     # A second cycle is below high water and must not delete anything else.
     assert runner.invoke(args=["reconcile"]).exit_code == 0
     with app.app_context():

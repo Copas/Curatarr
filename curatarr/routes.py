@@ -2158,8 +2158,11 @@ def title_shrink(media_id, action):
             shrink.dismiss(media)
     except ValueError as exc:
         flash(str(exc), "danger")
-    if request.form.get("back") == "review":
+    back = request.form.get("back")
+    if back == "review":
         return redirect(url_for("main.review"))
+    if back:  # the map, where the title's card is redrawn in place
+        return redirect(_safe_next(back))
     return redirect(url_for("main.title", media_id=media.id))
 
 
@@ -2825,7 +2828,9 @@ TITLE_SHOWS = {
     "watched": "Watched lately",
     "played": "Ever watched",
     "unwatched": "Never watched",
-    "stale": "Not watched in 3 months",
+    "stale": "Watched 3+ months ago",
+    "stale180": "Watched 6+ months ago",
+    "stale365": "Watched 1+ years ago",
     "favorites": "Favorites",
     "posters": "Custom posters",
 }
@@ -2847,6 +2852,12 @@ TITLE_AGES = {
 }
 TITLES_PAGE = 48
 RECENTLY_WATCHED = timedelta(days=90)
+# Watched once, but by nobody for this long.
+LAST_WATCHED = {
+    "stale": RECENTLY_WATCHED,
+    "stale180": timedelta(days=180),
+    "stale365": timedelta(days=365),
+}
 
 
 def _here_for(days):
@@ -2889,25 +2900,16 @@ def _space_lists(view, media_type, library_id, show, age):
         sizes = sizes.filter(MediaIdentity.media_type == media_type)
     if library_id:
         sizes = sizes.filter(MediaIdentity.library_id == library_id)
-    never = last.c.at.is_(None)
     lists = (
-        ("Everything", "", "", ()),
-        ("Never watched", "unwatched", "", (never,)),
-        (
-            "Never watched, here 3 months or more",
-            "unwatched",
-            "90",
-            (never, _here_for(90)),
-        ),
-        (
-            TITLE_SHOWS["stale"],
-            "stale",
-            "",
-            (last.c.at < utcnow() - RECENTLY_WATCHED,),
+        ("Everything", "", ()),
+        (TITLE_SHOWS["unwatched"], "unwatched", (last.c.at.is_(None),)),
+        *(
+            (TITLE_SHOWS[key], key, (last.c.at < utcnow() - ago,))
+            for key, ago in LAST_WATCHED.items()
         ),
     )
     found = []
-    for label, its_show, its_age, narrow in lists:
+    for label, its_show, narrow in lists:
         each = sizes.filter(*narrow).subquery()
         count, size = (
             db.session.query(func.count(), func.coalesce(func.sum(each.c.bytes), 0))
@@ -2919,12 +2921,11 @@ def _space_lists(view, media_type, library_id, show, age):
                 "label": label,
                 "count": count,
                 "size": size,
-                "active": show == its_show and age == its_age,
+                "active": show == its_show and not age,
                 "href": url_for(
                     "main.titles",
                     view=view,
                     show=its_show,
-                    age=its_age or None,
                     type=media_type or None,
                     library=library_id or None,
                     sort="disk",
@@ -3028,9 +3029,9 @@ def titles():
         rows_query = rows_query.filter(
             MediaIdentity.id.notin_(played.subquery().select())
         )
-    elif show == "stale":
+    elif show in LAST_WATCHED:
         lately = plays.filter(
-            UserMediaState.last_played_at >= utcnow() - RECENTLY_WATCHED
+            UserMediaState.last_played_at >= utcnow() - LAST_WATCHED[show]
         )
         rows_query = rows_query.filter(
             MediaIdentity.id.in_(played.subquery().select()),
@@ -3181,7 +3182,7 @@ def titles():
         shrinkable=view == "map"
         and is_admin
         and {
-            m.id: (shrink if m.media_type == "movie" else shrink_show).offered(m)
+            m.id: shrink.view(m) if m.media_type == "movie" else shrink_show.offered(m)
             for m in rows
         },
         leaving_count=len(leaving),
