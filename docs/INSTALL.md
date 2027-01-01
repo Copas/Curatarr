@@ -262,7 +262,7 @@ Out of the box Curatarr only answers on this PC. To use it from phones and other
 - **On the same PC:** use `host.docker.internal` instead of `localhost`, for example `http://host.docker.internal:8096` for Jellyfin, `:8989` for Sonarr and `:7878` for Radarr. Windows Firewall must allow those apps to accept connections from Docker Desktop.
 - **On another machine:** use its normal address, such as `http://media-server:8096`.
 - **Jellyfin's webhook:** from Jellyfin on the same PC, send to `http://127.0.0.1:8787/api/v1/webhook/jellyfin`. From another machine, publish the port to your network first by changing `"127.0.0.1:8787:8787"` to `"8787:8787"` in `compose.yaml` and running `docker compose up -d`.
-- **Free-space rules:** enter the disk path exactly as Sonarr or Radarr shows it, such as `D:\Media\Movies` or `\\nas\Media\Movies`. Curatarr matches drive letters and UNC paths regardless of slash style or case. Use Settings → Cleanup → *Preview what free-space cleanup would pick* to confirm the match.
+- **Free-space rules:** Curatarr finds the disk from Sonarr's and Radarr's folders, and Settings → Cleanup shows which it found. If it can't, enter the disk path as Sonarr or Radarr shows it, such as `D:\Media\Movies` or `\\nas\Media\Movies`; slash style and case don't matter.
 
 ### Chapter generation on Windows
 

@@ -92,6 +92,14 @@ class Apps:
         if self.down:
             raise IntegrationError("down")
 
+    def diskspace(self):
+        self._up()
+        return []
+
+    def root_folders(self):
+        self._up()
+        return []
+
     def directors(self, text):
         self._up()
         names = ["Pat Director", "Patricia Director"]

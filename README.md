@@ -144,7 +144,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | Feature | What it does | Default |
 |---|---|---|
 | [Leaving Soon](docs/FEATURES.md#cleanup-is-driven-by-free-space) | Titles about to go count down on their poster, home-screen card and backdrop in Jellyfin, and gather in a Leaving Soon collection. Playing any of it saves it. | **On** |
-| [Free-space cleanup](docs/FEATURES.md#cleanup-is-driven-by-free-space) | When a disk runs low, the titles nobody has touched for longest go first, only as many as needed. | Set a disk to watch |
+| [Free-space cleanup](docs/FEATURES.md#cleanup-is-driven-by-free-space) | When a disk runs low, the titles nobody has touched for longest go first, only as many as needed. | Off until you turn it on |
 | [Household settings](docs/FEATURES.md#what-the-households-choices-change) | Seerr requests stay until whoever asked has watched; favourites and rewatches go to the back of the line; what an import list added goes first. | **On** |
 | [What goes first](docs/FEATURES.md#what-goes-first) | Your own rules keep titles longer or let them go sooner, by director, list, genre or who added them. | Add a rule |
 | [Seasonal shelves](docs/FEATURES.md#what-the-households-choices-change) | Halloween films stay through October, Christmas ones through December; optionally they come back for their season. | **On** (return: Off) |

@@ -395,7 +395,6 @@ def save_space(form):
         roots = [r for k in wanted() for r in client(k).root_folders() or []]
         if not roots:
             raise ValueError("Choose where to keep things first.")
-        values["disk_path"] = roots[0]["path"]
     for media_type in ("series", "movie"):
         effective_policy(media_type, values, {})
     set_setting("global_policy", values)

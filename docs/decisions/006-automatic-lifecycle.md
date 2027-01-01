@@ -22,7 +22,7 @@ The owner's rule, which replaces inactivity as a cleanup trigger by default:
 - Below the low free-space threshold, Curatarr selects in ranking order only enough to bring free space back to that threshold. The default `low_pressure_review_mode` is `automatic`: titles get a Leaving Soon notice for `notice_days` (14 by default) and are removed when it expires unless rescued by playback. Each hourly re-run counts already-selected titles, so it does not select more, and each removal re-checks pressure and ranking, so the rest are dropped once space recovers.
 - Below the critical threshold, the default `critical_pressure_review_mode` is `automatic` with no notice: removal is attempted on the next worker cycle, with the same pre-delete validation.
 - Dry run remains the final gate: nothing is removed until it is turned off globally or for a library.
-- Free-space enforcement requires `free_space_enabled` and a `disk_path`, set globally or per library. Size limits, free-space settings, and dry run became available as global defaults on 2026-10-04 at the owner's request.
+- Free-space enforcement requires `free_space_enabled` and a `disk_path`, set globally or per library. Size limits, free-space settings, and dry run became available as global defaults on 2026-10-04 at the owner's request. Since 2027-01-01 the path is optional: without one, the disk is the one holding the Sonarr or Radarr folders the library's files are in, and a library whose disk can't be measured, or that spans several, is never picked from.
 
 ## Acquisition on every reconciliation (2026-10-04)
 

@@ -72,7 +72,7 @@ def test_global_defaults_cover_size_space_and_dry_run(app, client, tmp_path):
     limit = page.split('name="high_water_bytes"')[1].split(">")[0]
     path = page.split('name="disk_path"')[1].split(">")[0]
     assert 'placeholder="Not set"' in limit
-    assert 'placeholder="Not set (' in path
+    assert 'placeholder="Found automatically"' in path
     assert '<option value="">Same as review mode</option>' in page
     # Every library is in dry run by default: the full notice is on Overview,
     # Review and the retention rules, and every other page has the pill in its

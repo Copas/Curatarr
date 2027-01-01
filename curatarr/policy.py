@@ -29,6 +29,7 @@ DEFAULTS: dict[str, Any] = {
     "high_water_bytes": None,
     "low_water_bytes": None,
     "free_space_enabled": False,
+    # Only to measure another disk than the one the library's folders are on.
     "disk_path": None,
     "low_free_percent": 15,
     "critical_free_percent": 8,
@@ -131,8 +132,6 @@ def validate_policy(values: dict[str, Any], *, complete: bool = True) -> dict[st
         and critical_bytes >= low_bytes
     ):
         raise ValueError("Critical free-space threshold must be below low threshold")
-    if complete and combined["free_space_enabled"] and not combined["disk_path"]:
-        raise ValueError("Disk path is required when free-space enforcement is enabled")
     return clean
 
 

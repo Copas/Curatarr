@@ -2524,7 +2524,7 @@ POLICY_FIELDS = {
     "high_water_bytes": ("Size limit: start cleanup above", "size"),
     "low_water_bytes": ("Size limit: clean down to", "size"),
     "free_space_enabled": ("Free-space enforcement", ["true", "false"]),
-    "disk_path": ("Disk path, as Sonarr and Radarr see it", "text"),
+    "disk_path": ("Disk path (leave blank to find it)", "text"),
     "low_free_percent": (
         "Low free-space threshold % (clean up back to this)",
         "number",
@@ -2573,15 +2573,17 @@ RULE_SECTIONS = {
 
 
 def _policy_page(section, title, keys, library):
+    typed = None
     if request.method == "POST":
         try:
             save_policy_layer(library, request.form, keys)
         except (ValueError, TypeError) as exc:
             db.session.rollback()
-            flash(str(exc), "danger")
+            flash(f"Not saved. {exc}", "danger")
+            typed = request.form  # shown again, to be put right
         else:
             flash("Policy saved", "success")
-        return redirect(request.full_path.rstrip("?"))
+            return redirect(request.full_path.rstrip("?"))
     global_values = setting("global_policy", {})
     stored = global_values
     media_type = "series"
@@ -2612,7 +2614,23 @@ def _policy_page(section, title, keys, library):
         sources=sources,
         fallback=fallback,
         fallback_sources=fallback_sources,
+        typed=typed,
     )
+
+
+@bp.get("/rules/retention/disks")
+def rules_disks():
+    """Which disk each library is on: asked for once the page is shown, since
+    Sonarr and Radarr have to answer."""
+    from .lifecycle import disks_found
+
+    library = None
+    if scope := request.args.get("scope"):
+        library = db.session.get(Library, scope)
+        if not library:
+            abort(404)
+    disks, unknown = disks_found(library)
+    return render_template("_rules_disks.html", disks=disks, unknown=unknown)
 
 
 @bp.get("/cleanup-preview")

@@ -400,7 +400,7 @@ class DemoClient:
         self._check()
         return [
             {
-                "path": "/demo/media",
+                "path": "/demo",
                 "totalSpace": 100_000_000_000,
                 "freeSpace": 10_000_000_000,
             }

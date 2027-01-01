@@ -53,7 +53,7 @@ Integration keys and the webhook token are encrypted in the database with a key 
 
 ### Cleanup is driven by free space
 
-Titles nobody has played are not removed just for being unwatched. (A library can opt into that with *Clean up unwatched titles even when space is fine*.) Once free-space cleanup is on, with a disk to watch (Settings → Cleanup, or Guided setup), and free space falls below a library's **low** threshold, Curatarr picks titles in purge-strategy order (longest unwatched first by default), and only enough to get back to the threshold. The thresholds are percentages of the disk (15% low and 8% critical by default), or sizes such as 200 GB (Settings → Cleanup → *as a size*), which are used instead of the percentage where set: on a large array a whole percent is a coarse step.
+Titles nobody has played are not removed just for being unwatched. (A library can opt into that with *Clean up unwatched titles even when space is fine*.) Once free-space cleanup is on (Settings → Cleanup, or Guided setup) and free space falls below a library's **low** threshold, Curatarr picks titles in purge-strategy order (longest unwatched first by default), and only enough to get back to the threshold. The thresholds are percentages of the disk (15% low and 8% critical by default), or sizes such as 200 GB (Settings → Cleanup → *as a size*), which are used instead of the percentage where set: on a large array a whole percent is a coarse step.
 
 1. They show as **Leaving Soon** for the notice period (14 days by default), with a red tag in the top-left corner of their poster in Jellyfin that counts down the days left ("14 DAYS LEFT" … "LAST DAY"). The wide home-screen card gets a shaded red ribbon with the same words, and the backdrop behind the title's page a small tag on its right, below where apps put their header buttons. Curatarr also keeps a "Leaving Soon" collection in Jellyfin with exactly those titles (Settings → Household), with a poster of four of them under a red LEAVING SOON band. Home gives them a small card of their own (how many, how much space, and when the first goes, linking to To do) rather than listing them under Needs you, since nothing is needed: they go unless someone watches. Playing any of it, or Keep, puts the original pictures back within about 15 seconds (Jellyfin apps may show their cached copy a little longer). If the artwork is replaced meanwhile (a metadata refresh, or a poster someone uploads by hand), the banner is drawn again on the new poster within a minute or so, and that poster is the one restored if the title is kept: a custom poster isn't swapped back for the old one. A title's page says **how it got there**: which cleanup rule chose it and why (nobody has played it lately, the library is over its size limit, or free space is low, and whether the rule put it straight on Leaving Soon rather than asking in To do), or where it was marked by hand (its title page, with who, Library, Leave after watched, Delete in Jellyfin, Last call, or no English audio), with the date.
 
@@ -126,7 +126,7 @@ A show has **Shrink** on its page, under Actions: tick the seasons to do. Curata
 
 ### Disk forecast
 
-Home shows, for each disk with a path set in the retention rules, how much is free, how fast it's filling (what arrived over the last week) and roughly when it reaches the low free-space mark, with the titles cleanup would take first then. It's updated at each sync and takes the household's choices into account.
+Home shows, for each disk your libraries are on, how much is free, how fast it's filling (what arrived over the last week) and roughly when it reaches the low free-space mark, with the titles cleanup would take first then. It's updated at each sync and takes the household's choices into account.
 
 ### Recently watched and just added
 
@@ -215,7 +215,8 @@ Policy resolves **title override → library → global → built-in default**. 
 - **Review mode** can be set per library and per cleanup rule: inactivity, quota, and low/critical disk pressure each have their own mode, which inherits the library's when left blank. So one rule can run automatically while the others still require review. A title-level review mode overrides all rule modes.
 - Title overrides include Never Purge, thresholds, minimum footprint and review behaviour.
 - Quota rules require high-water bytes strictly above low-water bytes.
-- Disk-pressure rules need an explicit path **as Sonarr or Radarr sees it**. When that path can't be matched to a reported volume, Curatarr doesn't select media on disk pressure alone.
+- Curatarr finds the disk each library is on from the folders Sonarr and Radarr keep it in, and Settings → Cleanup shows what it found and how much is free. *Disk path* is only for measuring another one. When a library's disk can't be measured, or its files are spread over more than one, the page says so and Curatarr doesn't pick anything there for low space.
+- A save that's refused says what's wrong and keeps what you typed.
 
 ---
 

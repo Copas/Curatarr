@@ -264,7 +264,8 @@ def test_space_answers_become_cleanup_rules(client, sonarr, choice, dry_run, mod
     sonarr.roots = [{"path": "/data/tv"}]
     client.post("/start/space", data={"space": choice})
     policy = setting("global_policy")
-    assert policy["disk_path"] == "/data/tv" and policy["dry_run"] is dry_run
+    assert policy["free_space_enabled"] is True and policy["dry_run"] is dry_run
+    assert "disk_path" not in policy  # found from each library's own folders
     assert policy["low_pressure_review_mode"] == mode
     assert policy["critical_pressure_review_mode"] == mode
 

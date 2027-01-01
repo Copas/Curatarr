@@ -16,7 +16,7 @@ from curatarr.models import (
 from curatarr.policy import effective_policy, validate_policy
 
 
-def test_disk_pressure_requires_explicit_matching_path(app, monkeypatch):
+def test_a_typed_path_must_match_a_disk(app, monkeypatch):
     class FakeArr:
         def diskspace(self):
             return [
@@ -46,12 +46,6 @@ def test_disk_pressure_requires_explicit_matching_path(app, monkeypatch):
         assert _disk_pressure(media, policy) == (200, "critical")
         policy["disk_path"] = "/unmatched"
         assert _disk_pressure(media, policy) is None
-        try:
-            validate_policy({"free_space_enabled": True})
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("Free-space policy without path must fail")
 
 
 class PressureServices:

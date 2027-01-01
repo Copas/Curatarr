@@ -152,25 +152,97 @@ def _arr_disk_path(path):
 
 
 def _disk_measure(media, policy):
-    """(total, free, disk key) for a library's configured path, or None."""
-    import os
-
+    """(total, free, disk key) for the disk a library is on, or None."""
     if not policy["free_space_enabled"]:
         return None
+    return _find_disk(media, policy)[0]
+
+
+def _find_disk(media, policy):
+    """((total, free, disk key), None), or (None, why not) in plain words.
+
+    The disk is the one at the policy's disk path where one is set, else the
+    one holding the folders Sonarr or Radarr keep this library in. Titles are
+    deleted on the strength of this, so anything uncertain is no answer.
+    """
     kind = "sonarr" if media.media_type == "series" else "radarr"
+    name = kind.title()
+    silent = f"{name} didn't say what its disks are."
     try:
-        disks = client(kind).diskspace()
+        arr = client(kind)
+        disks = arr.diskspace()
+        if not isinstance(disks, list) or any(
+            not isinstance(disk, dict) for disk in disks
+        ):
+            return None, silent
+        if policy["disk_path"]:
+            measured = _measure_path(policy["disk_path"], disks)
+            return measured, None if measured else (
+                f"Neither {name} nor Curatarr can measure {policy['disk_path']}."
+            )
+        roots = arr.root_folders()
     except IntegrationError:
-        return None
-    if not isinstance(disks, list) or any(not isinstance(disk, dict) for disk in disks):
-        return None
-    configured = _arr_disk_path(policy["disk_path"])
+        return None, silent
+    if not isinstance(roots, list) or any(not isinstance(r, dict) for r in roots):
+        return None, silent
+    # A folder Sonarr or Radarr can't reach now (a share that isn't connected)
+    # would be measured as whatever disk its empty mount point is on.
+    roots = {
+        r["path"]: r.get("accessible") is not False
+        for r in roots
+        if isinstance(r.get("path"), str) and r["path"]
+    }
+    if not roots:
+        return None, f"{name} has no folder set up yet."
+    used = _folders_used(media.library_id, roots)
+    if used is None:
+        return None, f"Its files aren't in any of {name}'s folders."
+    found = {path: _measure_path(path, disks) if roots[path] else None for path in used}
+    for path, measured in found.items():
+        if measured is None:
+            return None, f"Neither {name} nor Curatarr can measure {path}."
+    if len({measured[2] for measured in found.values()}) > 1:
+        return None, "Its files are on more than one disk."
+    return next(iter(found.values())), None
+
+
+def _folders_used(library_id, roots):
+    """Which of these folders a library's files are in: every one of them
+    while no file's place is known, None when its files are in none."""
+    # One file a title is enough: a title's files share its folder.
+    paths = [
+        _arr_disk_path(path)
+        for (path,) in db.session.query(func.min(MediaPart.file_path))
+        .join(MediaIdentity, MediaPart.media_identity_id == MediaIdentity.id)
+        .filter(
+            MediaIdentity.library_id == library_id,
+            MediaIdentity.missing_since.is_(None),
+            MediaPart.has_file.is_(True),
+            MediaPart.file_path.isnot(None),
+        )
+        .group_by(MediaIdentity.id)
+    ]
+    if not paths:
+        return list(roots)
+    used = [
+        root
+        for root in roots
+        if any(p.startswith(_arr_disk_path(root).rstrip("/") + "/") for p in paths)
+    ]
+    return used or None
+
+
+def _measure_path(path, disks):
+    """(total, free, disk key) of the disk a folder is on, or None."""
+    import os
+
+    configured = _arr_disk_path(path)
     matching = []
     for disk in disks:
-        path = disk.get("path")
-        if not isinstance(path, str) or not path:
+        reported = disk.get("path")
+        if not isinstance(reported, str) or not reported:
             continue
-        root = _arr_disk_path(path)
+        root = _arr_disk_path(reported)
         # "/" contains every path, so it only counts when it is the configured
         # path itself. Sonarr/Radarr omit network mounts (e.g. a CIFS NAS) from
         # disk space, and falling back to "/" measured the wrong disk.
@@ -200,6 +272,33 @@ def _disk_measure(media, policy):
     ):
         return None
     return total, free, key
+
+
+def disks_found(library=None):
+    """The disk free space is measured on for each library (or just one), for
+    the Cleanup settings: ([{libraries, total, free}], [(library, why not)])."""
+    disks, unknown = {}, []
+    libraries = (
+        db.session.query(Library)
+        .filter(Library.media_type.in_(["tv", "movies"]))
+        .order_by(Library.name)
+    )
+    for row in [library] if library is not None else libraries:
+        media = (
+            db.session.query(MediaIdentity)
+            .filter_by(library_id=row.id, missing_since=None)
+            .first()
+        )
+        if media is None:
+            continue
+        measured, why = _find_disk(media, resolved_policy(media)[0])
+        if measured is None:
+            unknown.append((row.name, why))
+            continue
+        total, free, key = measured
+        disk = disks.setdefault(key, {"libraries": [], "total": total, "free": free})
+        disk["libraries"].append(row.name)
+    return list(disks.values()), unknown
 
 
 def _disk_pressure(media, policy):
@@ -245,9 +344,6 @@ def _pressure_groups(now, queue, *, free_percent=None, disk_path=None):
                 "free_space_enabled": True,
                 "disk_path": disk_path or policy["disk_path"],
             }
-            if not policy["disk_path"]:
-                unmeasured.append(library.name)
-                continue
         measured = _disk_measure(rows[0], policy)
         if measured is None:
             if preview:
@@ -413,9 +509,7 @@ def first_to_go(limit=15):
         if not library.managed or not rows:
             continue
         policy, _ = resolved_policy(rows[0])
-        measured = policy["disk_path"] and _disk_measure(
-            rows[0], policy | {"free_space_enabled": True}
-        )
+        measured = _disk_measure(rows[0], policy | {"free_space_enabled": True})
         group = groups.setdefault(
             str(measured[2]) if measured else library.id,
             {"libraries": [], "policies": [], "items": [], "needed": float("inf")},
@@ -2171,8 +2265,6 @@ def update_forecast():
         if not rows:
             continue
         policy, _ = resolved_policy(rows[0])
-        if not policy["disk_path"]:
-            continue
         # Measured even where free-space cleanup is off: it's only a forecast.
         measured = _disk_measure(rows[0], policy | {"free_space_enabled": True})
         if measured is None:

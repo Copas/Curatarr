@@ -1,0 +1,4 @@
+{# The disks free space is measured on (lifecycle.disks_found). Fetched by late-part.js. #}
+<div data-late>{% for disk in disks %}<div>{{ disk.libraries|join(', ') }}: <strong>{{ disk.free|size }}</strong> free of {{ disk.total|size }}</div>{% endfor %}
+{% for name, why in unknown %}<div class="text-warning">{{ name }}: no disk found, so free space won't start a cleanup here. {{ why }}</div>{% endfor %}
+{% if not disks and not unknown %}<div>Found once there are titles here.</div>{% endif %}</div>
