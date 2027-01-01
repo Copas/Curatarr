@@ -1,21 +1,27 @@
 {% extends 'base.html' %}
 {% block title %}Watched · History · Curatarr{% endblock %}
+{% macro pick(name, label, options) %}<div class="col-sm-6 col-md-4"><label class="form-label w-100">{{ label }}<select class="form-select" name="{{ name }}">{% for value, text in options %}<option value="{{ value }}"{% if value == chosen[name] %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label></div>{% endmacro %}
+{% macro count(n, one) %}{{ n }} {{ one }}{{ '' if n == 1 else 's' }}{% endmacro %}
 {% block content %}
-{% set narrowed = chosen.q or chosen.person or chosen.type or chosen.gone %}
-<h1>History</h1><p class="text-secondary">What everyone has watched, kept even after a title is deleted or Jellyfin forgets it.</p>
+{% set narrowed = chosen.q or chosen.person or chosen.type or chosen.show or chosen.where %}
+{% set liked = chosen.show == 'favorites' %}
+<h1>History</h1><p class="text-secondary">What everyone has watched and made a favorite, kept even after a title is deleted or Jellyfin forgets it.</p>
 {% include '_history_nav.html' %}
-<form method="get" class="row g-2 mb-3 align-items-end">
-  <div class="col-md-4"><label class="form-label w-100">Title<input class="form-control" type="search" name="q" value="{{ chosen.q }}"></label></div>
-  <div class="col-md-3"><label class="form-label w-100">Who<select class="form-select" name="person"><option value="">Everyone</option>{% for id, name in people %}<option value="{{ id }}"{% if id == chosen.person %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></div>
-  <div class="col-md-2"><label class="form-label w-100">Type<select class="form-select" name="type"><option value="">Both</option><option value="movie"{% if chosen.type == 'movie' %} selected{% endif %}>Films</option><option value="series"{% if chosen.type == 'series' %} selected{% endif %}>Shows</option></select></label></div>
-  <div class="col-md-3"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="gone" value="1" id="gone-only"{% if chosen.gone %} checked{% endif %}><label class="form-check-label" for="gone-only">Only what's no longer here</label></div><button class="btn btn-outline-secondary w-100 mb-2">Filter</button></div>
+<form method="get" class="row g-3 mb-3 align-items-end">
+  {{ pick('person', 'Who', [('', 'Everyone')] + people) }}
+  {{ pick('show', 'Show', [('', 'Everything watched'), ('finished', 'Watched to the end'), ('favorites', 'Favorites')]) }}
+  {{ pick('type', 'Type', [('', 'Films and shows'), ('movie', 'Films'), ('series', 'Shows')]) }}
+  {{ pick('where', 'In your library', [('', 'Here or not'), ('here', 'Still here'), ('gone', 'No longer here')]) }}
+  <div class="col-sm-6 col-md-4"><label class="form-label w-100">Title<input class="form-control" type="search" name="q" value="{{ chosen.q }}"></label></div>
+  <div class="col-sm-6 col-md-4"><button class="btn btn-outline-secondary w-100">Filter</button></div>
 </form>
-<p class="d-flex flex-wrap justify-content-between gap-2"><span class="text-secondary">{{ total }} title{{ '' if total == 1 else 's' }}</span>{% if total or narrowed %}<a href="{{ url_for('main.watched', as='csv') }}" download>Download everything as a spreadsheet (CSV)</a>{% endif %}</p>
-{% if rows %}<div class="table-responsive"><table class="table table-stack"><thead><tr><th>Title</th><th>Who</th><th>Last watched</th><th>In your library</th></tr></thead><tbody>
+<p class="mb-1" data-totals><strong>{{ dict(people).get(chosen.person, 'Everyone') }}</strong>: {{ count(totals.films, 'film') }} and {{ count(totals.episodes, 'episode') }} watched to the end, {{ count(totals.favorites, 'favorite') }}</p>
+<p class="d-flex flex-wrap justify-content-between gap-2"><span class="text-secondary">{{ count(total, 'title') }} listed</span>{% if total or narrowed %}<a href="{{ url_for('main.watched', as='csv', show='favorites' if liked else none) }}" download>Download {{ 'all favorites' if liked else 'everything watched' }} as a spreadsheet (CSV)</a>{% endif %}</p>
+{% if rows %}<div class="table-responsive"><table class="table table-stack"><thead><tr><th>Title</th><th>Who</th>{% if liked %}<th>Favorite since</th>{% endif %}<th>Last watched</th><th>In your library</th></tr></thead><tbody>
 {% for row in rows %}<tr><td data-label="Title"><a href="{{ url_for('main.title', media_id=row.media_id) }}">{{ row.title }}</a>{% if row.year %} <span class="text-secondary">{{ row.year }}</span>{% endif %}</td>
-<td data-label="Who">{% for p in row.people %}<div><strong>{{ p.name }}</strong> {% if row.kind == 'series' %}{% if p.episodes %}{{ p.episodes }} episode{{ '' if p.episodes == 1 else 's' }}{% else %}started an episode{% endif %}{% elif not p.finished %}started it{% elif p.times > 1 %}{{ p.times }} times{% else %}watched it{% endif %}</div>{% endfor %}</td>
-<td data-label="Last watched" class="text-nowrap">{{ row.last|when('date') if row.last else 'Not known' }}</td><td data-label="In your library">{{ 'Yes' if row.here else 'No longer' }}</td></tr>{% endfor %}
+<td data-label="Who">{% for p in row.people %}<div><strong>{{ p.name }}</strong> {% if not p.watched %}hasn't watched it{% elif row.kind == 'series' %}{% if p.episodes %}{{ count(p.episodes, 'episode') }}{% else %}started an episode{% endif %}{% elif not p.finished %}started it{% elif p.times > 1 %}{{ p.times }} times{% else %}watched it{% endif %}{% if p.favorite %} <span class="text-nowrap">· Favorite</span>{% endif %}{% if p.favorite_episodes %} <span class="text-nowrap">· {{ count(p.favorite_episodes, 'favorite episode') }}</span>{% endif %}</div>{% endfor %}</td>
+{% if liked %}<td data-label="Favorite since" class="text-nowrap">{{ row.since|when('date') if row.since else 'Not known' }}</td>{% endif %}<td data-label="Last watched" class="text-nowrap">{{ row.last|when('date') if row.last else ('—' if liked else 'Not known') }}</td><td data-label="In your library">{{ 'Yes' if row.here else 'No longer' }}</td></tr>{% endfor %}
 </tbody></table></div>
-{% if page > 1 or more %}<nav class="d-flex gap-2" aria-label="Pages">{% set keep = {'q': chosen.q or none, 'person': chosen.person or none, 'type': chosen.type or none, 'gone': chosen.gone or none} %}{% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.watched', page=page - 1, **keep) }}">Newer</a>{% endif %}{% if more %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.watched', page=page + 1, **keep) }}">Older</a>{% endif %}</nav>{% endif %}
+{% if page > 1 or more %}<nav class="d-flex gap-2" aria-label="Pages">{% set keep = {'q': chosen.q or none, 'person': chosen.person or none, 'type': chosen.type or none, 'show': chosen.show or none, 'where': chosen.where or none} %}{% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.watched', page=page - 1, **keep) }}">Newer</a>{% endif %}{% if more %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.watched', page=page + 1, **keep) }}">Older</a>{% endif %}</nav>{% endif %}
 {% else %}<div class="empty-state"><p class="mb-0">{{ 'Nothing matches.' if narrowed else 'Nothing yet. What people have watched is copied in at the next sync.' }}</p></div>{% endif %}
 {% endblock %}

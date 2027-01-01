@@ -2435,24 +2435,29 @@ def watched():
     """What everyone has watched, deleted titles included (watch_history.py)."""
     from . import watch_history
 
+    show = request.args.get("show", "")
     if request.args.get("as") == "csv":
+        liked = show == "favorites"
+        name = "favorites" if liked else "watched"
         return Response(
-            watch_history.as_csv(),
+            watch_history.favorites_csv() if liked else watch_history.as_csv(),
             mimetype="text/csv",
-            headers={"Content-Disposition": "attachment; filename=watched.csv"},
+            headers={"Content-Disposition": f"attachment; filename={name}.csv"},
         )
     people = sorted(account_names().items(), key=lambda a: a[1].lower())
     chosen = {
         "q": request.args.get("q", "").strip()[:200],
         "person": request.args.get("person", ""),
         "type": request.args.get("type", ""),
-        "gone": "1" if request.args.get("gone") else "",
+        "show": show,
+        "where": request.args.get("where", ""),
     }
     rows = watch_history.titles(
         person=chosen["person"],
         kind=chosen["type"],
         text=chosen["q"],
-        gone=bool(chosen["gone"]),
+        show=chosen["show"],
+        where=chosen["where"],
     )
     page = max(request.args.get("page", 1, type=int), 1)
     return render_template(
@@ -2463,6 +2468,7 @@ def watched():
         more=len(rows) > page * WATCHED_PAGE,
         chosen=chosen,
         people=people,
+        totals=watch_history.totals(chosen["person"]),
     )
 
 

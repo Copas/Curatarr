@@ -5,6 +5,7 @@ import pytest
 from curatarr import db, watch_history
 from curatarr.models import (
     EpisodeUserState,
+    FavoriteRecord,
     Library,
     MediaIdentity,
     MediaPart,
@@ -34,8 +35,8 @@ class Jellyfin:
         rows = [] if start else self.items
         return {"Items": rows, "TotalRecordCount": len(self.items)}
 
-    def film(self, *, count=1, played=True, item_id="film"):
-        data = {"Played": played, "PlayCount": count}
+    def film(self, *, count=1, played=True, item_id="film", favorite=False):
+        data = {"Played": played, "PlayCount": count, "IsFavorite": favorite}
         if count:
             data["LastPlayedDate"] = DAY
         self.items = [{"Id": item_id, "Type": "Movie", "UserData": data}]
@@ -86,7 +87,7 @@ def test_nothing_in_jellyfin_takes_it_away(jellyfin, client):
     media.missing_since = utcnow()
     db.session.commit()
     reconcile_user_state()
-    page = client.get("/history/watched?gone=1").text
+    page = client.get("/history/watched?where=gone").text
     assert "A Film" in page and "2 times" in page and "No longer" in page
     # Back as a new title, its count starting again: this carries on.
     film("A Film", "new", 9)
@@ -166,12 +167,97 @@ def test_the_spreadsheet(jellyfin, client):
     assert line.startswith("Sam,film,'=A Film,2001,,,yes,1,2026-11-03 20:00:00")
 
 
+def favorite():
+    db.session.expire_all()
+    return db.session.query(FavoriteRecord).one()
+
+
+def sync():
+    reconcile_user_state()
+    process_pending_events()
+
+
+def test_a_favorite_outlives_the_title(jellyfin, client):
+    media = film()
+    jellyfin.film(count=0, played=False, favorite=True)
+    sync()
+    assert favorite().ended_at is None
+    jellyfin.items = []  # deleted
+    media.missing_since = utcnow()
+    db.session.commit()
+    sync()
+    page = client.get("/history/watched?show=favorites&person=sam&where=gone").text
+    assert "A Film" in page and "hasn't watched it" in page.replace("&#39;", "'")
+    assert "1 favorite" in page
+    assert "A Film" not in client.get("/history/watched").text  # not watched
+    # Back, without the history Jellyfin had for it.
+    media.missing_since = None
+    db.session.commit()
+    jellyfin.film(count=0, played=False)
+    sync()
+    assert favorite().ended_at is None
+
+
+def test_taking_a_favorite_back_ends_it(jellyfin, client):
+    film()
+    jellyfin.film(favorite=True)
+    sync()
+    jellyfin.film()
+    sync()
+    assert favorite().ended_at is not None
+    assert "A Film" not in client.get("/history/watched?show=favorites").text
+    answer = client.get("/history/watched?as=csv&show=favorites")
+    assert "favorites.csv" in answer.headers["Content-Disposition"]
+    assert answer.text.splitlines()[1].startswith("Sam,film,A Film,2001")
+    jellyfin.film(favorite=True)
+    sync()
+    assert favorite().ended_at is None
+
+
+def test_an_episode_deleted_stays_a_favorite(jellyfin):
+    show = film("A Show", "show", None, tvdb_id=5)
+    show.media_type = "series"
+    part = MediaPart(
+        media_identity_id=show.id, kind="episode", season_number=1, episode_number=2
+    )
+    db.session.add(part)
+    db.session.commit()
+    episode = {
+        "Id": "e",
+        "Type": "Episode",
+        "SeriesId": "show",
+        "ParentIndexNumber": 1,
+        "IndexNumber": 2,
+        "UserData": {"IsFavorite": True},
+    }
+    jellyfin.items = [episode]
+    sync()
+    jellyfin.items = []  # the episode was deleted
+    sync()
+    assert favorite().ended_at is None and favorite().episode_number == 2
+    (row,) = watch_history.titles(show="favorites")
+    assert row["people"][0]["favorite_episodes"] == 1
+
+
+def test_only_what_was_watched_to_the_end(jellyfin, client):
+    film()
+    jellyfin.film(played=False)  # started
+    sync()
+    assert "started it" in client.get("/history/watched").text
+    assert "Nothing matches" in client.get("/history/watched?show=finished").text
+    jellyfin.film()
+    sync()
+    page = client.get("/history/watched?show=finished&person=sam").text
+    assert "1 film and 0 episodes watched to the end" in page
+
+
 def test_ignoring_an_account_forgets_it(jellyfin, client):
     film()
-    jellyfin.film()
-    reconcile_user_state()
+    jellyfin.film(favorite=True)
+    sync()
     set_setting("jellyfin_hidden_user_ids", ["sam"])
     save_hidden_accounts("leave_out")
     assert "A Film" not in client.get("/history/watched").text
     save_hidden_accounts("ignore")
     assert db.session.query(WatchRecord).count() == 0
+    assert db.session.query(FavoriteRecord).count() == 0

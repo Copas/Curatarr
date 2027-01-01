@@ -882,11 +882,15 @@ def process_event(event):
         )
     if data.get("favorite") is not None:
         favourite = bool(data["favorite"])
+        changed = favourite != bool(state.favorite)
         if favourite and not state.favorite and not data.get("first_look"):
             state.favorite_since = when  # a new favourite, not one found on day one
         if not favourite:
             state.favorite_since = None
         state.favorite = favourite
+        if changed:
+            db.session.flush()
+            watch_history.favorites(media)
     part = _part_for_event(media, data)
     if part and data.get("played") and data["event_type"] == "item_played":
         episode_state = (
@@ -993,12 +997,12 @@ def counted_users(users) -> list[dict]:
 def save_hidden_accounts(mode) -> None:
     """Apply the choice; ignoring forgets what was read for those accounts
     (it's read again from Jellyfin if they're counted later)."""
-    from .models import EpisodeUserState, WatchRecord
+    from .models import EpisodeUserState, FavoriteRecord, WatchRecord
 
     set_setting(HIDDEN_ACCOUNTS_KEY, mode if mode in HIDDEN_ACCOUNTS else "show")
     ignored = ignored_user_ids()
     if ignored:
-        for model in (UserMediaState, EpisodeUserState, WatchRecord):
+        for model in (UserMediaState, EpisodeUserState, WatchRecord, FavoriteRecord):
             db.session.query(model).filter(model.jellyfin_user_id.in_(ignored)).delete(
                 synchronize_session=False
             )
@@ -1349,7 +1353,7 @@ def reconcile_user_state():
     watch_history.start()
     jellyfin = client("jellyfin")
     generated = 0
-    watched = []  # for watch_history.sync
+    watched, episodes = [], set()  # for watch_history
     plays = {}  # (media id, user id): play_count, see UserMediaState
     # The first look finds every favourite there is: none of them is "new".
     first_look = setting("last_reconcile_at") is None
@@ -1424,6 +1428,14 @@ def reconcile_user_state():
                             }
                         )
                         generated += 1
+                    if kind == "Episode":
+                        episodes.add(
+                            (
+                                media_id,
+                                item.get("ParentIndexNumber"),
+                                item.get("IndexNumber"),
+                            )
+                        )
                     if kind == "Episode" and favorite:
                         liked_episodes.setdefault(key, []).append(item)
                     last = _as_datetime(user_data.get("LastPlayedDate"))
@@ -1470,6 +1482,8 @@ def reconcile_user_state():
     _save_play_counts(plays)
     watch_history.sync(watched)
     _save_episode_favourites(liked_episodes, {str(u["Id"]) for u in users}, first_look)
+    watch_history.favorites(episodes=episodes)
+    db.session.commit()
     return generated
 
 

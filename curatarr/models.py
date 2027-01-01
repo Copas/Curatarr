@@ -473,6 +473,30 @@ class WatchRecord(db.Model, Timed):
     __table_args__ = (db.UniqueConstraint("jellyfin_user_id", "item_key"),)
 
 
+class FavoriteRecord(db.Model, Timed):
+    """A film, show or episode someone made a favorite, kept like WatchRecord."""
+
+    __tablename__ = "favorite_history"
+    id = db.Column(db.String(36), primary_key=True, default=uuid)
+    jellyfin_user_id = db.Column(db.String(100), nullable=False)
+    title_key = db.Column(db.String(150), nullable=False, index=True)
+    item_key = db.Column(db.String(170), nullable=False)
+    media_identity_id = db.Column(db.String(36), index=True)
+    media_type = db.Column(db.String(20), nullable=False)
+    title = db.Column(db.String(512), nullable=False)
+    year = db.Column(db.Integer)
+    tmdb_id = db.Column(db.Integer)
+    tvdb_id = db.Column(db.Integer)
+    imdb_id = db.Column(db.String(100))
+    season_number = db.Column(db.Integer)  # an episode's; empty for a title
+    episode_number = db.Column(db.Integer)
+    since = db.Column(db.DateTime(timezone=True))  # empty: before Curatarr looked
+    ended_at = db.Column(db.DateTime(timezone=True))  # they took it back
+    # The title left: no longer being a favorite in Jellyfin means nothing.
+    title_gone = db.Column(db.Boolean, default=False, nullable=False)
+    __table_args__ = (db.UniqueConstraint("jellyfin_user_id", "item_key"),)
+
+
 class ChapterState(db.Model, Timed):
     """Chapter enrichment for one media file (see enrichment.py).
 

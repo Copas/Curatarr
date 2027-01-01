@@ -258,6 +258,8 @@
 
   /* Form fields. */
   .form-label { margin-bottom: .5rem; }
+  /* In a row lined up along its foot, the space under a field would lift it above the button beside it. */
+  .align-items-end .form-label:has(> .form-control, > .form-select) { margin-bottom: 0; }
   label:has(> .form-select) { min-width: 0; max-width: 100%; }
   .form-text { margin-top: .25rem; font-size: .875em; color: var(--app-muted); }
   .form-control, .form-select, .input-group-text {

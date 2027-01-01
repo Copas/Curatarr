@@ -150,7 +150,9 @@ Each title's page opens with **About**, what it is from Jellyfin (its plot, genr
 
 ### What's been watched, kept for good
 
-**History → Watched** lists every film and show anyone has watched, by whom, how often and when, including what's been deleted since. Filter by title, person or type, or show only what's no longer here, and download everything as a spreadsheet (CSV), an episode to a line.
+**History → Watched** lists every film and show anyone has watched, by whom, how often and when, including what's been deleted since. Pick a person to see theirs, with how many films and episodes they've watched to the end and how many favorites they have. **Show** narrows it to what was watched to the end, or to favorites, watched or not. Filter by title or type too, or show only what's no longer here, and download everything as a spreadsheet (CSV), an episode to a line.
+
+Favorites (Jellyfin's heart) are kept the same way: a title leaving doesn't end one, only the person taking it back does. Ones taken back leave the page but stay in the spreadsheet, with the date.
 
 It's Curatarr's own record, because Jellyfin removes a title's watch history once the title has been gone about 90 days. Nothing done in Jellyfin takes anything out of it: deleting a title, marking it unwatched, or its history being cleared. A title that comes back carries on where it was. What was marked watched by hand counts too. Watching from before Curatarr was set up is there as far as Jellyfin still knew it. Accounts left out of Curatarr's pages aren't listed, and choosing to ignore hidden accounts removes their record.
 

@@ -30,7 +30,7 @@
 </section>
 <section class="card p-3 mb-4"><h2 class="h5">Settings</h2>
 <form method="post" action="{{ url_for('main.artwork_settings_save') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <div class="row g-3 mb-3">
+  <div class="row g-3 mb-3 align-items-end">
     <div class="col-sm-6 col-lg-3"><label class="form-label" for="s-conc">At once, all workers</label><input class="form-control" type="number" min="1" max="16" name="concurrency" id="s-conc" value="{{ settings.concurrency }}"></div>
     <div class="col-sm-6 col-lg-3"><label class="form-label" for="s-att">Tries per picture</label><input class="form-control" type="number" min="1" max="10" name="max_attempts" id="s-att" value="{{ settings.max_attempts }}"></div>
     <div class="col-sm-6 col-lg-3"><label class="form-label" for="s-ret">Keep turned-down pictures (days)</label><input class="form-control" type="number" min="1" max="365" name="retention_days" id="s-ret" value="{{ settings.retention_days }}"></div>
