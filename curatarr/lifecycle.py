@@ -28,6 +28,7 @@ from .observability import log_operation
 from .policy import (
     CandidateInput,
     _aware,
+    can_make_room,
     eligible,
     free_target_label,
     free_targets,
@@ -101,6 +102,10 @@ def _candidate_input(media, active_queue=False):
         list_grace_days=signals["list_grace_days"],
         in_playlist=bool(signals["playlists"]),
         keep_days=keep_rules.days(media.id),
+        marked=existing is not None
+        and existing.reason_code in {"quota", "disk_pressure"},
+        finished=signals["finished"],
+        year=media.year,
     )
 
 
@@ -382,20 +387,23 @@ def _pressure_groups(now, queue, *, free_percent=None, disk_path=None):
                 media, active_ids is not None and arr_id in active_ids
             )
             media_policy, _ = resolved_policy(media)
-            if eligible(item, media_policy, now, healthy=active_ids is not None):
+            if can_make_room(item, media_policy, now, healthy=active_ids is not None):
                 group["items"].append(item)
     return groups, unmeasured
 
 
 def _select_from_group(group, now):
     """Titles picked from one disk's pool, in order, until its shortfall is met."""
-    if len(group["policies"]) == 1:
-        policy = group["policies"][0]
-        strategy, meaningful = policy["purge_strategy"], policy["meaningful_threshold"]
-    else:
-        # Mixed TV and movie libraries: longest since last activity first,
-        # favorites last, which every per-type strategy agrees with.
-        strategy, meaningful = "oldest_watched_nonfavorite_first", 2
+    orders = {
+        (p["purge_strategy"], p["meaningful_threshold"]) for p in group["policies"]
+    }
+    strategies = {strategy for strategy, _ in orders}
+    # Libraries on one disk share one order: the one chosen for them all. Where
+    # they differ (as films and shows do until one is chosen), the films'.
+    strategy = (
+        strategies.pop() if len(strategies) == 1 else "oldest_watched_nonfavorite_first"
+    )
+    meaningful = orders.pop()[1] if len(orders) == 1 else 2
     picks, reclaimed = [], 0
     for item in rank(group["items"], strategy, now, meaningful):
         if reclaimed >= group["needed"]:
@@ -524,7 +532,7 @@ def first_to_go(limit=15):
                 media, active_ids is not None and arr_id in active_ids
             )
             media_policy, _ = resolved_policy(media)
-            if eligible(item, media_policy, now, healthy=active_ids is not None):
+            if can_make_room(item, media_policy, now, healthy=active_ids is not None):
                 group["items"].append(item)
     result = []
     for group in groups.values():
@@ -624,7 +632,7 @@ def _selected_capacity_ids(media, policy, candidate, active_ids, now):
         arr_id = other.sonarr_id if other.media_type == "series" else other.radarr_id
         item = _candidate_input(other, arr_id in active_ids)
         other_policy, _ = resolved_policy(other)
-        if eligible(item, other_policy, now):
+        if can_make_room(item, other_policy, now):
             inputs.append(item)
     ranked = rank(inputs, policy["purge_strategy"], now, policy["meaningful_threshold"])
     if candidate.reason_code == "quota":
@@ -798,7 +806,11 @@ def _evaluate_retention_locked():
         library_policy = candidates[0][2]
         selected_quota = set()
         ranked_items = rank(
-            [row[1] for row in candidates],
+            [
+                item
+                for _m, item, policy in candidates
+                if can_make_room(item, policy, now)
+            ],
             library_policy["purge_strategy"],
             now,
             library_policy["meaningful_threshold"],
@@ -2293,7 +2305,7 @@ def update_forecast():
                 media, active_ids is not None and arr_id in active_ids
             )
             media_policy, _ = resolved_policy(media)
-            if eligible(item, media_policy, now, healthy=active_ids is not None):
+            if can_make_room(item, media_policy, now, healthy=active_ids is not None):
                 disk["items"].append(item)
     result = []
     for disk in disks.values():

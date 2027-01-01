@@ -11,7 +11,6 @@ from curatarr.models import (
     MediaPart,
     PurgeCandidate,
     TitleOverride,
-    UserMediaState,
     utcnow,
 )
 from curatarr.policy import validate_policy
@@ -26,7 +25,7 @@ def _inactivity_cleanup_enabled(app):
         set_setting("global_policy", {"inactivity_cleanup": True})
 
 
-def _movie_library(policy, *, played_days_ago=None):
+def _movie_library(policy, *, added_days_ago=200):
     library = Library(
         jellyfin_library_id="rule-modes", name="Rule Movies", media_type="movies"
     )
@@ -40,7 +39,7 @@ def _movie_library(policy, *, played_days_ago=None):
         jellyfin_id="rule-movie",
         radarr_id=1,
         tmdb_id=20001,
-        added_at=utcnow() - timedelta(days=200),
+        added_at=utcnow() - timedelta(days=added_days_ago),
     )
     db.session.add(media)
     db.session.flush()
@@ -52,14 +51,6 @@ def _movie_library(policy, *, played_days_ago=None):
             size_bytes=100,
         )
     )
-    if played_days_ago is not None:
-        db.session.add(
-            UserMediaState(
-                media_identity_id=media.id,
-                jellyfin_user_id="viewer",
-                last_played_at=utcnow() - timedelta(days=played_days_ago),
-            )
-        )
     db.session.commit()
     return media
 
@@ -68,27 +59,27 @@ QUOTA = {"quota_enabled": True, "high_water_bytes": 50, "low_water_bytes": 10}
 
 
 @pytest.mark.parametrize(
-    ("policy", "played_days_ago", "reason", "state"),
+    ("policy", "added_days_ago", "reason", "state"),
     [
-        ({"inactivity_review_mode": "automatic"}, None, "inactivity", "LEAVING_SOON"),
-        ({"quota_review_mode": "automatic"}, None, "inactivity", "REVIEW"),
-        (QUOTA | {"quota_review_mode": "automatic"}, 10, "quota", "LEAVING_SOON"),
-        (QUOTA | {"inactivity_review_mode": "automatic"}, 10, "quota", "REVIEW"),
+        ({"inactivity_review_mode": "automatic"}, 200, "inactivity", "LEAVING_SOON"),
+        ({"quota_review_mode": "automatic"}, 200, "inactivity", "REVIEW"),
+        (QUOTA | {"quota_review_mode": "automatic"}, 40, "quota", "LEAVING_SOON"),
+        (QUOTA | {"inactivity_review_mode": "automatic"}, 40, "quota", "REVIEW"),
         (
             {"review_mode": "automatic", "inactivity_review_mode": "recommend"},
-            None,
+            200,
             "inactivity",
             "ELIGIBLE",
         ),
-        ({}, None, "inactivity", "REVIEW"),
+        ({}, 200, "inactivity", "REVIEW"),
     ],
 )
 def test_rule_review_mode_applies_only_to_its_rule(
-    app, policy, played_days_ago, reason, state
+    app, policy, added_days_ago, reason, state
 ):
     app.config["DEMO_MODE"] = True
     with app.app_context():
-        _movie_library(policy, played_days_ago=played_days_ago)
+        _movie_library(policy, added_days_ago=added_days_ago)
         assert evaluate_retention() == 1
         candidate = db.session.query(PurgeCandidate).one()
         assert candidate.reason_code == reason

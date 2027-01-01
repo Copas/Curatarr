@@ -54,7 +54,7 @@ def test_favorite_change_reorders_quota_before_deletion(app, monkeypatch):
         )
         media_rows = []
         states = []
-        for index, days in [(1, 100), (2, 50)]:
+        for index, days in [(1, 120), (2, 100)]:
             media = MediaIdentity(
                 library_id=library.id,
                 media_type="movie",

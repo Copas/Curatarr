@@ -11,6 +11,8 @@ DEFAULTS: dict[str, Any] = {
     "meaningful_threshold": 2,
     "tv_inactivity_days": 90,
     "movie_inactivity_days": 90,
+    # How long a film someone has finished is left alone (can_make_room).
+    "finished_movie_days": 30,
     "grace_days": 30,
     "minimum_mode": "first_n_episodes",
     "minimum_episodes": 3,
@@ -47,6 +49,7 @@ BOUNDS = {
     "meaningful_threshold": (1, 100),
     "tv_inactivity_days": (1, 3650),
     "movie_inactivity_days": (1, 3650),
+    "finished_movie_days": (0, 3650),
     "grace_days": (0, 3650),
     "minimum_episodes": (1, 100),
     "keep_latest": (1, 500),
@@ -66,6 +69,7 @@ ENUMS = {
     "purge_strategy": {
         "oldest_unwatched_first",
         "oldest_watched_nonfavorite_first",
+        "big_shows_first",
         "weighted",
     },
 }
@@ -244,6 +248,11 @@ class CandidateInput:
     in_playlist: bool = False
     # Days the rules (keep_rules.py) keep it longer than others, or less.
     keep_days: int = 0
+    # Cleanup has already chosen it to make room, and it hasn't gone yet.
+    marked: bool = False
+    # A film: someone watched it to the end, not only started it.
+    finished: bool = False
+    year: int | None = None  # released
 
 
 def _aware(value: datetime | None) -> datetime | None:
@@ -280,6 +289,29 @@ def eligible(
     return item.size_bytes > 0
 
 
+def can_make_room(
+    item: CandidateInput, policy: dict, now: datetime, *, healthy=True
+) -> bool:
+    """Whether cleanup may pick it to free space or to get a library under its
+    size limit. A film somebody watched lately isn't picked, as a show isn't
+    (eligible): one they finished for a shorter time than one they only
+    started, since they may come back to that. Removals people ask for don't go through this: "leave after
+    watched" is for films watched lately."""
+    if not eligible(item, policy, now, healthy=healthy):
+        return False
+    return not (
+        item.media_type == "movie"
+        and item.last_played_at
+        and _aware(item.last_played_at)
+        + timedelta(
+            days=policy[
+                "finished_movie_days" if item.finished else "movie_inactivity_days"
+            ]
+        )
+        > _aware(now)
+    )
+
+
 def inactivity_due(item: CandidateInput, policy: dict, now: datetime) -> bool:
     days = (
         policy["tv_inactivity_days"]
@@ -290,6 +322,34 @@ def inactivity_due(item: CandidateInput, policy: dict, now: datetime) -> bool:
         _aware(item.added_at), _aware(item.last_played_at) or _aware(item.added_at)
     )
     return reference + timedelta(days=days) <= _aware(now)
+
+
+def _big_shows_first(item: CandidateInput, now, last, added) -> tuple:
+    """Shows nobody has watched, which are only trimmed, then shows left for
+    long; then films someone has finished, then the rest of the films.
+
+    Shows go by size times how long they've sat there, so a few big ones are
+    trimmed. Films are much of a size, so they go by whole months, and the
+    oldest release first among those that have waited as long. Nothing goes
+    first for being from a list. What a rule keeps past today waits behind the
+    rest of its kind, and what's marked already stays ahead: the order shifts
+    as days pass, which would mark more titles during the notice.
+    """
+    watched = item.last_played_at is not None
+    idle = (_aware(now) - (last if watched else added)) / timedelta(days=1)
+    if item.media_type == "series":
+        kind, order = int(watched), (-idle * item.size_bytes,)
+    else:
+        kind = 2 if watched and item.finished else 3
+        order = (-int(idle // 30), item.year or 9999, -item.size_bytes)
+    if idle <= 0:
+        order = (-idle,)
+    return (
+        kind,
+        int(idle <= 0),
+        int(not item.marked or item.keep_days > 0),
+        *order,
+    )
 
 
 def rank(items: list[CandidateInput], strategy: str, now: datetime, meaningful=2):
@@ -322,6 +382,8 @@ def rank(items: list[CandidateInput], strategy: str, now: datetime, meaningful=2
                 added,
                 item.media_id,
             )
+        if strategy == "big_shows_first":
+            return (favorite, *_big_shows_first(item, now, last, added), item.media_id)
         if strategy == "weighted":
             score, _ = weighted_score(item, now, meaningful)
             return (-score, item.media_id)

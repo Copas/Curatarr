@@ -87,10 +87,19 @@ Settings → Household. Each of these shows on a title's page, and in To do, as 
 
 ### What goes first
 
+Settings → Cleanup → *What goes first (purge strategy)* sets the order titles go in when cleanup makes room:
+
+- **Oldest unwatched first**: never watched before watched, the longest here first.
+- **Big unwatched shows, then finished movies**: shows nobody has watched, by size times how long they've sat there, so a few big ones are cut back to their always-keep episodes; then shows left unwatched for long; then films someone has watched to the end; then the rest of the films. Films go by whole months since they were watched (or added), and of those that have waited as long the oldest release goes first. Films from import lists get no special place.
+- **Oldest watched non-favorites first**: watched before never watched, the longest ago first.
+- **Weighted score**: a mix of age, size and whether it was watched.
+
+Libraries on the same disk share one order: the one chosen for all of them, or the films' order (oldest watched first) where they differ or none is chosen. In every order, favourites and rewatched titles go last, or close to it. A show or film watched within *TV / Movies count as unwatched after* days isn't picked at all to make room, except that a film someone finished is safe only for *Days a finished movie is safe from cleanup* (30).
+
 **What goes first** (Settings → Cleanup → What goes first) changes the order with your own rules. Each rule covers a director, a genre, an import list, or titles a person added or asked for (or any list did), and keeps them 3 months to 2 years longer, or lets them go 3 months to a year sooner.
 
 - "1 year longer" counts a title as watched a year later than it was, or added a year later if nobody has played it. Rules add up, so a film can be kept longer for its director and go sooner for its list.
-- An unplayed film from an import list normally goes first; a rule that keeps it longer ends that. "Longer" also puts off Last call and cleanup of unwatched titles. "Sooner" only changes the order: it never shortens a grace or notice period.
+- An unplayed film from an import list normally goes first (except in *Big unwatched shows, then finished movies*); a rule that keeps it longer ends that. "Longer" also puts off Last call and cleanup of unwatched titles. "Sooner" only changes the order: it never shortens a grace or notice period.
 - Favourites are still last, and Never Purge and playlists still keep a title entirely.
 - The page shows what would go first now, why, and which titles your rules moved back. One title can be set by itself, on its page under Actions.
 - Directors come from Jellyfin, so older films count however they arrived. A list covers what's on it now and what it's known to have added.

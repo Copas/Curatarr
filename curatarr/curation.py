@@ -461,7 +461,7 @@ def _context():
 def _load_context():
     from sqlalchemy import func
 
-    from .models import EpisodeUserState, MediaPart
+    from .models import EpisodeUserState, MediaPart, WatchRecord
     from .services import setting
 
     # A title belongs to a season when it was played in that season in an
@@ -514,6 +514,12 @@ def _load_context():
         "lists": set(setting(LISTS_KEY, []) or []),
         "requests": setting(REQUESTS_KEY, {}) or {},
         "playlists": (setting("playlist_titles", {}) or {}).get("titles") or {},
+        "finished": {
+            media_id
+            for (media_id,) in db.session.query(WatchRecord.media_identity_id).filter(
+                WatchRecord.media_type == "movie", WatchRecord.finished.is_(True)
+            )
+        },
     }
 
 
@@ -551,6 +557,9 @@ def signals(media, states=None, now=None):
         "season_until": season[0] if season else None,
         "rewatched": rewatched(media, states, ctx["episodes"].get(media.id)),
         "from_list": media.id in ctx["lists"] and not played,
+        # A film watched to the end, not only started. Played, too: one that
+        # was deleted and came back hasn't been watched since.
+        "finished": played and media.id in ctx["finished"],
         "requests": requests,
         "favorites": _favorite_names(states),
         "list_grace_days": opts["list_grace_days"],

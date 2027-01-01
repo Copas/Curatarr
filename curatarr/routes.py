@@ -448,6 +448,7 @@ CHOICE_LABELS = {
     "auto_delete_after_notice": "Delete after the notice period",
     "oldest_unwatched_first": "Oldest unwatched first",
     "oldest_watched_nonfavorite_first": "Oldest watched non-favorites first",
+    "big_shows_first": "Big unwatched shows, then finished movies",
     "weighted": "Weighted score",
     "true": "Yes",
     "false": "No",
@@ -2507,13 +2508,19 @@ POLICY_FIELDS = {
     ),
     "tv_inactivity_days": ("TV counts as unwatched after (days)", "number"),
     "movie_inactivity_days": ("Movies count as unwatched after (days)", "number"),
+    "finished_movie_days": ("Days a finished movie is safe from cleanup", "number"),
     "meaningful_threshold": (
         "Finished episodes for a show to count as watched",
         "number",
     ),
     "purge_strategy": (
         "What goes first (purge strategy)",
-        ["oldest_unwatched_first", "oldest_watched_nonfavorite_first", "weighted"],
+        [
+            "oldest_unwatched_first",
+            "big_shows_first",
+            "oldest_watched_nonfavorite_first",
+            "weighted",
+        ],
     ),
     "review_mode": ("Review mode", MODES),
     "inactivity_review_mode": ("Inactivity cleanup review mode", MODES),

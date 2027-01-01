@@ -3,7 +3,7 @@
 {% block title %}What goes first · Curatarr{% endblock %}
 {% block content %}
 <p class="mb-2"><a class="link-secondary" href="{{ url_for('main.rules', section='retention') }}">&larr; Cleanup</a></p>
-<header class="page-heading"><div><h1>What goes first</h1><p class="text-secondary mb-0">When space runs low, the title nobody has watched for longest goes first. A rule counts titles as watched later than they were, so they stay longer, or earlier, so they go sooner. Rules add up. Favourites still go last, and Never Purge still keeps a title for good.</p></div></header>
+<header class="page-heading"><div><h1>What goes first</h1><p class="text-secondary mb-0">When space runs low, titles go in the order chosen in <a href="{{ url_for('main.rules', section='retention') }}#rule-purge_strategy">Cleanup</a>, such as longest unwatched first. A rule counts titles as watched later than they were, so they stay longer, or earlier, so they go sooner. Rules add up. Favourites still go last, and Never Purge still keeps a title for good.</p></div></header>
 {% if not acting %}<div class="alert alert-info">Automatic cleanup is off, so nothing goes by this order yet. Turn on <a href="{{ url_for('main.rules', section='retention') }}#rule-free_space_enabled">Free-space enforcement</a> to use it when space runs low.</div>{% endif %}
 <section class="card p-3 mb-4" id="rules"><h2 class="h5">Your rules</h2>
 {% if rules %}<ul class="list-unstyled mb-0">{% for rule in rules %}<li class="rule-row py-2 border-bottom border-secondary-subtle"><div><strong>{{ rule.label }}</strong><div class="small text-secondary">{{ rule.days|keep_amount }} · {{ rule.count }} title{{ '' if rule.count == 1 else 's' }} here</div></div>
