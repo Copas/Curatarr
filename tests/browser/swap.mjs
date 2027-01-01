@@ -140,4 +140,21 @@ export default {
     const after = await js(count);
     return after > before && (await js("new Set([...document.querySelectorAll('tr[data-title]')].map(r => r.dataset.title)).size")) === after ? true : { before, after };
   },
+  async "History's filters apply as they're changed"({ go, js, sleep }) {
+    await go("/history/watched");
+    const choose = (name, value) => js(`(() => { const s = document.querySelector('[data-filters] [name=${name}]'); s.value = ${value} || [...s.options].at(-1).value; s.dispatchEvent(new Event('change', { bubbles: true })); return s.selectedOptions[0].textContent; })()`);
+    const before = await js("window.__stay = 1, document.querySelector('[data-totals] strong').textContent");
+    const who = await choose("person", "''");
+    await sleep(700);
+    const watched = await js("({ stayed: window.__stay === 1, shown: document.querySelector('[data-totals] strong').textContent, button: document.querySelector('[data-filters] button').checkVisibility(), query: location.search })");
+    await go("/history");
+    await js("document.querySelector('#history-filters').open = true");
+    const rows = "document.querySelectorAll('#history-results tbody tr').length";
+    const all = await js(rows);
+    await js("{ const q = document.querySelector('[data-filters] [name=q]'); q.value = 'no such title'; q.dispatchEvent(new Event('input', { bubbles: true })); }");
+    await sleep(900);
+    const few = await js(rows);
+    return before === "Everyone" && who !== before && watched.shown === who && watched.stayed && !watched.button && watched.query.includes("person=") && all > 1 && few === 1
+      ? true : { before, who, watched, all, few };
+  },
 };

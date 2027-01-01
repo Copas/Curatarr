@@ -1,9 +1,10 @@
-// Library: the list follows the search box and type as you type (no
-// Find button, no page reload). Without script the form still submits.
+// Library and History: the list follows the filters as they're changed (no
+// button, no page reload). The form's data-filters is the id of the list.
+// Without script the form still submits.
 (function () {
-  const form = document.getElementById("title-filter");
-  const results = document.getElementById("title-results");
-  if (!form || !results) return;
+  const form = document.querySelector("form[data-filters]");
+  const results = form && document.getElementById(form.dataset.filters);
+  if (!results) return;
   form.querySelectorAll(".js-hide").forEach((el) => { el.hidden = true; });
   let timer = null;
   let asked = 0;
@@ -18,7 +19,7 @@
       const response = await fetch(url, { headers: { "X-Requested-With": "fetch" } });
       if (!response.ok || mine !== asked) return;
       const page = window.curatarrSwap.page(await response.text());
-      const fresh = page.getElementById("title-results");
+      const fresh = page.getElementById(results.id);
       const count = page.querySelector(".page-heading .status-pill");
       if (!fresh || mine !== asked) return;
       window.curatarrSwap.fill(results, fresh);
