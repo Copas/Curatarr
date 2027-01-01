@@ -1,7 +1,7 @@
 // A button or field beside another lines up with it: their middles or their
 // feet match. Checked where they share a row, at two widths.
 const PAGES = ["/history", "/history/watched", "/cleanup-preview", "/library/posters/workers", "/library/posters/generate", "/library/posters/batches",
-  "/settings", "/titles", "/titles?view=space", "/shows/reset-unwatched", "/settings/what-goes-first", "/add?q=demo"];
+  "/settings", "/titles", "/titles?view=space", "/titles?view=map", "/shows/reset-unwatched", "/settings/what-goes-first", "/add?q=demo"];
 const FIND = `(() => {
   const fields = "input:not([type=hidden], [type=checkbox], [type=radio], [type=range]), select";
   const all = [...document.querySelectorAll("main :is(" + fields + ", button, a.btn)")].filter(e => e.checkVisibility() && e.getBoundingClientRect().height > 20 && !e.closest("dialog, [popover], td"));

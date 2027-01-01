@@ -89,6 +89,8 @@ export default {
       }
       pages.add("/add?q=demo");
       pages.add("/history/watched");
+      pages.add("/titles?view=map");
+      pages.add("/titles?view=space");
       for (const page of pages) {
         await go(page);
         await js("document.querySelectorAll('main details').forEach(d => { d.open = true; })"); // what's folded away counts too

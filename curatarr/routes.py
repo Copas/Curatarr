@@ -2857,8 +2857,8 @@ def _here_for(days):
     )
 
 
-def _space_lists(media_type, library_id, show, age):
-    """By space's ready-made lists, each with how many titles and how much disk.
+def _space_lists(view, media_type, library_id, show, age):
+    """By space's and Map's ready-made lists, each with how many titles and how much disk.
     Biggest first, everyone's viewing counted, in the type and library chosen."""
     from .models import UserMediaState
 
@@ -2922,7 +2922,7 @@ def _space_lists(media_type, library_id, show, age):
                 "active": show == its_show and age == its_age,
                 "href": url_for(
                     "main.titles",
-                    view="space",
+                    view=view,
                     show=its_show,
                     age=its_age or None,
                     type=media_type or None,
@@ -2936,8 +2936,9 @@ def _space_lists(media_type, library_id, show, age):
 
 @bp.get("/titles")
 def titles():
-    """Library: every film and show, as posters or by the space each takes."""
-    from . import curation
+    """Library: every film and show, as posters, by the space each takes, or
+    as a map of that space."""
+    from . import curation, shrink, shrink_show, space_map
     from .models import CustomPoster, UserMediaState
     from .services import (
         SPACE_SORTS,
@@ -2951,9 +2952,13 @@ def titles():
     user = current_user() or {}
     is_admin = _admin_here()
     args = request.args
-    view = "space" if args.get("view") == "space" else ""
+    view = args.get("view") if args.get("view") in {"space", "map"} else ""
     only = args.getlist("only")  # just these, to redraw them where they are
-    chosen = args if only or not view else library_space_view(user.get("id"), args)
+    chosen = (
+        library_space_view(user.get("id"), args)
+        if view == "space" and not only
+        else args
+    )
     query = args.get("q", "").strip()
     media_type = chosen.get("type") or ""
     show = chosen.get("show") or ""
@@ -3051,9 +3056,26 @@ def titles():
         rows_query = rows_query.filter(
             MediaIdentity.id.in_(posters.subquery().select())
         )
+    if view == "map" and args.get("data"):  # what <space-map> draws
+        if only:
+            media = rows_query.first()
+            return jsonify(space_map.seasons(media) if media else {"children": []})
+        return jsonify(
+            space_map.library(
+                rows_query.all(), who=who or None, whose=dict(people).get(who)
+            )
+        )
     totals = None
     spaces = {}
-    if view or sort in SPACE_SORTS or sort == "recent":
+    if view == "map" and not only:  # the map asks for the titles itself
+        on_disk = db.session.query(MediaPart.media_identity_id).filter(
+            MediaPart.has_file.is_(True), MediaPart.size_bytes > 0
+        )
+        total = rows_query.filter(
+            MediaIdentity.id.in_(on_disk.subquery().select())
+        ).count()
+        ordered = []
+    elif view or sort in SPACE_SORTS or sort == "recent":
         found = rows_query.all()
         spaces = {r["media"].id: r for r in space_rows(found, viewer=who or None)}
         ordered = [r["media"] for r in sort_space_rows(spaces.values(), sort)]
@@ -3116,7 +3138,7 @@ def titles():
         db.session.query(PurgeCandidate)
         .filter(PurgeCandidate.state == "LEAVING_SOON")
         .all()
-        if view and is_admin
+        if view == "space" and is_admin
         else []
     )
     chosen = {
@@ -3144,7 +3166,7 @@ def titles():
         sorts=TITLE_SORTS,
         age=age,
         ages=TITLE_AGES,
-        lists=_space_lists(media_type, library_id, None if who else show, age)
+        lists=_space_lists(view, media_type, library_id, None if who else show, age)
         if view and not only
         else [],
         who=who,
@@ -3155,6 +3177,13 @@ def titles():
         has_next=not only and page * TITLES_PAGE < total,
         total=total,
         totals=totals,
+        only=bool(only),
+        shrinkable=view == "map"
+        and is_admin
+        and {
+            m.id: (shrink if m.media_type == "movie" else shrink_show).offered(m)
+            for m in rows
+        },
         leaving_count=len(leaving),
         leaving_bytes=sum(c.reclaimable_bytes or 0 for c in leaving),
     )

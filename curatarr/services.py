@@ -3041,6 +3041,8 @@ def space_rows(media_list, *, viewer=None):
                 "matched": bool(media.radarr_id or media.sonarr_id),
                 "added": media.added_at,
                 "last_played": _as_datetime(last[0]) if last else None,
+                # Hidden accounts too: what they watch isn't "never watched".
+                "last_any": _as_datetime(seen[0][0]) if seen else None,
                 "last_watcher": names.get(last[1], last[1]) if last else None,
                 "viewers": sorted(
                     {names.get(p[1], p[1]) for p in seen if p[1] not in left_out}

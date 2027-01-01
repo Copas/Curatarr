@@ -10,13 +10,13 @@
 {# A column heading that sorts: the other way round when it already does. #}
 {% macro sorter(label, first, second=none, down=false) %}{% set on = sort in (first, second) %}{% set to = second if second and sort == first else first %}<th scope="col"{% if down %} class="pick-num"{% endif %}{% if on %} aria-sort="{{ 'descending' if down or sort in ('added', 'recent') else 'ascending' }}"{% endif %}><a class="sort-link" href="{{ url_for('main.titles', **dict(chosen, sort=to)) }}">{{ label }}</a></th>{% endmacro %}
 {% set here = request.full_path.rstrip('?') %}
-<header class="page-heading"><div><h1>Library</h1><p class="text-secondary mb-0">{% if view %}What each title takes, and what letting it go would free.{% else %}Open a title to see its decisions{% if is_admin %} and change its rules{% endif %}.{% endif %}</p></div><div class="d-flex align-items-center gap-2"><span class="status-pill">{{ total }} title{{ '' if total == 1 else 's' }}</span>{% if is_admin %}<a class="btn btn-sm btn-primary text-nowrap" href="{{ url_for('main.add') }}">Add a film or show</a>{% endif %}</div></header>
-<nav class="chip-row mb-3" aria-label="Show as">{% for value, label in [('', 'Posters'), ('space', 'By space')] %}<a href="{{ url_for('main.titles', view=value or none) }}" class="chip-link{% if view == value %} active{% endif %}"{% if view == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+<header class="page-heading"><div><h1>Library</h1><p class="text-secondary mb-0">{% if view == 'map' %}What fills your disk: the bigger the block, the more it takes.{% elif view %}What each title takes, and what letting it go would free.{% else %}Open a title to see its decisions{% if is_admin %} and change its rules{% endif %}.{% endif %}</p></div><div class="d-flex align-items-center gap-2"><span class="status-pill">{{ total }} title{{ '' if total == 1 else 's' }}</span>{% if is_admin %}<a class="btn btn-sm btn-primary text-nowrap" href="{{ url_for('main.add') }}">Add a film or show</a>{% endif %}</div></header>
+<nav class="chip-row mb-3" aria-label="Show as">{% for value, label in [('', 'Posters'), ('space', 'By space'), ('map', 'Map')] %}<a href="{{ url_for('main.titles', view=value or none) }}" class="chip-link{% if view == value %} active{% endif %}"{% if view == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
 <form method="get" class="library-filters mb-3" id="title-filter" data-filters="title-results">
   {% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
   <label class="form-label library-search" for="title-search">Search<input id="title-search" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Search by title"></label>
   <label class="form-label">Type<select class="form-select" name="type"><option value="">Films and shows</option><option value="movie"{% if media_type == 'movie' %} selected{% endif %}>Films</option><option value="series"{% if media_type == 'series' %} selected{% endif %}>Shows</option></select></label>
-  <label class="form-label">Sort by<select class="form-select" name="sort">{% for value, label in sorts.items() %}<option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  {% if view != 'map' %}<label class="form-label">Sort by<select class="form-select" name="sort">{% for value, label in sorts.items() %}<option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
   <button class="btn btn-primary js-hide">Find</button>
   <details class="library-more" id="library-more"{% if show or who or age or library_id %} open{% endif %}><summary>More filters</summary><div class="library-filters">
   <label class="form-label">Show<select class="form-select" name="show">{% for value, label in shows.items() %}<option value="{{ value }}"{% if show == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
@@ -27,8 +27,26 @@
 </form>
 <div id="title-results">
 {% if lists %}<nav class="chip-row mb-3" aria-label="Ready-made lists">{% for l in lists %}<a class="chip-link{% if l.active %} active{% endif %}" href="{{ l.href }}"{% if l.active %} aria-current="page"{% endif %}>{{ l.label }} <span class="chip-note">{{ l.count }} · {{ l.size|size }}</span></a>{% endfor %}</nav>{% endif %}
-{% if view %}<div class="d-flex flex-wrap justify-content-between gap-2 mb-2 small text-secondary"><span>{{ totals.on_disk|size }} on disk · {{ totals.frees|size }} could be freed{% if leaving_count %} · <a href="{{ url_for('main.todo_list', show='space') }}">{{ leaving_count }} leaving soon</a> ({{ leaving_bytes|size }}){% endif %}</span>{% if is_admin %}<a href="{{ url_for('main.reset_unwatched', library=library_id or none) }}">Reset all unwatched shows…</a>{% endif %}</div>{% endif %}
-{% if rows %}<title-picks data-view="{{ view }}">
+{% if view == 'space' %}<div class="d-flex flex-wrap justify-content-between gap-2 mb-2 small text-secondary"><span>{{ totals.on_disk|size }} on disk · {{ totals.frees|size }} could be freed{% if leaving_count %} · <a href="{{ url_for('main.todo_list', show='space') }}">{{ leaving_count }} leaving soon</a> ({{ leaving_bytes|size }}){% endif %}</span>{% if is_admin %}<a href="{{ url_for('main.reset_unwatched', library=library_id or none) }}">Reset all unwatched shows…</a>{% endif %}</div>{% endif %}
+{% if view == 'map' and total and not only %}<title-picks data-view="map"><space-map data-url="{{ url_for('main.titles', data=1, **dict(chosen, sort=none)) }}" data-seasons-url="{{ url_for('main.titles', view='map', data=1, only='') }}" data-card-url="{{ url_for('main.titles', view='map', only='') }}">
+<nav class="map-crumbs" aria-label="Where you are on the map"></nav>
+<div class="map-legend small"></div>
+<div class="map-stage" aria-label="Disk map"><p class="map-note text-secondary" role="status">Drawing the map…</p><noscript><p class="map-note">The map needs JavaScript. <a href="{{ url_for('main.titles', view='space', sort='disk') }}">By space</a> has the same titles as a list.</p></noscript></div>
+<p class="map-said small text-secondary mb-0" role="status"></p>
+<section class="map-card" aria-label="Picked title" hidden></section>
+</space-map></title-picks>
+{% elif view == 'map' and rows %}{% for media in rows %}{% set row = spaces.get(media.id) %}{% if row %}<div class="map-picked" data-title="{{ media.id }}">
+  {% call flip(media.id) %}<img src="{{ url_for('main.poster', media_id=media.id) }}" width="56" height="84" alt="">{% endcall %}
+  <div class="map-about"><h2 class="h6 mb-1"><a href="{{ url_for('main.title', media_id=media.id) }}">{{ media|labelled }}</a>{% if favorites.get(media.id) %} {{ favorite_star(favorites[media.id]) }}{% endif %}</h2>
+    <p class="small mb-1"><strong>{{ row.on_disk|size }}</strong> · {{ media.library.name }}{% if media.media_type == 'series' %} · {{ row.episodes }} episode{{ '' if row.episodes == 1 else 's' }}{% endif %}</p>
+    <p class="small text-secondary mb-0">{% if row.last_played %}Last watched {{ row.last_played|when('date') }}{% if is_admin and row.viewers %} by {{ row.viewers|join(', ') }}{% endif %}{% elif row.last_any %}Only watched by an account you've hidden{% else %}Nobody has watched it{% endif %}{% if row.added %} · added {{ row.added|when('date') }}{% endif %}</p>
+    {% if is_admin %}<div class="small">{{ standing(row, here) }}{% if row.held and not row.leaving and not row.never_purge %}<span class="text-warning">Can't be removed: {{ row.held }}</span>{% endif %}</div>{% endif %}</div>
+  <div class="map-actions">{% if media.media_type == 'series' %}<button type="button" class="btn btn-sm btn-outline-secondary" data-map-seasons="{{ media.id }}">See its seasons</button>{% endif %}
+    {% if shrinkable and shrinkable[media.id] %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.show_shrink', media_id=media.id) if media.media_type == 'series' else url_for('main.title', media_id=media.id) ~ '#actions' }}">Shrink…</a>{% endif %}
+    {% if is_admin and row.can_go %}<form method="post" action="{{ url_for('main.free_space_mark') }}" data-title="{{ media.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="media_id" value="{{ media.id }}"><input type="hidden" name="back" value="{{ url_for('main.titles', view='map') }}">{{ confirm_submit('Remove', ('Mark it Leaving Soon? Its poster says so, and if nobody plays any of it during the notice period, its episodes are deleted down to the ones always kept, freeing ' if media.media_type == 'series' else 'Mark it Leaving Soon? Its poster says so, and if nobody plays it during the notice period, it is deleted, freeing ') ~ (row.frees|size) ~ '.', 'Mark Leaving Soon') }}</form>{% endif %}
+    <button type="button" class="btn btn-sm btn-link" data-map-close>Close</button></div>
+</div>{% endif %}{% endfor %}
+{% elif rows %}<title-picks data-view="{{ view }}">
 {% if view %}<div class="table-responsive"><table class="table align-middle table-stack table-picks">
 <thead><tr>{% if is_admin %}<th scope="col" class="col-w-select"><span class="visually-hidden">Pick</span></th>{% endif %}{{ sorter('Title', 'title') }}{{ sorter('On disk', 'disk', down=true) }}{{ sorter('Frees', 'size', down=true) }}{{ sorter('Added', 'oldest', 'added') }}{{ sorter('Last watched', 'idle', 'recent') }}<th scope="col">Status</th></tr></thead>
 <tbody data-titles>{% for media in rows %}{% set row = spaces[media.id] %}{% set show_row = media.media_type == 'series' %}<tr data-title="{{ media.id }}">
@@ -47,4 +65,5 @@
 <script src="{{ url_for('static', filename='titles-filter.js', v='5') }}"></script>
 <script src="{{ url_for('static', filename='title-more.js', v='2') }}"></script>
 <script src="{{ url_for('static', filename='title-picks.js', v='1') }}"></script>
-{% endblock %}
+{% if view == 'map' %}<script src="{{ url_for('static', filename='space-map.js', v='1') }}"></script>
+{% endif %}{% endblock %}

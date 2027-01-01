@@ -31,6 +31,13 @@
   --app-warning-bg: light-dark(#fff3d6, rgba(242, 193, 78, .14));
   --app-danger: light-dark(#b42318, #f07178);
   --app-before: light-dark(#9fb1c1, #4f6478);
+  /* The disk map: how long since anyone watched (calm to loud) */
+  --map-recent: light-dark(#cfe3f1, #23425a);
+  --map-year: light-dark(#f4e3ac, #57491c);
+  --map-old: light-dark(#f2bd84, #7a4716);
+  --map-new: light-dark(#cdebd8, #1e4d38);
+  --map-never: light-dark(#b3402a, #c04a33);
+  --map-on-never: #fff;
   --app-code: light-dark(#a3245f, #e685b5);
   --app-shadow: 0 1px 2px light-dark(rgba(16, 24, 40, .06), rgba(0, 0, 0, .25)),
     0 8px 24px light-dark(rgba(16, 24, 40, .06), rgba(0, 0, 0, .18));

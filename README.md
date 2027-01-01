@@ -153,6 +153,7 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [Never compress](docs/FEATURES.md#leave-after-watched-and-never-compress) | Lists the files Tdarr or another transcoder must leave alone: ones you flag, and favourites if you like. | Per title, season or episode |
 | [Shrink instead of delete](docs/FEATURES.md#shrink-instead-of-delete) | Swaps a big copy of a film, or a show's seasons, for one half the size, only if one exists. | One click |
 | [Library by space](docs/FEATURES.md#library) | Every film and show by what removing it would free, with who has watched it. | **On** |
+| [Disk map](docs/FEATURES.md#library) | Every title as a block the size of what it takes, coloured by how long since anyone watched it. | **On** |
 | [Disk forecast](docs/FEATURES.md#disk-forecast) | When each disk runs low at this week's pace, and what would go first. | **On** |
 | [Last call](docs/FEATURES.md#last-call) | Films nobody has watched in a while get a "Last call · ♥ to keep" banner and a Jellyfin collection, a few a week, before Leaving Soon; a heart in any app keeps one. | Off |
 | [Dry run](docs/FEATURES.md#before-anything-is-deleted) | Shows what would be removed, and why, without removing anything. | **On** for every library |
