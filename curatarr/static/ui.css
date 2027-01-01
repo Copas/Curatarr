@@ -35,7 +35,7 @@
   --map-recent: light-dark(#cfe3f1, #23425a);
   --map-year: light-dark(#f4e3ac, #57491c);
   --map-old: light-dark(#f2bd84, #7a4716);
-  --map-new: light-dark(#cdebd8, #1e4d38);
+  --map-new: light-dark(#f5cdc4, #6b2f24);  /* --map-never, paler: the same, but lately added */
   --map-never: light-dark(#b3402a, #c04a33);
   --map-on-never: #fff;
   --app-code: light-dark(#a3245f, #e685b5);

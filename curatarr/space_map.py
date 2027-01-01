@@ -18,8 +18,8 @@ TONES = {
     "recent": "Watched in the last 3 months",
     "year": "3 to 12 months ago",
     "old": "Over a year ago",
-    "new": "New, not watched yet",
-    "never": "Never watched",
+    "new": "Not watched, added in the last 3 months",
+    "never": "Not watched, here 3 months or more",
 }
 
 
@@ -44,7 +44,8 @@ def _tree(label, children, sized, *, whose=None):
         sums[node["tone"]][1] += 1
     labels = dict(TONES)
     if whose:
-        labels["never"] = f"Not watched by {whose}"
+        for key in ("new", "never"):
+            labels[key] = labels[key].replace("watched", f"watched by {whose}", 1)
     return {
         "label": label,
         "size": sum(node["size"] for node in children),

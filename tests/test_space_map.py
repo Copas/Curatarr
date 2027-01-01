@@ -114,7 +114,9 @@ def test_filters_and_one_persons_viewing(library, client):
     sam = _tree(client, library=films, who="u2")
     tones = {f["label"]: f["tone"] for f in sam["children"]}
     assert tones["Lately"] == "never" and tones["Long Ago"] == "old"
-    assert "Not watched by Sam" in [t["label"] for t in sam["tones"]]
+    assert "Not watched by Sam, here 3 months or more" in [
+        t["label"] for t in sam["tones"]
+    ]
 
 
 def test_a_hidden_accounts_film_isnt_never_watched(library, client):
