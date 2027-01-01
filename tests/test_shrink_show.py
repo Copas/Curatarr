@@ -224,6 +224,43 @@ def test_what_never_arrives_changes_nothing(show, client):
     assert "Shrunk from 2.0 GB to 512" in page and "1 kept the file it has" in page
 
 
+@pytest.mark.parametrize(
+    "download",
+    [
+        # A special named like the season: one video, taken for every episode.
+        [{"path": "/d/special.mkv", "episodes": [{"id": 1001}, {"id": 1002}]}],
+        [
+            {
+                "path": f"/d/{i}.mkv",
+                "episodes": [{"id": i}],
+                "rejections": [{"reason": "Single episode file contains all episodes"}],
+            }
+            for i in (1001, 1002)
+        ],
+    ],
+)
+def test_a_special_never_replaces_a_season(show, client, download):
+    sonarr, media, _parts = show
+    sonarr.found = [release("Example.S01.Christmas.Special", [1, 2], 1.5)]
+    shrink_show.request(media, [1])
+    shrink_show.sweep()
+    sonarr.stuck("Example.S01.Christmas.Special", [1001, 1002])
+    sonarr.download = download
+    shrink_show.sweep()
+    shrink_show.sweep()
+    assert not [c for c in sonarr.calls if c[0] == "import"]
+    assert sonarr.now == {1001: 1, 1002: 2} | {
+        i: f for i, f in sonarr.now.items() if i not in (1001, 1002)
+    }
+    assert entry(media)["swapped"] == 0
+
+
+def test_being_no_upgrade_is_expected():
+    said = "Not an upgrade for existing episode file(s). Existing quality: WEBDL-1080p."
+    assert shrink_show._expected({"rejections": [{"reason": said}]})
+    assert not shrink_show._expected({"rejections": [{"reason": "Sample"}]})
+
+
 def test_sonarr_refusing_leaves_everything(show, client):
     sonarr, media, _parts = show
     sonarr.found, sonarr.refuse = [release("A.S01", [1, 2], 1.5)], True

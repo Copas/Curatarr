@@ -336,9 +336,28 @@ def _start(media, season) -> None:
             db.session.commit()
 
 
+# What Sonarr may say of a file that's imported anyway: that it's no better
+# than the one here (it's smaller: that's the point), or that it knew the show
+# only from having asked for the download, as Curatarr did.
+EXPECTED = (*GONE_WITH_THE_FILE, "upgrade for existing", "matched to series by id")
+
+
+def _expected(file) -> bool:
+    reasons = [
+        str(r.get("reason") if isinstance(r, dict) else r).lower()
+        for r in file.get("rejections") or []
+    ]
+    return all(any(e in reason for e in EXPECTED) for reason in reasons)
+
+
 def _import(sonarr, copy, row) -> bool:
-    """Have Sonarr import the finished download. False when nothing in it is
-    for the episodes it was meant for."""
+    """Have Sonarr import the finished download. False when nothing in it can
+    stand in for the files here.
+
+    A special can be named like a whole season ("Show.S03.Christmas.Special"),
+    and Sonarr then takes its one video for every episode. So a video only
+    replaces several episodes when they share one file now.
+    """
     wanted, files = {int(i) for i in copy["old"]}, []
     found = [
         f
@@ -349,7 +368,9 @@ def _import(sonarr, copy, row) -> bool:
         ids = {e["id"] for e in file.get("episodes") or []}
         if not ids and len(found) == 1:
             ids = wanted if len(wanted) == 1 else set()
-        if not ids or not ids <= wanted:
+        if not ids or not ids <= wanted or not _expected(file):
+            continue
+        if len({copy["old"][str(i)] for i in ids}) > 1:
             continue
         files.append(
             {
