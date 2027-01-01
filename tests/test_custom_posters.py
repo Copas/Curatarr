@@ -159,7 +159,7 @@ def test_the_pages(app, client, monkeypatch):
     assert f'data-full="/posters/{media.id}"' in page and "lightbox.js" in page
     custom_posters.apply(media, _picture("#cc2222"), "Uploaded")
     page = client.get(f"/titles/{media.id}").text
-    assert "Restore original" in page
+    assert "Reset to the originals" in page
     poster = custom_posters.active(media.id)
     assert f'data-full="/library/posters/{poster.id}' in page  # and the custom one
     gallery = client.get("/library/posters").text

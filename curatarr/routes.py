@@ -2745,7 +2745,7 @@ def title(media_id):
         else:
             flash("Title override saved", "success")
         return redirect(url_for("main.title", media_id=media.id))
-    from . import custom_posters, keep_rules, origin, outside_subtitles
+    from . import custom_posters, keep_rules, origin, outside_subtitles, picture_sets
     from .enrichment import file_label
 
     # Shown at once with what's known here; what Jellyfin, Radarr or Sonarr
@@ -2770,10 +2770,9 @@ def title(media_id):
         title_flags=flags.flags_for(media),
         describe_flag=flags.describe,
         flag_accounts=sorted(account_names().items(), key=lambda a: a[1]),
-        title_posters=custom_posters.for_title(media.id, None),
+        pics=picture_sets.view(media),
         picture_kinds=custom_posters.KINDS,
         picture_names=custom_posters.KIND_NAMES,
-        poster_accounts=sorted(account_names().items(), key=lambda a: a[1]),
         **title_view(media),
     )
 

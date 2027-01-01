@@ -87,22 +87,7 @@
   </div>
 </div>{% endif %}
 {% if not missing and is_admin and media.jellyfin_id %}<div class="card p-3 mb-4" id="poster"><h2 class="h5">Pictures</h2>
-  <div class="d-flex flex-wrap gap-3 align-items-start">
-    <figure class="mb-0">{% set main_src = url_for('main.custom_poster_image', poster_id=custom_poster.id) if custom_poster else url_for('main.poster', media_id=media.id) %}<button type="button" class="picture-open" data-full="{{ main_src }}" data-alt="{{ media|labelled }}, its poster" aria-label="Show the poster full screen"><img class="poster poster-large" id="poster-preview" {% if custom_poster %}{{ sized(main_src, '140px', 240) }}{% else %}src="{{ main_src }}"{% endif %} alt="" loading="lazy"></button><figcaption class="small text-secondary mt-1" id="poster-caption">{{ 'Everyone sees this poster' if not title_posters|selectattr('image_type', 'equalto', 'Primary')|selectattr('jellyfin_user_id')|list else 'Everyone else sees this poster' }}</figcaption></figure>
-    <div class="flex-grow-1">
-      {% if not title_posters %}<p class="mb-2 text-secondary">Jellyfin's own pictures. Upload one to use instead (its poster, wide tile, background, logo or banner), for everyone or for one account; the current one is kept to restore.</p>{% endif %}
-      {% for p in title_posters %}{% set noun = picture_names.get(p.image_type, 'picture') %}<div class="d-flex flex-wrap align-items-center gap-2 mb-2">{% if p.jellyfin_user_id or p.image_type != 'Primary' %}{% set src = url_for('main.custom_poster_image', poster_id=p.id) %}<button type="button" class="picture-open" data-full="{{ src }}" data-alt="{{ media|labelled }}, its {{ noun }}" aria-label="Show the {{ noun }} full screen"><img class="poster poster-{{ p.image_type|lower }}" {{ sized(src, '130px', 240) }} alt="" loading="lazy"></button>{% endif %}
-        <span>{% if p.jellyfin_user_id %}<strong>{{ poster_accounts|selectattr(0, 'equalto', p.jellyfin_user_id)|map(attribute=1)|first or 'One account' }}</strong> sees their own {{ noun }}{% else %}<strong>Everyone</strong> sees a custom {{ noun }}{% endif %}{% if p.source and p.source != 'Uploaded' %} from <code>{{ p.source }}</code>{% endif %}, since {{ p.applied_at|when('datetime') }}.</span>
-        <form method="post" action="{{ url_for('main.title_poster_restore', media_id=media.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="poster" value="{{ p.id }}"><button class="btn btn-sm btn-outline-secondary" data-tip="{{ ('Shows this account the usual ' ~ noun ~ ' again.') if p.jellyfin_user_id else ('Puts back the ' ~ noun ~ ' this title had before.' if p.original_path else ('The title had no ' ~ noun ~ ' before, so this removes it.' if p.original_path == '' else 'Curatarr has no copy of the ' ~ noun ~ ' from before, so this takes the metadata provider\'s.')) }}">{{ 'Remove' if p.jellyfin_user_id or p.original_path == '' else 'Restore original' }}</button></form>
-      </div>{% endfor %}
-      <form method="post" action="{{ url_for('main.title_poster_upload', media_id=media.id) }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input class="form-control form-control-sm w-auto" type="file" name="poster" accept="image/jpeg,image/png,image/webp" required aria-label="Picture" data-preview="#poster-preview" data-preview-caption="#poster-caption">
-        <select class="form-select form-select-sm w-auto" name="kind" aria-label="Which picture">{% for kind in picture_kinds %}<option value="{{ kind }}">As its {{ picture_names[kind] }}</option>{% endfor %}</select>
-        <select class="form-select form-select-sm w-auto" name="for" aria-label="Who sees it"><option value="">For everyone</option>{% for id, name in poster_accounts %}<option value="{{ id }}">Only for {{ name }}</option>{% endfor %}</select>
-        <button class="btn btn-sm btn-primary">Use this picture</button></form>
-      <p class="small mt-2 mb-0"><a href="{{ url_for('main.artwork_generate', media=media.id) }}">Generate with AI</a>: have a worker make its pictures, for you to review before they go on.</p>
-      <p class="small text-secondary mt-2 mb-0">JPEG, PNG or WebP. A poster is portrait (2:3); a wide tile and background landscape (16:9); a logo the title alone on a see-through PNG; a banner a wide strip (about 5.4:1). One for one account needs the <a href="https://github.com/Copas/Curatarr/tree/main/jellyfin-plugin">Curatarr plugin for Jellyfin</a> (0.8.0.0 or later for pictures other than the poster); other accounts keep the usual one. <a href="{{ url_for('main.custom_posters_page') }}">All custom pictures</a></p>
-    </div>
-  </div>
+{% include '_title_pictures.html' %}
 </div>{% endif %}
 <div class="card p-3 mb-4" id="lifecycle-decisions"><h2 class="h5">Cleanup history</h2>
 {% for candidate in candidates %}<div class="border-top border-secondary-subtle pt-2 mt-2"><strong>{{ candidate.state.replace('_',' ')|title }}</strong> · {{ candidate.reason_text }}<br>
@@ -161,5 +146,6 @@
 {% endif %}
 <script src="{{ url_for('static', filename='late-part.js', v='1') }}"></script>
 <script src="{{ url_for('static', filename='poster-preview.js', v='3') }}"></script>
+<script src="{{ url_for('static', filename='title-pictures.js', v='1') }}"></script>
 <script src="{{ url_for('static', filename='lightbox.js', v='1') }}"></script>
 {% endblock %}

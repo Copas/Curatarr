@@ -1,0 +1,31 @@
+{# A title's pictures as one set: who sees it, and Reset (picture_sets.py).
+   <title-pictures> redraws it in place. Needs media, pics, picture_names,
+   picture_kinds; after an action, said and failed. #}
+<title-pictures class="d-block">
+{% if failed %}<div class="alert alert-danger" role="alert">{{ failed|join(' ') }}</div>{% endif %}
+<div class="d-flex flex-wrap gap-3 align-items-start">
+  {% set main_src = url_for('main.custom_poster_image', poster_id=pics.main.id) if pics.main else url_for('main.poster', media_id=media.id) %}<figure class="mb-0"><button type="button" class="picture-open" data-full="{{ main_src }}" data-alt="{{ media|labelled }}, its poster" aria-label="Show the poster full screen"><img class="poster poster-large" id="poster-preview" {% if pics.main %}{{ sized(main_src, '140px', 240) }}{% else %}src="{{ main_src }}"{% endif %} alt="" loading="lazy"></button><figcaption class="small text-secondary mt-1" id="poster-caption">{{ 'Everyone else sees this poster' if pics.own_posters else 'Everyone sees this poster' }}</figcaption></figure>
+  <div class="picture-sets">
+    {% if not pics.sets %}<p class="text-secondary">These are Jellyfin's own pictures. Upload one to use instead, or make a set; the ones it has are kept to restore.</p>{% endif %}
+    {% for set in pics.sets %}{% set posters = set.pictures.values()|list %}
+    <section class="picture-set" aria-label="{{ 'Pictures taken off' if pics.off else 'Custom pictures' }}{{ ' ' ~ loop.index if pics.sets|length > 1 }}">
+      <ul class="picture-set-row">{% for kind, p in set.pictures.items() %}{% set noun = picture_names.get(kind, 'picture') %}{% set src = url_for('main.custom_poster_image', poster_id=p.id) %}<li><button type="button" class="picture-open" data-full="{{ src }}" data-alt="{{ media|labelled }}, its {{ noun }}" aria-label="Show the {{ noun }} full screen"><img class="poster poster-{{ kind|lower }}" {{ sized(src, '130px', 240) }} alt="" loading="lazy"></button>
+        {% if not pics.off and posters|length > 1 %}<form method="post" action="{{ url_for('main.title_pictures', media_id=media.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-link btn-sm p-0" name="drop" value="{{ p.id }}" data-key="drop-{{ kind }}" aria-label="Take off only the {{ noun }}">Take off</button></form>{% else %}<span class="small text-secondary">{{ noun|capitalize }}</span>{% endif %}</li>{% endfor %}</ul>
+      <form method="post" action="{{ url_for('main.title_pictures', media_id=media.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% for p in posters %}<input type="hidden" name="poster" value="{{ p.id }}">{% endfor %}
+        <fieldset><legend class="picture-set-who">{{ 'Taken off. Press a name to show them again' if pics.off else 'Who sees ' ~ ('them' if posters|length > 1 else 'it') }}</legend>
+        <div class="picture-people">{% for w in set.who %}<button class="person-chip" name="{{ 'remove' if w.on and not w.lacks else 'add' }}" value="{{ w.id }}" data-key="{{ loop.index0 }}-{{ w.id }}" aria-pressed="{{ 'mixed' if w.lacks else ('true' if w.on else 'false') }}">{% if w.on and not w.lacks %}{{ icon('check', 16) }}{% endif %}{{ w.name }}{% if w.lacks %} <small>(not the {% for k in w.lacks %}{{ picture_names.get(k, 'picture') }}{{ ' or ' if not loop.last }}{% endfor %})</small>{% endif %}</button>{% endfor %}</div></fieldset>
+      </form>
+    </section>{% endfor %}
+    {% if pics.sets %}<form method="post" action="{{ url_for('main.title_pictures', media_id=media.id) }}" class="d-flex flex-wrap align-items-center gap-2 mb-3"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if pics.off %}<button class="btn btn-sm btn-primary" name="back" value="1" data-key="reset">Put them back</button><span class="small text-secondary">As they were, for everyone who had them.</span>{% else %}<button class="btn btn-sm btn-outline-danger" name="reset" value="1" data-key="reset">Reset to the originals</button><span class="small text-secondary">Takes them all off for everyone. They're kept, so you can put them back.</span>{% endif %}</form>{% endif %}
+    <p class="picture-said" role="status" data-said>{{ said or '' }}</p>
+    <details id="picture-upload"{% if not pics.sets %} open{% endif %}><summary>Upload a picture</summary>
+      <form method="post" action="{{ url_for('main.title_poster_upload', media_id=media.id) }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center mt-2" data-upload><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input class="form-control form-control-sm w-auto" type="file" name="poster" accept="image/jpeg,image/png,image/webp" required aria-label="Picture" data-preview="#poster-preview" data-preview-caption="#poster-caption">
+        <select class="form-select form-select-sm w-auto" name="kind" aria-label="Which picture">{% for kind in picture_kinds %}<option value="{{ kind }}">As its {{ picture_names[kind] }}</option>{% endfor %}</select>
+        <select class="form-select form-select-sm w-auto" name="for" aria-label="Who sees it">{% if pics.sets|length == 1 and not pics.off %}<option value="set">For whoever sees these</option>{% endif %}<option value="">For everyone</option>{% for id, name in pics.accounts %}<option value="{{ id }}">Only for {{ name }}</option>{% endfor %}</select>
+        <button class="btn btn-sm btn-primary">Use this picture</button></form>
+      <p class="small text-secondary mt-2 mb-0">JPEG, PNG or WebP. A poster is portrait (2:3); a wide tile and background landscape (16:9); a logo the title alone on a see-through PNG; a banner a wide strip (about 5.4:1). One for one account needs the <a href="https://github.com/Copas/Curatarr/tree/main/jellyfin-plugin">Curatarr plugin for Jellyfin</a> (0.8.0.0 or later for pictures other than the poster); other accounts keep the usual one.</p>
+    </details>
+    <p class="small mt-2 mb-0"><a href="{{ url_for('main.artwork_generate', media=media.id) }}">Generate with AI</a>: have a worker make its pictures, for you to review before they go on. <a href="{{ url_for('main.custom_posters_page') }}">All custom pictures</a></p>
+  </div>
+</div>
+</title-pictures>

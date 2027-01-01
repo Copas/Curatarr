@@ -16,7 +16,7 @@ from flask import (
     url_for,
 )
 
-from . import custom_posters, db
+from . import custom_posters, db, picture_sets
 from .integrations import IntegrationError
 from .models import CustomPoster, MediaIdentity
 from .routes import NAV_SECTIONS, PUBLIC_ENDPOINTS, UPLOAD_ENDPOINTS, bp
@@ -380,32 +380,108 @@ def title_poster_upload(media_id):
         flash("Choose a picture to upload first.", "warning")
         return _back(media)
     user_id = request.form.get("for") or None
-    if user_id and user_id not in dict(_accounts()):
+    whole = user_id == "set"  # whoever sees the title's set of pictures
+    if user_id and not whole and user_id not in dict(_accounts()):
         abort(400)
+    people = [user_id]
+    if whole:
+        sets = picture_sets.view(media)
+        if len(sets["sets"]) != 1 or sets["off"]:
+            abort(400)
+        people = list(sets["sets"][0]["people"])
+        user_id = next((p for p in people if p), None)
     kind = request.form.get("kind") or "Primary"
     if kind not in custom_posters.KINDS:
         abort(400)
     noun = custom_posters.KIND_NAMES[kind]
     try:
-        custom_posters.apply(
-            media, upload.read(), "Uploaded", user_id=user_id, kind=kind
-        )
+        data = upload.read()
+        for person in people:
+            custom_posters.apply(media, data, "Uploaded", user_id=person, kind=kind)
     except (ValueError, IntegrationError) as exc:
         db.session.rollback()
         flash(f"Couldn't put that {noun} on: {exc}", "danger")
     else:
-        who = custom_posters.account_name(user_id) if user_id else "everyone"
+        who = ", ".join(
+            custom_posters.account_name(p) if p else "everyone" for p in people
+        )
         flash(
             f"{media.title} has its new {noun} for {who}. Jellyfin apps may show "
             "their cached copy for a little while"
             + (
                 "; other accounts keep the usual one (needs the Curatarr plugin)."
-                if user_id
+                if None not in people
                 else "."
             ),
             "success",
         )
     return _back(media)
+
+
+@bp.post("/titles/<media_id>/pictures")
+def title_pictures(media_id):
+    """A title's pictures as one set (picture_sets.py): give them to someone,
+    take them away, take one off for everybody, reset, or undo a reset."""
+    media = db.session.get(MediaIdentity, media_id)
+    if not media or not media.jellyfin_id:
+        abort(404)
+    form, names = request.form, dict(_accounts())
+    now = custom_posters.for_title(media.id, None)
+
+    def chosen(ids):
+        rows = [db.session.get(CustomPoster, i) for i in ids]
+        if not rows or any(r is None or r.media_identity_id != media.id for r in rows):
+            abort(400)
+        return rows
+
+    def person(value):
+        if value == picture_sets.EVERYONE:
+            return None
+        if value not in names and value not in {p.jellyfin_user_id for p in now}:
+            abort(400)
+        return value
+
+    def called(user_id):
+        return custom_posters.account_name(user_id) if user_id else "Everyone else"
+
+    if form.get("add"):
+        who = person(form["add"])
+        failed = picture_sets.give(media, chosen(form.getlist("poster")), who)
+        said = f"{called(who)} now sees these pictures."
+    elif form.get("remove"):
+        who = person(form["remove"])
+        failed = picture_sets.take_off([p for p in now if p.jellyfin_user_id == who])
+        said = f"{called(who)} sees the usual pictures again."
+    elif form.get("drop"):
+        (poster,) = chosen([form["drop"]])
+        noun = custom_posters.KIND_NAMES.get(poster.image_type, "picture")
+        failed = picture_sets.take_off(picture_sets.same(media, poster))
+        said = f"The custom {noun} is off for everyone."
+    elif form.get("reset"):
+        failed = picture_sets.take_off(now)
+        said = f"{media.title} has its original pictures again."
+    elif form.get("back"):
+        failed = picture_sets.put_back(media)
+        said = "The custom pictures are back."
+    else:
+        abort(400)
+    if failed:
+        said = ""
+        failed = ["Not all of it could be done:", *dict.fromkeys(failed)]
+    if form.get("listed") == "part":
+        return render_template(
+            "_title_pictures.html",
+            media=media,
+            pics=picture_sets.view(media),
+            picture_kinds=custom_posters.KINDS,
+            picture_names=custom_posters.KIND_NAMES,
+            said=said,
+            failed=failed,
+        )
+    flash(" ".join(failed) or said, "danger" if failed else "success")
+    if form.get("page") == "gallery":
+        return redirect(url_for("main.custom_posters_page") + "#pictures")
+    return redirect(url_for("main.title", media_id=media.id) + "#poster")
 
 
 @bp.post("/titles/<media_id>/poster/restore")

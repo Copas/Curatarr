@@ -213,7 +213,8 @@ def test_the_plugin_lists_each_accounts_pictures_by_type(app, client, monkeypatc
     assert "Background · Sam" in gallery and "Logo · Alex" in gallery
     assert gallery.count("data-full=") == 3 and "lightbox.js" in gallery
     page = client.get(f"/titles/{media.id}").text
-    assert "sees their own background" in page and "sees their own logo" in page
+    assert "Show the background full screen" in page and "its logo" in page
+    assert page.count('class="picture-set"') == 2  # each has their own
     # Version 1 (plugins before 0.8.0.0): posters only.
     old = custom_posters.plugin_list()
     assert [(e["user"], e["wide"]) for e in old] == [("u1", True)]
