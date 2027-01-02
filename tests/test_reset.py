@@ -210,7 +210,7 @@ def test_title_page_offers_the_reset(app, client):
         confirm = client.get(f"/titles/{media.id}/reset").text
         assert "Reset Reset Show to minimum?" in confirm
         assert "3 episode files" in confirm
-        assert "dry run" in confirm
+        assert "isn't allowed to delete files" in confirm
         assert "Cancel" in confirm
 
 
@@ -473,7 +473,7 @@ def test_bulk_reset_requires_the_exact_phrase_and_an_unchanged_list(
         b = _unwatched_show("Beta", library_id=lib)
         page = client.get("/shows/reset-unwatched").text
         assert "Reset all unwatched shows?" in page and "reset 2 shows" in page
-        assert "Not a dry run" in page
+        assert "This deletes files" in page
         signature = re.search(r'name="signature" value="([^"]+)"', page).group(1)
         client.post(
             "/shows/reset-unwatched",

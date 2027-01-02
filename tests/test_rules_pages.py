@@ -77,7 +77,7 @@ def test_global_defaults_cover_size_space_and_dry_run(app, client, tmp_path):
     # Every library is in dry run by default: the full notice is on Overview,
     # Review and the retention rules, and every other page has the pill in its
     # header.
-    assert "Dry run is on for every library." in client.get("/review").text
+    assert "Curatarr isn't allowed to delete files." in client.get("/review").text
     overview = client.get("/").text
     assert "status-pill-warning" in overview and "dry-run-banner" in overview
     history = client.get("/history").text
@@ -97,7 +97,7 @@ def test_global_defaults_cover_size_space_and_dry_run(app, client, tmp_path):
         "disk_path": str(tmp_path),
     }
     library_page = client.get(f"/rules/retention?scope={shows.id}").text
-    assert "Currently in effect: No (global default)" in library_page
+    assert "Currently in effect: Yes (global default)" in library_page
     assert "dry-run-banner" not in client.get("/review").text
     assert "status-pill-warning" not in client.get("/").text
     # A library can still keep itself in dry run.
@@ -106,8 +106,8 @@ def test_global_defaults_cover_size_space_and_dry_run(app, client, tmp_path):
     db.session.add(movies)
     db.session.commit()
     banner = client.get("/review").text
-    assert "<strong>Deletion is on for:</strong> Films." in banner
-    assert "<strong>Dry run (nothing is removed) for:</strong> Rules TV." in banner
+    assert "<strong>Curatarr may delete files in:</strong> Films." in banner
+    assert "<strong>Not in:</strong> Rules TV." in banner
     status = client.get("/api/v1/status").get_json()
     assert status["dry_run"] is False
     assert status["deleting_libraries"] == ["Films"]

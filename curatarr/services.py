@@ -106,8 +106,11 @@ def check_integration(kind):
     return row.health_state
 
 
-def resolved_policy(media):
-    global_values = setting("global_policy", {})
+def resolved_policy(media, global_values=None):
+    """(policy, where each value comes from). global_values: others to try in
+    place of the saved global ones (cleanup_trial.py)."""
+    if global_values is None:
+        global_values = setting("global_policy", {})
     library_values = media.library.policy.policy_json if media.library.policy else {}
     title_values = media.override.override_json if media.override else {}
     return effective_policy(

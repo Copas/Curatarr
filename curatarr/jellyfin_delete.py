@@ -137,7 +137,7 @@ def _delete_now(media, candidate, who, where="in Jellyfin") -> tuple[int, dict]:
     _start_now(candidate.id)
     policy, _ = resolved_policy(media)
     if policy["dry_run"]:
-        message = f"Dry run: {media.title} isn't deleted; History says what would be."
+        message = f"{media.title} isn't deleted: Curatarr isn't allowed to delete files there."
     else:  # films only: a show's Delete is _show
         message = f"{media.title} is being deleted."
     return 200, {"handled": True, "result": "deleting", "message": message}

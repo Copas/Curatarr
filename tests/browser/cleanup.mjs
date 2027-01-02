@@ -22,4 +22,19 @@ export default {
     const saved = await js(value("notice_days"));
     return after.said.includes("Not saved") && after.days === "21" && after.on === "true" && after.low === "5" && saved !== "21" ? true : { after, saved };
   },
+  async "a test with other settings shows both, and saves nothing"({ go, js, sleep }) {
+    await go("/cleanup-preview");
+    const shut = await js(`document.getElementById("trial-settings").open`);
+    await js(`{ const f = document.getElementById("trial"); f.elements.free.value = "5"; f.elements.purge_strategy.value = "big_shows_first"; f.elements.find.value = "demo"; f.requestSubmit(); }`);
+    await sleep(3500);
+    const seen = await js(`({ heads: [...document.querySelectorAll(".trial-sums thead th")].map((h) => h.innerText), picks: document.querySelectorAll(".trial-picks tbody tr").length, found: document.querySelectorAll("#found-heading + ul li").length, open: document.getElementById("trial-settings").open, use: !!document.querySelector('form[action$="/cleanup-preview/use"]'), top: document.getElementById("results").getBoundingClientRect().top < innerHeight / 2, wide: document.documentElement.scrollWidth > innerWidth })`);
+    await go("/rules/retention");
+    const saved = await js(value("purge_strategy"));
+    return !shut && seen.heads.length === 3 && seen.picks > 0 && seen.found > 0 && seen.open && seen.use && seen.top && !seen.wide && saved !== "big_shows_first" ? true : { shut, seen, saved };
+  },
+  async "deleting files is asked as Yes or No"({ go, js }) {
+    await go("/rules/retention");
+    const asked = await js(`{ const s = document.querySelector('[name="dry_run"]'); [s.closest("label").innerText.split("\\n")[0].trim(), ...[...s.options].map((o) => o.value + "=" + o.innerText)].join("|"); }`);
+    return asked === "Allow Curatarr to delete files|false=Yes|true=No" ? true : asked;
+  },
 };

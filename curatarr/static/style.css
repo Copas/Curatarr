@@ -614,6 +614,7 @@
     .table-stack td { border: 0; padding: .1rem 0; }
     .table-stack td[data-label]::before { content: attr(data-label) " · "; color: var(--app-muted); font-size: .8rem; }
     .table-stack td.is-blank { display: none; }
+    .trial-results .table-stack th { display: block; border: 0; padding: .1rem 0; }
     .table-stack td[colspan] { padding: .5rem 0; }
   }
 
@@ -629,7 +630,8 @@
     a:hover { text-decoration: underline; }
   }
   .settings-pages [hidden] { display: none; }
-  .rule-field { scroll-margin-top: 5rem; }
+  .trial-picks th .small { font-weight: 400; }
+  .rule-field, .trial-results { scroll-margin-top: 5rem; }
   .rule-field:target { outline: 2px solid var(--app-accent); outline-offset: .4rem; border-radius: .4rem; }
 
   /* Library: its filters, the tick on a poster, and the bar for ticked titles */

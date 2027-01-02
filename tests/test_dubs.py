@@ -237,7 +237,7 @@ def test_dry_run_keeps_the_file(dub_env, monkeypatch):
     _movie(PATH)
     dub_jobs.sweep()
     monkeypatch.setattr(dub_jobs, "_dry_run", lambda media: True)
-    with pytest.raises(ValueError, match="dry run"):
+    with pytest.raises(ValueError, match="isn't allowed to delete files"):
         dub_jobs.replace(db.session.query(ChapterState).one())
     assert radarr.calls == []
 

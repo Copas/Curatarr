@@ -190,7 +190,7 @@ def test_dry_run_replaces_nothing(picking):
     sonarr, media, part = picking
     set_setting("global_policy", {"dry_run": True})
     db.session.commit()
-    with pytest.raises(ValueError, match="Dry run"):
+    with pytest.raises(ValueError, match="isn't allowed to delete files"):
         _pick(media, part)
     assert sonarr.calls == []
 

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% macro shown(value, kind=none) %}{% if kind == 'size' and value is not none %}{{ value|size }}{% else %}{{ value|choice_label }}{% endif %}{% endmacro %}
+{% macro shown(value, kind=none, key='') %}{% if key == 'dry_run' %}{{ 'No' if value|string|lower == 'true' else 'Yes' }}{% elif kind == 'size' and value is not none %}{{ value|size }}{% else %}{{ value|choice_label }}{% endif %}{% endmacro %}
 {% macro source_name(source) %}{{ {'default': 'built-in default', 'global': 'global default', 'library': 'this library', 'title': 'title override'}.get(source, source) }}{% endmacro %}
 {% block content %}
 <div class="eyebrow">{{ 'One library' if library else 'Every library' }}</div><h1>{{ heading }}{% if library %} · {{ library.name }}{% endif %}</h1>
@@ -20,7 +20,7 @@
   {#- Blank only means something when a library inherits, when a review mode
       follows the main review mode, or for the media-type-specific strategy. -#}
   {% if key == 'disk_path' and fallback[key] is none %}{% set blank_label = 'Found automatically' %}
-  {% elif library %}{% set blank_label = 'Inherit (' ~ (shown(fallback[key], kind)|trim if fallback[key] is not none else ('not set' if kind in ('size', 'number', 'text') else 'same as review mode')) ~ ')' %}
+  {% elif library %}{% set blank_label = 'Inherit (' ~ (shown(fallback[key], kind, key)|trim if fallback[key] is not none else ('not set' if kind in ('size', 'number', 'text') else 'same as review mode')) ~ ')' %}
   {% elif key == 'purge_strategy' %}{% set blank_label = 'Depends on library type (TV: oldest unwatched first; movies: oldest watched non-favorites first)' %}
   {% elif fallback[key] is none %}{% set blank_label = 'Not set' if kind in ('size', 'number', 'text') else 'Same as review mode' %}
   {% else %}{% set blank_label = none %}{% endif %}
@@ -30,11 +30,11 @@
   {% elif kind == 'number' %}<input class="form-control" type="number" min="0" name="{{ key }}" value="{{ current if current is not none else '' }}"{% if blank_label %} placeholder="{{ blank_label }}"{% endif %}>
   {% elif kind == 'text' %}<input class="form-control" type="text" name="{{ key }}" value="{{ current or '' }}" placeholder="{{ blank_label or '' }}" spellcheck="false" autocapitalize="none" autocorrect="off"{% if key == 'disk_path' %} aria-describedby="disks-found"{% endif %}>
   {% else %}<select class="form-select" name="{{ key }}">{% if blank_label %}<option value="">{{ blank_label }}</option>{% endif %}
-  {% for value in kind %}<option value="{{ value }}" {% if current is not none and current|string|lower == value %}selected{% endif %}>{{ value|choice_label }}</option>{% endfor %}</select>{% endif %}
-  </label>{% if key == 'disk_path' %}<late-part class="d-block form-text" id="disks-found" data-url="{{ url_for('main.rules_disks', scope=library.id if library else none) }}"><span class="late-note" role="status">Finding the disk…</span></late-part>{% elif library %}<div class="form-text">Currently in effect: {{ shown(effective.get(key), kind) }} ({{ source_name(sources.get(key, 'default')) }})</div>{% endif %}</div>
+  {% for value in kind %}<option value="{{ value }}" {% if current is not none and current|string|lower == value %}selected{% endif %}>{{ shown(value, key=key) if key == 'dry_run' else value|choice_label }}</option>{% endfor %}</select>{% endif %}
+  </label>{% if key == 'disk_path' %}<late-part class="d-block form-text" id="disks-found" data-url="{{ url_for('main.rules_disks', scope=library.id if library else none) }}"><span class="late-note" role="status">Finding the disk…</span></late-part>{% elif library %}<div class="form-text">Currently in effect: {{ shown(effective.get(key), kind, key) }} ({{ source_name(sources.get(key, 'default')) }})</div>{% endif %}</div>
 {% endfor %}
 </div><div class="border-top border-secondary-subtle mt-4 pt-3"><button class="btn btn-primary">Save {{ 'library policy' if library else 'global defaults' }}</button></div></form>
-{% if section == 'retention' %}<p class="mt-3"><a href="{{ url_for('main.first_to_go') }}">What goes first</a>: keep some titles longer than others, by director, list, genre or how they were added.</p><p><a href="{{ url_for('main.cleanup_preview') }}">Preview what free-space cleanup would pick</a> without changing anything.</p>{% endif %}
+{% if section == 'retention' %}<p class="mt-3"><a href="{{ url_for('main.first_to_go') }}">What goes first</a>: keep some titles longer than others, by director, list, genre or how they were added.</p><p><a href="{{ url_for('main.cleanup_preview') }}">Test cleanup</a>: pretend the disk is nearly full and see what would go, with these settings or others, without changing anything.</p>{% endif %}
 {% if library and not section %}<p class="mt-3"><a href="{{ url_for('main.rules', section='acquisition', scope=library.id) }}">Downloads</a> · <a href="{{ url_for('main.rules', section='retention', scope=library.id) }}">Cleanup</a></p>{% endif %}
 <script src="{{ url_for('static', filename='late-part.js', v='1') }}"></script>
 {% endblock %}

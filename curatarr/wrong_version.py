@@ -302,8 +302,8 @@ def replace(media) -> str:
 
     if _dry_run(media):
         raise ValueError(
-            "dry run is on for this library, so Curatarr won't delete files. "
-            "Turn dry run off, or replace them yourself"
+            "Curatarr isn't allowed to delete files in this library. "
+            "Allow it in Settings → Cleanup, or replace them yourself"
         )
     stored = dict(setting(KEY, {}) or {})
     verdict = (stored.get(media.id) or {}).get("verdict")

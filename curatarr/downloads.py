@@ -246,7 +246,8 @@ def _find(service, queue_id):
         raise ValueError("That download has finished or gone already.")
     if _dry_run_for(service, group):
         raise ValueError(
-            "Dry run is on for this library, so Curatarr won't remove downloads."
+            "Curatarr isn't allowed to delete files in this library, "
+            "so it won't remove downloads."
         )
     key = "episodeId" if service == "sonarr" else "movieId"
     targets = sorted({r.get(key) for r in group} - {None})

@@ -1,27 +1,54 @@
 {% extends 'base.html' %}
+{% from '_confirm.html' import confirm_submit %}
+{% block title %}Test cleanup · Curatarr{% endblock %}
 {% block content %}
-<h1>Cleanup preview</h1>
-<p class="text-secondary">See what free-space cleanup would pick if free space dropped to a given level, using the same rules, rankings, and live download queue the worker uses. Nothing is marked, badged, or deleted. Libraries without free-space enforcement are previewed as if it were on. Thresholds now: clean up below {{ low }} free, no notice below {{ critical }}.</p>
-<form method="get" class="card p-3 mb-4"><div class="row g-3 align-items-end">
-  <div class="col-md-3"><label class="form-label w-100">Pretend free space is (%)<input class="form-control" type="number" step="any" min="0" max="100" name="free" value="{{ free }}"></label></div>
-  <div class="col-md-6"><label class="form-label w-100">Disk path (leave blank to find it)<input class="form-control" type="text" name="path" spellcheck="false" autocapitalize="none" autocorrect="off" value="{{ disk_path }}" placeholder="Found automatically"></label></div>
-  <div class="col-md-3"><button class="btn btn-primary w-100">Preview</button></div>
-</div></form>
-{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-{% if result %}
-  {% if result.unmeasured %}<div class="alert alert-warning">Could not measure the disk for: {{ result.unmeasured|join(', ') }}. <a href="{{ url_for('main.rules', section='retention') }}#rule-disk_path">Settings → Cleanup</a> says why.</div>{% endif %}
-  {% for disk in result.disks %}
-  <div class="card p-3 mb-4">
-    <h2 class="h5">{{ disk.libraries|join(', ') }}</h2>
-    <p class="mb-2">Disk: {{ disk.total|size }} · actually free {{ disk.actual_free|size }} ({{ '%.1f'|format(disk.actual_free / disk.total * 100) }}%) · pretending {{ disk.free|size }} free ({{ '%.1f'|format(disk.free / disk.total * 100) }}%, {{ disk.level }}).<br>
-    Needs {{ disk.needed|size }} freed to get back to the threshold. {{ disk.eligible }} titles are eligible; {{ disk.picks|length }} would be picked{% if disk.level == 'critical' %} and removed without a notice period{% else %} and marked Leaving Soon{% endif %}.</p>
-    {% if disk.deficit %}<div class="alert alert-warning">Even every eligible title is {{ disk.deficit|size }} short of the threshold.</div>{% endif %}
-    <div class="table-responsive"><table class="table"><thead><tr><th>#</th><th>Title</th><th>Library</th><th>Frees</th><th>Running total</th><th>Last watched</th><th>Added</th><th>Favorite</th></tr></thead><tbody>
-    {% for row in disk.picks %}<tr><td>{{ loop.index }}</td><td><a href="{{ url_for('main.title', media_id=row.media.id) }}">{{ row.media|labelled }}</a>{{ jellyfin_link_for(row.media) }}</td><td>{{ row.library }}</td><td>{{ row.size|size }}</td><td>{{ row.running|size }}</td><td>{{ row.last_activity|when('date') if row.last_activity else 'Never' }}</td><td>{{ row.added|when('date') if row.added else '—' }}</td><td>{{ 'Yes' if row.favorite else 'No' }}</td></tr>{% endfor %}
-    </tbody></table></div>
+{% macro field(key, label, kind) %}{% set value = tried[key] %}<div class="col-md-6"><label class="form-label w-100">{{ label }}
+  {% if kind == 'number' %}<input class="form-control" type="number" min="0" inputmode="numeric" name="{{ key }}" value="{{ value }}">
+  {% else %}<select class="form-select" name="{{ key }}">{% if key == 'purge_strategy' %}<option value="">Depends on library type</option>{% endif %}{% for option in kind %}<option value="{{ option }}"{% if value == option %} selected{% endif %}>{{ option|choice_label }}</option>{% endfor %}</select>{% endif %}</label></div>{% endmacro %}
+{% macro told(run) %}{% if run is none %}Nothing: there's enough free{% else %}{{ run.picks|length }} title{{ '' if run.picks|length == 1 else 's' }}{% endif %}{% endmacro %}
+{% macro cell(run, kind) %}{% set n = run.kinds.get(kind) if run else none %}{% if n %}{{ n[0] }} · {{ n[1]|size }}{% else %}None{% endif %}{% endmacro %}
+<p class="mb-2"><a class="link-secondary" href="{{ url_for('main.rules', section='retention') }}">&larr; Cleanup</a></p>
+<header class="page-heading"><div><h1>Test cleanup</h1><p class="text-secondary mb-0">Pretend the disk is nearly full and see what cleanup would do, with your settings or with others. It goes through the same steps as the real thing, but nothing is deleted, marked or saved, and no poster changes.</p></div></header>
+<form method="get" action="{{ url_for('main.cleanup_preview', _anchor='results') }}" class="card p-3 mb-4" id="trial" aria-label="What to test"><div class="row g-3 align-items-end">
+  <div class="col-md-4"><label class="form-label w-100">Pretend free space is (%)<input class="form-control" type="number" step="any" min="0" max="100" inputmode="decimal" name="free" value="{{ free }}"></label></div>
+  <div class="col-md-4"><label class="form-label w-100">Or pretend this much is added (TB)<input class="form-control" type="number" step="any" min="0" inputmode="decimal" name="adding" value="{{ adding }}"></label></div>
+  <div class="col-md-4"><label class="form-label w-100">Where does this title stand? (optional)<input class="form-control" type="search" name="find" value="{{ find }}" autocomplete="off"></label></div>
   </div>
-  {% else %}
-  {% if not result.unmeasured %}<div class="alert alert-success">At {{ free }}% free, every disk is at or above its low threshold, so nothing would be picked.</div>{% endif %}
-  {% endfor %}
+  <details class="mt-3" id="trial-settings"{% if changed or error %} open{% endif %}><summary>Try other settings</summary><p class="small text-secondary mt-2">Only for this test. They start as they are now: clean up below {{ low }} free, no notice below {{ critical }}.</p>
+  <div class="row g-3 align-items-end">{% for key, label, kind in fields %}{{ field(key, label, kind) }}{% endfor %}
+  <div class="col-md-6"><label class="form-label w-100">Disk path (leave blank to find it)<input class="form-control" type="text" name="path" spellcheck="false" autocapitalize="none" autocorrect="off" value="{{ disk_path }}" placeholder="Found automatically"></label></div></div></details>
+  <div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary">Run the test</button>{% if result or error %}<a class="btn btn-outline-secondary" href="{{ url_for('main.cleanup_preview') }}">Start over</a>{% endif %}</div>
+</form>
+<div id="results" class="trial-results">
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% if not enforced %}<p class="small text-secondary">Free-space enforcement is off, so cleanup does none of this by itself. <a href="{{ url_for('main.rules', section='retention') }}#rule-free_space_enabled">Turn it on</a> when you like what you see.</p>{% endif %}
+{% if result %}
+{% if result.unmeasured %}<div class="alert alert-warning">Could not measure the disk for: {{ result.unmeasured|join(', ') }}. <a href="{{ url_for('main.rules', section='retention') }}#rule-disk_path">Settings → Cleanup</a> says why.</div>{% endif %}
+{% if changed %}<section class="card p-3 mb-4" aria-labelledby="tried-heading"><h2 class="h5" id="tried-heading">What you're trying</h2><ul class="mb-2">{% for key, label, value in changed %}<li>{{ label }}: <strong>{{ value|choice_label if value is not none else 'depends on library type' }}</strong></li>{% endfor %}</ul>
+  {% if own %}<p class="small text-secondary mb-2">{{ own|join(', ') }} {{ 'has its' if own|length == 1 else 'have their' }} own setting for some of this, which this doesn't change.</p>{% endif %}
+  <form method="post" action="{{ url_for('main.cleanup_preview_use') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% for key, label, value in changed %}<input type="hidden" name="{{ key }}" value="{{ value if value is not none else '' }}">{% endfor %}{{ confirm_submit('Use these settings', 'Save them for every library? Cleanup goes by them from then on.', 'Save', style='btn-outline-primary', confirm_style='btn-primary') }}</form></section>{% endif %}
+{% if result.found is not none %}<section class="card p-3 mb-4" aria-labelledby="found-heading"><h2 class="h5" id="found-heading">“{{ find }}”</h2>
+  {% if result.found %}<ul class="list-unstyled mb-0">{% for row in result.found %}<li class="rule-row py-2 border-bottom border-secondary-subtle"><div><a href="{{ url_for('main.title', media_id=row.media.id) }}">{{ row.media|labelled }}</a><div class="small text-secondary">{{ row.why }}</div></div><span class="small{% if row.picked %} text-warning{% endif %}">{{ row.says }}</span></li>{% endfor %}</ul>
+  {% elif result.disks %}<p class="text-secondary mb-0">No title with that in its name.</p>{% else %}<p class="text-secondary mb-0">Nothing would be picked, so there's no line to stand in. Pretend there's less space.</p>{% endif %}</section>{% endif %}
+{% for disk in result.disks %}{% set run = disk.trial if changed else disk.now %}
+<section class="card p-3 mb-4 trial-disk"><h2 class="h5">{{ disk.libraries|join(', ') }}</h2>
+  <p class="mb-2">Really {{ disk.actual_free|size }} free of {{ disk.total|size }} ({{ '%.1f'|format(disk.actual_free / disk.total * 100) }}%). Pretending {{ disk.free|size }} free ({{ '%.1f'|format(disk.free / disk.total * 100) }}%{% if run %}, {{ 'critical' if run.level == 'critical' else 'low' }}{% endif %}).
+  {% if run %}{{ run.needed|size }} has to go to get back to the limit. {{ run.picks|length }} of the {{ run.could }} titles that could go would be picked.{% else %}That's enough, so nothing would be picked.{% endif %}</p>
+  {% if run and run.deficit %}<div class="alert alert-warning">Even every title that can go is {{ run.deficit|size }} short of the limit.</div>{% endif %}
+  {% if run and run.level == 'low' and result.compressing %}<p class="small text-secondary">{{ result.compressing.source }} still has files to make smaller, so cleanup would wait for that first.</p>{% endif %}
+  {% if run or disk.now %}<div class="table-responsive" role="region" tabindex="0" aria-label="What would go, in short"><table class="table table-stack trial-sums"><thead><tr><th scope="col">What goes</th><th scope="col">{{ 'Your settings now' if changed else 'With your settings' }}</th>{% if changed %}<th scope="col">What you're trying</th>{% endif %}</tr></thead><tbody>
+    <tr><th scope="row">In all</th><td data-label="Now">{{ told(disk.now) }}{% if disk.now %} · {{ disk.now.freed|size }}{% endif %}</td>{% if changed %}<td data-label="Trying">{{ told(disk.trial) }}{% if disk.trial %} · {{ disk.trial.freed|size }}{% endif %}</td>{% endif %}</tr>
+    {% for kind in kinds %}{% if (disk.now and kind in disk.now.kinds) or (disk.trial and kind in disk.trial.kinds) %}<tr><th scope="row">{{ kind }}</th><td data-label="Now">{{ cell(disk.now, kind) }}</td>{% if changed %}<td data-label="Trying">{{ cell(disk.trial, kind) }}</td>{% endif %}</tr>{% endif %}{% endfor %}
+  </tbody></table></div>{% endif %}
+  {% if disk.spared %}<details class="mb-3"><summary>{{ disk.spared|length }} title{{ '' if disk.spared|length == 1 else 's' }} would stay that go with your settings now</summary><ul class="small mt-2 mb-0">{% for row in disk.spared %}<li>{{ row.media|labelled }} · {{ row.size|size }}</li>{% endfor %}</ul></details>{% endif %}
+  {% if run %}{% if run.kept %}<details class="mb-3"><summary>What's left alone, and why</summary><ul class="small mt-2 mb-0">{% for reason, count, size in run.kept %}<li>{{ reason }}: {{ count|commas }} title{{ '' if count == 1 else 's' }}{% if size %} · {{ size|size }}{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+  <h3 class="h6">In the order they'd go</h3>
+  <div class="table-responsive" role="region" tabindex="0" aria-label="Titles that would go"><table class="table table-stack trial-picks"><thead><tr><th scope="col">#</th><th scope="col">Title</th><th scope="col">Why</th><th scope="col">Frees</th><th scope="col">Freed so far</th><th scope="col">What happens</th></tr></thead><tbody>
+  {% for row in run.picks %}<tr><td data-label="Number">{{ loop.index }}</td><th scope="row"><a href="{{ url_for('main.title', media_id=row.media.id) }}">{{ row.media|labelled }}</a>{{ jellyfin_link_for(row.media) }}{% if row.new %} <span class="badge text-bg-warning">Only with these settings</span>{% endif %}<div class="small text-secondary">{{ row.library }}</div></th><td data-label="Why">{{ row.why }}</td><td data-label="Frees" class="text-nowrap">{{ row.size|size }}</td><td data-label="Freed so far" class="text-nowrap">{{ row.running|size }}</td><td data-label="What happens">{{ row.then }}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+</section>
+{% else %}{% if not result.unmeasured %}<div class="alert alert-success">Every disk would still have enough free, so nothing would be picked.</div>{% endif %}{% endfor %}
+<p class="small text-secondary">This is today's library: it can't know what people will watch meanwhile, and playing a title takes it off the list. Library-size limits and cleanup of unwatched titles aren't part of this test.</p>
 {% endif %}
+</div>
 {% endblock %}

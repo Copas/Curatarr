@@ -178,7 +178,9 @@ def choose(media, part, copy, who=None) -> str:
     if waiting(media, part) and not waiting(media, part).get("trouble"):
         raise ValueError("A copy you picked is already on its way")
     if _has(part) and resolved_policy(media)[0]["dry_run"]:
-        raise ValueError("Dry run is on, so Curatarr won't replace the file")
+        raise ValueError(
+            "Curatarr isn't allowed to delete files here, so it won't replace this one"
+        )
     service = app_of(media)
     label = _label(media, part)
     client(service).grab({"guid": copy["guid"], "indexerId": copy["indexer"]})

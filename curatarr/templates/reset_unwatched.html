@@ -13,8 +13,8 @@
     <li>"Unwatched" means Curatarr has never seen anyone start an episode, including viewing from before Curatarr was installed if Jellyfin did not record it.</li>
   </ul>
 </div>
-{% if live_libraries %}<div class="alert alert-warning"><strong>Not a dry run:</strong> {{ live_libraries|join(', ') }} {{ 'is' if live_libraries|length == 1 else 'are' }} live, so files in {{ 'it' if live_libraries|length == 1 else 'them' }} will really be deleted.</div>
-{% else %}<div class="alert alert-info">Every affected library is in <strong>dry run</strong>: Curatarr records what it would delete, but nothing is actually deleted.</div>{% endif %}
+{% if live_libraries %}<div class="alert alert-warning"><strong>This deletes files</strong> in {{ live_libraries|join(', ') }}.</div>
+{% else %}<div class="alert alert-info">Curatarr <strong>isn't allowed to delete files</strong> in any of these libraries: it notes what it would delete in History, and nothing goes.</div>{% endif %}
 {% endif %}
 
 <form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
@@ -29,7 +29,7 @@
 <div class="table-responsive"><table class="table align-middle">
 <thead><tr><th>Show</th><th class="text-end">On disk</th><th class="text-end">Frees</th><th>Added</th></tr></thead>
 <tbody>{% for row in plan %}<tr>
-  <td><a href="{{ url_for('main.title', media_id=row.media.id) }}">{{ row.media|labelled }}</a>{{ jellyfin_link_for(row.media) }}<div class="small text-secondary">{{ row.library }}{% if row.dry_run %} · dry run{% endif %}</div></td>
+  <td><a href="{{ url_for('main.title', media_id=row.media.id) }}">{{ row.media|labelled }}</a>{{ jellyfin_link_for(row.media) }}<div class="small text-secondary">{{ row.library }}{% if row.dry_run %} · deleting is off{% endif %}</div></td>
   <td class="text-end text-nowrap">{{ row.on_disk|size }}</td>
   <td class="text-end text-nowrap">{{ row.frees|size }}</td>
   <td class="text-nowrap">{{ row.media.added_at|when('date') if row.media.added_at else '—' }}</td>

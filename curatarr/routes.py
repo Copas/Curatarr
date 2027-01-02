@@ -742,12 +742,12 @@ def action_name(action):
         )
         if candidate is not None and candidate.target_part_ids:
             return (
-                "Dry run: would delete episodes"
+                "Would have deleted episodes"
                 if action.action_type == "would_delete"
                 else "Episodes deleted"
             )
         if action.action_type == "would_delete":
-            return "Dry run: would reset" if series else "Dry run: would delete"
+            return "Would have reset" if series else "Would have deleted"
         return "Reset to first episodes" if series else "Deleted"
     return (
         ACTION_WORDS.get(action.action_type)
@@ -796,7 +796,7 @@ STATE_WORDS = {
     "PENDING": "Queued",
     "RUNNING": "Under way",
     "SUCCEEDED": "Done",
-    "DRY_RUN": "Dry run",
+    "DRY_RUN": "Deleting is off",
     "FAILED_RETRYABLE": "Trying again",
     "FAILED_FINAL": "Failed",
     "UNKNOWN_RECONCILE": "Checking",
@@ -2313,8 +2313,9 @@ def title_reset(media_id):
         )
     elif result == "dry_run":
         flash(
-            f"Dry run: {media.title} would be reset to its always-keep episodes "
-            f"(freeing {size_label(candidate.reclaimable_bytes)}). Nothing was deleted.",
+            f"{media.title} would be reset to its always-keep episodes "
+            f"(freeing {size_label(candidate.reclaimable_bytes)}). Nothing was deleted: "
+            "Curatarr isn't allowed to delete files there.",
             "info",
         )
     elif result == "deferred":
@@ -2547,7 +2548,8 @@ POLICY_FIELDS = {
     ),
     "low_pressure_review_mode": ("Below low free space", MODES),
     "critical_pressure_review_mode": ("Below critical free space (no notice)", MODES),
-    "dry_run": ("Dry run", ["true", "false"]),
+    # Stored the other way round: "Yes" here is dry_run false (rules.html).
+    "dry_run": ("Allow Curatarr to delete files", ["false", "true"]),
 }
 RULE_SECTIONS = {
     "acquisition": (
@@ -2645,38 +2647,100 @@ def rules_disks():
 
 @bp.get("/cleanup-preview")
 def cleanup_preview():
-    from .lifecycle import preview_cleanup
+    """Test cleanup: a pretend full disk, and settings tried without saving."""
+    from . import cleanup_trial
     from .policy import effective_policy as resolve
     from .policy import free_target_label
 
-    defaults, _ = resolve("series", setting("global_policy", {}), {})
-    disk_path = request.args.get("path", defaults["disk_path"] or "").strip()
-    raw = request.args.get("free", "").strip()
-    result, error, free = None, None, None
-    if raw:
-        try:
-            free = float(raw)
-            if not 0 <= free <= 100:
-                raise ValueError
-        except ValueError:
-            error = "Enter a free-space percentage between 0 and 100."
-        else:
-            result = preview_cleanup(free, disk_path or None)
+    stored = setting("global_policy", {}) or {}
+    saved, _ = resolve("series", stored, {})
+    disk_path = request.args.get("path", saved["disk_path"] or "").strip()
+    free, adding = (request.args.get(k, "").strip() for k in ("free", "adding"))
+    find = request.args.get("find", "").strip()
+    result, error, values, changed = None, None, stored, []
+    try:
+        values, changed = cleanup_trial.choices(request.args)
+        if free or adding:
+            pretend = _pretend_space(free, adding)
+            result = cleanup_trial.run(
+                **pretend,
+                disk_path=disk_path or None,
+                values=values if changed else None,
+                find=find,
+            )
+    except ValueError as exc:
+        error = str(exc)
+        name = error.removeprefix("Invalid ")
+        if name in POLICY_FIELDS:
+            error = f"That isn't a number that works for “{POLICY_FIELDS[name][0]}”."
+    # None where films and shows each have their own until one is chosen.
+    tried = resolve("series", values, {})[0] if not error else saved
+    tried = tried | {"purge_strategy": values.get("purge_strategy")}
+    sized = stored.get("low_free_bytes") or stored.get("critical_free_bytes")
     return render_template(
         "cleanup_preview.html",
-        free=free if free is not None else max(defaults["low_free_percent"] - 1, 0),
+        free=free if free or adding else max(saved["low_free_percent"] - 1, 0),
+        adding=adding,
+        find=find,
         disk_path=disk_path,
-        low=free_target_label(defaults).removesuffix(" free"),
+        low=free_target_label(saved).removesuffix(" free"),
         critical=free_target_label(
-            defaults
+            saved
             | {
-                "low_free_percent": defaults["critical_free_percent"],
-                "low_free_bytes": defaults["critical_free_bytes"],
+                "low_free_percent": saved["critical_free_percent"],
+                "low_free_bytes": saved["critical_free_bytes"],
             }
         ).removesuffix(" free"),
+        enforced=saved["free_space_enabled"],
+        fields=[
+            (key, *POLICY_FIELDS[key])
+            for key in cleanup_trial.TRY
+            if not (sized and key.endswith("_percent"))
+        ],
+        kinds=cleanup_trial.KINDS,
+        tried=tried,
+        changed=[
+            (key, POLICY_FIELDS[key][0], values.get(key, tried[key])) for key in changed
+        ],
+        own=cleanup_trial.own_settings(changed),
         result=result,
         error=error,
     )
+
+
+def _pretend_space(free, adding) -> dict:
+    """What the disk is to be pretended to have, from Test cleanup's two boxes:
+    what's added counts when both are filled in."""
+    from math import isfinite
+
+    from .cleanup_trial import TB
+
+    try:
+        amount = float(adding or free)
+    except ValueError:
+        amount = -1
+    if adding:
+        if not isfinite(amount) or amount < 0:
+            raise ValueError("Enter how much is added, in TB, such as 5.")
+        return {"adding": round(amount * TB)}
+    if not 0 <= amount <= 100:
+        raise ValueError("Enter a free-space percentage between 0 and 100.")
+    return {"free_percent": amount}
+
+
+@bp.post("/cleanup-preview/use")
+def cleanup_preview_use():
+    """Save the settings Test cleanup was trying, for every library."""
+    from .cleanup_trial import TRY
+
+    try:
+        save_policy_layer(None, request.form, [k for k in TRY if k in request.form])
+    except (ValueError, TypeError) as exc:
+        db.session.rollback()
+        flash(f"Not saved. {exc}", "danger")
+        return redirect(url_for("main.cleanup_preview"))
+    flash("Saved. Cleanup uses these settings from now on.", "success")
+    return redirect(url_for("main.rules", section="retention"))
 
 
 @bp.route("/rules/<section>", methods=["GET", "POST"])

@@ -145,7 +145,9 @@ def request(media, numbers, who=None, *, lower=False) -> str:
     if media.media_type != "series" or not media.sonarr_id:
         raise ValueError("Sonarr doesn't have this show")
     if resolved_policy(media)[0]["dry_run"]:
-        raise ValueError("Dry run is on, so Curatarr won't replace any files")
+        raise ValueError(
+            "Curatarr isn't allowed to delete files here, so it won't replace any"
+        )
     allowed = [r["number"] for r in seasons(media) if r["can"]]
     chosen = [n for n in allowed if n in set(numbers)]
     if not chosen:

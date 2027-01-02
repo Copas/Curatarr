@@ -2,7 +2,8 @@ import os
 from datetime import timedelta
 
 from curatarr import db, watch_history
-from curatarr.lifecycle import first_to_go, preview_cleanup
+from curatarr.cleanup_trial import run
+from curatarr.lifecycle import first_to_go
 from curatarr.models import (
     Library,
     LifecycleAction,
@@ -12,7 +13,7 @@ from curatarr.models import (
     UserMediaState,
     utcnow,
 )
-from curatarr.services import set_setting
+from curatarr.services import set_setting, setting
 
 
 class NasNotReported:
@@ -64,7 +65,8 @@ def test_preview_shows_only_enough_and_changes_nothing(
     _setup(monkeypatch, tmp_path)
     # Pretend 10% free: 50 bytes are needed to get back to 15%, so two 40s.
     page = client.get(f"/cleanup-preview?free=10&path={tmp_path}").text
-    assert "2 would be picked and marked Leaving Soon" in page
+    assert "2 of the 4 titles that could go would be picked" in page
+    assert "Leaving Soon, then goes after 14 days" in page
     assert page.index(">Film 1<") < page.index(">Film 2<")  # oldest first
     assert ">Film 3<" not in page
     assert db.session.query(PurgeCandidate).count() == 0
@@ -88,9 +90,8 @@ def test_preview_flags_disks_it_cannot_measure(app, client, monkeypatch, tmp_pat
 def test_preview_page_sits_under_cleanup(app, client):
     page = client.get("/cleanup-preview").text
     assert 'href="/rules/retention" aria-current="page">Cleanup<' in page
-    assert "Preview" in page
-    retention = client.get("/rules/retention").text
-    assert "Preview what free-space cleanup would pick" in retention
+    assert "<h1>Test cleanup</h1>" in page
+    assert "Test cleanup" in client.get("/rules/retention").text
 
 
 def test_films_and_shows_on_one_disk_follow_the_chosen_order(
@@ -158,10 +159,10 @@ def test_films_and_shows_on_one_disk_follow_the_chosen_order(
         chosen = {"purge_strategy": strategy} if strategy else {}
         set_setting("global_policy", {"disk_path": str(tmp_path)} | chosen)
         db.session.commit()
-        (disk,) = preview_cleanup(0, str(tmp_path))["disks"]
+        (disk,) = run(free_percent=0, disk_path=str(tmp_path))["disks"]
         (everything,) = first_to_go()
         assert disk["libraries"] == ["Movies", "Shows"]
-        picks = [row["media"].title for row in disk["picks"]]
+        picks = [row["media"].title for row in disk["now"]["picks"]]
         full = [row["media"].title for row in everything["first"]]
         assert "Film 1" not in full and full[: len(picks)] == picks
         return picks, full
@@ -174,3 +175,90 @@ def test_films_and_shows_on_one_disk_follow_the_chosen_order(
     assert order("oldest_unwatched_first")[0] == ["Film 3", "Big show"]
     # None chosen: each kind of library has its own, so the films' is used.
     assert order(None)[0] == ["Film 2", "Film 4", "Film 3", "Big show"]
+
+
+def _watched(title, days, finished):
+    film = db.session.query(MediaIdentity).filter_by(title=title).one()
+    at = utcnow() - timedelta(days=days)
+    db.session.add(
+        UserMediaState(
+            media_identity_id=film.id, jellyfin_user_id="alex", last_played_at=at
+        )
+    )
+    db.session.commit()
+    watch_history.sync([(film.id, "alex", None, None, finished, at, 1)])
+
+
+def test_settings_are_tried_without_saving_then_used(
+    app, client, monkeypatch, tmp_path
+):
+    _setup(monkeypatch, tmp_path)
+    _watched("Film 1", 40, finished=True)
+    set_setting("global_policy", {"finished_movie_days": 60})
+    db.session.commit()
+    ask = f"/cleanup-preview?free=10&path={tmp_path}"
+    # As things are it's safe for 60 days, and the page says so when asked.
+    page = client.get(f"{ask}&find=film+1").text
+    assert "Left alone: finished too lately to go" in page
+    assert "Finished; last watched 40 days ago" in page
+    assert "Use these settings" not in page
+    # With 30 it goes, in place of one that goes now.
+    tried = client.get(
+        f"{ask}&find=film+1&finished_movie_days=30&purge_strategy=big_shows_first"
+    ).text
+    assert "Picked, number 1 in line" in tried and "Only with these settings" in tried
+    assert "1 title would stay that go with your settings now" in tried
+    assert "Use these settings" in tried
+    assert setting("global_policy") == {"finished_movie_days": 60}  # only tried
+    assert db.session.query(PurgeCandidate).count() == 0
+
+    client.post(
+        "/cleanup-preview/use",
+        data={
+            "finished_movie_days": "30",
+            "purge_strategy": "big_shows_first",
+            "dry_run": "false",  # not one of those that can be tried
+        },
+    )
+    assert setting("global_policy") == {"purge_strategy": "big_shows_first"}
+
+
+def test_what_happens_follows_the_review_mode(app, client, monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    ask = f"/cleanup-preview?path={tmp_path}"
+    asked = client.get(f"{ask}&free=10&low_pressure_review_mode=require_review").text
+    assert "Waits on To do for your OK" in asked
+    assert "Goes at once, with no notice" in client.get(f"{ask}&free=5").text
+
+
+def test_space_can_be_used_up_instead(app, monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    (disk,) = run(adding=500, disk_path=str(tmp_path))["disks"]
+    assert disk["free"] == 100 and len(disk["now"]["picks"]) == 2
+    (disk,) = run(adding=5000, disk_path=str(tmp_path))["disks"]
+    assert disk["free"] == 0
+
+
+def test_wrong_numbers_are_said_plainly(app, client, monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    for query, said in (
+        ("free=150", "between 0 and 100"),
+        ("free=nan", "between 0 and 100"),
+        ("adding=lots", "in TB, such as 5"),
+        ("adding=inf", "in TB, such as 5"),
+        ("free=10&finished_movie_days=-4", "Days a finished movie is safe"),
+        ("free=10&low_free_percent=5", "Critical free-space threshold"),
+    ):
+        page = client.get(f"/cleanup-preview?{query}")
+        assert page.status_code == 200 and said in page.text, query
+
+
+def test_every_reason_has_words():
+    import inspect
+    import re
+
+    from curatarr import cleanup_trial, policy
+
+    source = inspect.getsource(policy._left_alone) + inspect.getsource(policy.why_kept)
+    returned = " ".join(re.findall(r"return (.*)", source))
+    assert set(re.findall(r'"(\w+)"', returned)) == set(cleanup_trial.KEPT)

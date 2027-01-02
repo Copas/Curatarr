@@ -936,9 +936,7 @@ def fix(file_id, *, automatic=False, mode=None) -> str:
         .first()
     )
     if media is not None and plan != "move" and _dry_run(media):
-        raise ValueError(
-            "dry run is on for this library, so Curatarr won't delete files"
-        )
+        raise ValueError("Curatarr isn't allowed to delete files in this library")
     sonarr = client("sonarr")
     steps = []
     try:
@@ -1141,9 +1139,7 @@ def _redownload(file_id, finding, stored, automatic, *, remove=False) -> str:
         .first()
     )
     if media is not None and _dry_run(media):
-        raise ValueError(
-            "dry run is on for this library, so Curatarr won't delete files"
-        )
+        raise ValueError("Curatarr isn't allowed to delete files in this library")
     sonarr = client("sonarr")
     steps = []
     try:

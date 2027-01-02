@@ -314,5 +314,5 @@ def test_dry_run_and_empty_choices_ask_for_nothing(show):
         shrink_show.request(media, [])
     set_setting("global_policy", {"dry_run": True})
     db.session.commit()
-    with pytest.raises(ValueError, match="Dry run"):
+    with pytest.raises(ValueError, match="isn't allowed to delete files"):
         shrink_show.request(media, [1])

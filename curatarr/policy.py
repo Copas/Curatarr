@@ -261,55 +261,68 @@ def _aware(value: datetime | None) -> datetime | None:
     return value
 
 
-def eligible(
-    item: CandidateInput, policy: dict, now: datetime, *, healthy=True
-) -> bool:
+def _left_alone(item: CandidateInput, policy: dict, now: datetime, healthy) -> str:
+    """Why a title can't be cleaned up at all, as a word; "" if it can."""
     added = _aware(item.added_at)
     now = _aware(now)
-    if not healthy or not item.mapped or item.never_purge or item.active_queue:
-        return False
+    if item.never_purge:
+        return "never_purge"
+    if not healthy:
+        return "unreachable"
+    if not item.mapped:
+        return "unmapped"
+    if item.active_queue:
+        return "downloading"
     if item.in_playlist:
-        return False
+        return "playlist"
     if item.snoozed_until and _aware(item.snoozed_until) > now:
-        return False
+        return "snoozed"
     if item.held_until and _aware(item.held_until) > now:
-        return False
+        return "held"
     grace = policy["grace_days"]
     if item.from_list and item.list_grace_days is not None:
         grace = min(grace, item.list_grace_days)
     if added + timedelta(days=grace) > now:
-        return False
+        return "new"
     if (
         item.media_type == "series"
         and item.last_played_at
         and _aware(item.last_played_at) + timedelta(days=policy["tv_inactivity_days"])
         > now
     ):
-        return False
-    return item.size_bytes > 0
+        return "watched"
+    return "" if item.size_bytes > 0 else "nothing"
+
+
+def eligible(
+    item: CandidateInput, policy: dict, now: datetime, *, healthy=True
+) -> bool:
+    return not _left_alone(item, policy, now, healthy)
+
+
+def why_kept(item: CandidateInput, policy: dict, now: datetime, *, healthy=True) -> str:
+    """Why cleanup may not pick it to make room, as a word; "" if it may.
+
+    A film somebody watched lately isn't picked, as a show isn't (eligible):
+    one they finished for a shorter time than one they only started, since
+    they may come back to that. Removals people ask for don't go through this:
+    "leave after watched" is for films watched lately."""
+    if reason := _left_alone(item, policy, now, healthy):
+        return reason
+    if item.media_type != "movie" or not item.last_played_at:
+        return ""
+    safe = "finished_movie_days" if item.finished else "movie_inactivity_days"
+    if _aware(item.last_played_at) + timedelta(days=policy[safe]) > _aware(now):
+        return "finished" if item.finished else "watched"
+    return ""
 
 
 def can_make_room(
     item: CandidateInput, policy: dict, now: datetime, *, healthy=True
 ) -> bool:
     """Whether cleanup may pick it to free space or to get a library under its
-    size limit. A film somebody watched lately isn't picked, as a show isn't
-    (eligible): one they finished for a shorter time than one they only
-    started, since they may come back to that. Removals people ask for don't go through this: "leave after
-    watched" is for films watched lately."""
-    if not eligible(item, policy, now, healthy=healthy):
-        return False
-    return not (
-        item.media_type == "movie"
-        and item.last_played_at
-        and _aware(item.last_played_at)
-        + timedelta(
-            days=policy[
-                "finished_movie_days" if item.finished else "movie_inactivity_days"
-            ]
-        )
-        > _aware(now)
-    )
+    size limit."""
+    return not why_kept(item, policy, now, healthy=healthy)
 
 
 def inactivity_due(item: CandidateInput, policy: dict, now: datetime) -> bool:

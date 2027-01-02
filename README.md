@@ -73,7 +73,7 @@ It knows what your household cares about, too:
 1. **A title is picked**: the disk is running low and nobody has touched it for longest, or you chose **Remove** in Curatarr, or someone pressed **Delete** in a Jellyfin app (with the [Curatarr plugin for Jellyfin](jellyfin-plugin/README.md)).
 2. **Everyone can see it's going.** For the notice period (14 days by default) its poster, home-screen card and backdrop in Jellyfin count down the days, and it joins a **Leaving Soon** collection.
 3. **Anyone can save it** by pressing play. You can also **Keep** it, snooze it or protect it for good in Curatarr. The original pictures come back within seconds.
-4. **Otherwise it goes** through Radarr or Sonarr when the notice ends, so nothing downloads it straight back. In dry run (where every library starts), Curatarr only records what it would have removed.
+4. **Otherwise it goes** through Radarr or Sonarr when the notice ends, so nothing downloads it straight back. Until you allow Curatarr to delete files, it only records what it would have removed.
 
 ![Leaving Soon in Jellyfin: a red countdown tag on the poster, a ribbon on the home-screen card, and a smaller tag on the backdrop](docs/images/leaving-soon.png)
 
@@ -156,7 +156,8 @@ Everything Curatarr does, at a glance. **On** means it works as soon as Curatarr
 | [Disk map](docs/FEATURES.md#library) | Every title as a block the size of what it takes, coloured by how long since anyone watched it. | **On** |
 | [Disk forecast](docs/FEATURES.md#disk-forecast) | When each disk runs low at this week's pace, and what would go first. | **On** |
 | [Last call](docs/FEATURES.md#last-call) | Films nobody has watched in a while get a "Last call · ♥ to keep" banner and a Jellyfin collection, a few a week, before Leaving Soon; a heart in any app keeps one. | Off |
-| [Dry run](docs/FEATURES.md#before-anything-is-deleted) | Shows what would be removed, and why, without removing anything. | **On** for every library |
+| [Test cleanup](docs/FEATURES.md#test-cleanup) | Pretends the disk is nearly full and shows what would go, and why, with your settings or others. | Settings → Cleanup |
+| [Deleting files](docs/FEATURES.md#before-anything-is-deleted) | Curatarr deletes nothing until you allow it. | **Not allowed** in every library |
 | [Delete in any Jellyfin app](jellyfin-plugin/README.md) | Marks a film Leaving Soon instead of deleting its file behind Radarr's back; removes a show through Sonarr, files and all. | With the plugin |
 
 ### 📺 What to watch next
@@ -247,7 +248,7 @@ Nothing re-encodes the picture. The only thing ever encoded is an extra audio tr
 
 Curatarr was built on a real 8,000-file library and is careful by design:
 
-- **Dry run is on by default** for every library. Curatarr shows what it *would* remove and why, until you switch that off, or tell Guided setup what to do when space runs low.
+- **Nothing is deleted until you allow it.** Curatarr shows what it *would* remove and why, until you allow it to delete files, or tell Guided setup what to do when space runs low.
 - **Deletions only go through Sonarr or Radarr**, after Curatarr rechecks playback, grace periods, the download queue and connection health. If anything can't be verified, nothing is deleted.
 - **Replace never leaves you with nothing.** It confirms a better copy can be found before it deletes the one you have.
 - **File edits never re-encode the picture.** Chapters and track flags are written in place with `mkvpropedit` (an MP4 gets its chapters in a checked copy, since it can't be edited in place). Removing language tracks, or adding an extra audio track (the one thing that encodes, and only that track), writes a copy that's checked before it replaces the original, which keeps every original track. One change is made to a file at a time, and one planned before another change landed is left for next time.

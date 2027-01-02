@@ -352,7 +352,7 @@ def sweep() -> int:
             audio = [s for s in info.streams if s.get("codec_type") == "audio"]
             before = next((s for s in audio if s.get("default")), audio[0])
             if not writable or _dry_run(part.media):
-                record["skipped"] = reason or "dry run"
+                record["skipped"] = reason or "deleting is off"
             elif why == "language" and previous.get("not_english"):
                 # Already listened to. Radarr's or Sonarr's size for a file can
                 # differ from what's on disk: that mustn't mean hearing it again.

@@ -38,6 +38,7 @@ from .policy import (
     reclaimable_bytes,
     select_to_low_water,
     weighted_score,
+    why_kept,
 )
 from .services import (
     _active_candidate,
@@ -320,14 +321,18 @@ def _disk_pressure(media, policy):
     return required, level
 
 
-def _pressure_groups(now, queue, *, free_percent=None, disk_path=None):
+def _pressure_groups(
+    now, queue, *, pretend=None, disk_path=None, values=None, inputs=None
+):
     """Libraries grouped by the disk they live on, with each disk's shortfall.
 
-    free_percent and disk_path are only for the cleanup preview: they pretend
-    free space is at that level and enforcement is on with that path. Returns
-    (groups by disk key, names of libraries whose disk could not be measured).
+    The rest is for trying cleanup out (cleanup_trial.py): pretend gives the
+    free space to go by from a disk's (total, free), with enforcement on and
+    measured at disk_path; values are global settings to try; inputs keeps
+    what was read of each title for a second run. Returns (groups by disk key,
+    names of libraries whose disk could not be measured).
     """
-    preview = free_percent is not None
+    preview = pretend is not None
     groups, unmeasured = {}, []
     libraries = (
         db.session.query(Library)
@@ -343,7 +348,7 @@ def _pressure_groups(now, queue, *, free_percent=None, disk_path=None):
         )
         if not rows:
             continue
-        policy, _ = resolved_policy(rows[0])
+        policy, _ = resolved_policy(rows[0], values)
         if preview:
             policy = policy | {
                 "free_space_enabled": True,
@@ -355,7 +360,7 @@ def _pressure_groups(now, queue, *, free_percent=None, disk_path=None):
                 unmeasured.append(library.name)
             continue
         total, actual_free, key = measured
-        free = total * free_percent / 100 if preview else actual_free
+        free = pretend(total, actual_free) if preview else actual_free
         low, critical = free_targets(policy, total)
         if free >= low:
             continue
@@ -367,6 +372,7 @@ def _pressure_groups(now, queue, *, free_percent=None, disk_path=None):
                 "needed": 0,
                 "level": "low",
                 "items": [],
+                "left": {},
                 "policies": [],
                 "libraries": [],
                 "total": total,
@@ -383,17 +389,24 @@ def _pressure_groups(now, queue, *, free_percent=None, disk_path=None):
             kind = "sonarr" if media.media_type == "series" else "radarr"
             active_ids = queue.get(kind)
             arr_id = media.sonarr_id if kind == "sonarr" else media.radarr_id
-            item = _candidate_input(
-                media, active_ids is not None and arr_id in active_ids
-            )
-            media_policy, _ = resolved_policy(media)
-            if can_make_room(item, media_policy, now, healthy=active_ids is not None):
+            item = inputs.get(media.id) if inputs is not None else None
+            if item is None:
+                item = _candidate_input(
+                    media, active_ids is not None and arr_id in active_ids
+                )
+                if inputs is not None:
+                    inputs[media.id] = item
+            media_policy, _ = resolved_policy(media, values)
+            kept = why_kept(item, media_policy, now, healthy=active_ids is not None)
+            if kept:
+                group["left"][media.id] = (kept, item)
+            else:
                 group["items"].append(item)
     return groups, unmeasured
 
 
-def _select_from_group(group, now):
-    """Titles picked from one disk's pool, in order, until its shortfall is met."""
+def _in_order(group, now):
+    """One disk's pool, in the order its titles would go."""
     orders = {
         (p["purge_strategy"], p["meaningful_threshold"]) for p in group["policies"]
     }
@@ -404,8 +417,13 @@ def _select_from_group(group, now):
         strategies.pop() if len(strategies) == 1 else "oldest_watched_nonfavorite_first"
     )
     meaningful = orders.pop()[1] if len(orders) == 1 else 2
+    return rank(group["items"], strategy, now, meaningful)
+
+
+def _select_from_group(group, now):
+    """Titles picked from one disk's pool, in order, until its shortfall is met."""
     picks, reclaimed = [], 0
-    for item in rank(group["items"], strategy, now, meaningful):
+    for item in _in_order(group, now):
         if reclaimed >= group["needed"]:
             break
         picks.append(item)
@@ -445,57 +463,6 @@ def _pressure_selection(now, queue):
         if deficit:
             deficits.append((key, deficit))
     return selected, deficits
-
-
-def preview_cleanup(free_percent, disk_path=None):
-    """What free-space cleanup would pick if free space were at free_percent.
-
-    Uses the same grouping, eligibility, ranking, and stopping rule as the
-    worker against live queue state, but marks and changes nothing.
-    """
-    now = utcnow()
-    groups, unmeasured = _pressure_groups(
-        now, _queue_ids(), free_percent=free_percent, disk_path=disk_path
-    )
-    disks = []
-    for group in groups.values():
-        picks, deficit = _select_from_group(group, now)
-        titles = {
-            media.id: media
-            for media in db.session.query(MediaIdentity).filter(
-                MediaIdentity.id.in_([item.media_id for item in picks])
-            )
-        }
-        running = 0
-        rows = []
-        for item in picks:
-            running += item.size_bytes
-            media = titles[item.media_id]
-            rows.append(
-                {
-                    "media": media,
-                    "library": media.library.name,
-                    "size": item.size_bytes,
-                    "running": running,
-                    "last_activity": item.last_played_at,
-                    "added": item.added_at,
-                    "favorite": item.favorite,
-                }
-            )
-        disks.append(
-            {
-                "libraries": group["libraries"],
-                "total": group["total"],
-                "actual_free": group["actual_free"],
-                "free": group["free"],
-                "needed": group["needed"],
-                "level": group["level"],
-                "picks": rows,
-                "deficit": deficit,
-                "eligible": len(group["items"]),
-            }
-        )
-    return {"disks": disks, "unmeasured": unmeasured}
 
 
 def first_to_go(limit=15):
@@ -766,6 +733,14 @@ def evaluate_retention():
         release(scope, owner)
 
 
+def _review_mode(policy, sources, rule) -> str:
+    """How a title a rule picked is dealt with: the rule's own review mode, else
+    the library's. A title's own is the most specific choice and wins."""
+    if sources["review_mode"] == "title":
+        return policy["review_mode"]
+    return policy[f"{rule}_review_mode"] or policy["review_mode"]
+
+
 def _evaluate_retention_locked():
     curation.forget()
     reconcile_candidates()
@@ -854,16 +829,14 @@ def _evaluate_retention_locked():
                 )
             )
             score, detail = weighted_score(item, now, policy["meaningful_threshold"])
-            review_mode = policy["review_mode"]
-            rule_mode_key = (
-                f"{pressure_level}_pressure_review_mode"
-                if reason_code == "disk_pressure"
-                else f"{reason_code}_review_mode"
-            )
-            # A title-level review mode is the most specific choice and wins.
             _, sources = resolved_policy(media)
-            if sources["review_mode"] != "title":
-                review_mode = policy[rule_mode_key] or review_mode
+            review_mode = _review_mode(
+                policy,
+                sources,
+                f"{pressure_level}_pressure"
+                if reason_code == "disk_pressure"
+                else reason_code,
+            )
             if reason_code == "disk_pressure":
                 detail["pressure_level"] = pressure_level
             state = (
@@ -1443,12 +1416,12 @@ def remove_show(media, *, who="someone"):
         audit(
             "would_remove_show",
             media.id,
-            f"Dry run: {who} deleted {media.title} in Jellyfin; it would be removed "
+            f"Deleting is off: {who} deleted {media.title} in Jellyfin; it would be removed "
             "from Sonarr with its files.",
             f"would-remove-show:{media.id}:{utcnow().date().isoformat()}",
         )
         db.session.commit()
-        return f"Dry run: {media.title} isn't deleted; History says what would be."
+        return f"{media.title} isn't deleted: Curatarr isn't allowed to delete files there."
     _tell = tell_jellyfin_deleted
     folder = None
     try:
@@ -1605,7 +1578,7 @@ def _execute_approved(candidate_id):
         audit(
             "would_delete",
             media.id,
-            f"Dry run: would reclaim {candidate.reclaimable_bytes} bytes. {candidate.reason_text}",
+            f"Deleting is off: would reclaim {candidate.reclaimable_bytes} bytes. {candidate.reason_text}",
             f"dry-run:{candidate.id}:{candidate.candidate_revision}",
             candidate_id=candidate.id,
         )

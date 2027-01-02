@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Test cleanup.** Settings → Cleanup → Test cleanup pretends the disk is nearly full, or that a few TB more were added, and shows what would go, in order, why, and what would happen to it. Try other settings beside your own before saving them, see what's left alone and why, and look up where one title stands. Nothing is deleted, marked or saved. It takes the place of Cleanup preview, which only listed titles for the settings already saved.
+- **"Dry run" is now "Allow Curatarr to delete files".** It was named like a test, but nothing was tried until the disk really was low; what it does is stop Curatarr deleting or replacing files. It works as before, and your choice is kept (dry run on is now No).
 - **Cleanup follows the order you chose.** With films and shows on the same disk, *What goes first* in Settings → Cleanup was ignored: watched films went before ones nobody had ever watched, whatever was chosen. The order now applies to every library on the disk.
 - **A film watched lately isn't cleaned up to make room.** Shows were already left alone for a while after someone watched, but a film seen last night could be picked. One that was finished is now safe for 30 days (*Days a finished movie is safe from cleanup*), so others in the house get to it, and one only started for as long as *Movies count as unwatched after* says.
 - **Trim big shows first, then finished movies.** A new choice in *What goes first*, "Big unwatched shows, then finished movies". A few big shows nobody has watched are cut back to the episodes you always keep, by size and how long they've sat there; then films someone has finished go, and films nobody has seen last. Of films that have waited as many months, the oldest release goes first.

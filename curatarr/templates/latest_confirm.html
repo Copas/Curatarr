@@ -11,7 +11,7 @@
   </dl>
 </div>
 <p class="text-secondary small">Curatarr deletes them at its next sync, within the hour. Nothing goes while an episode of the show is downloading.</p>
-{% if values.dry_run %}<div class="alert alert-info">This library is in <strong>dry run</strong>: Curatarr records what it would delete, but nothing is actually deleted.</div>{% endif %}
+{% if values.dry_run %}<div class="alert alert-info">Curatarr <strong>isn't allowed to delete files</strong> in this library: it notes what it would delete in History, and nothing goes.</div>{% endif %}
 <form method="post" action="{{ url_for('main.title_latest', media_id=media.id) }}" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="count" value="{{ count }}"><input type="hidden" name="confirm" value="yes">
   <a class="btn btn-outline-secondary" href="{{ url_for('main.title', media_id=media.id) }}#actions">Cancel</a>
   <button class="btn btn-danger">Keep only the latest {{ count }}</button>

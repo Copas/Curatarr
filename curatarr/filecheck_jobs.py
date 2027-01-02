@@ -533,8 +533,8 @@ def replace(state) -> str:
     part, media = state.part, state.media
     if _dry_run(media):
         raise ValueError(
-            "dry run is on for this library, so Curatarr won't delete the file. "
-            "Turn dry run off, or replace it yourself"
+            "Curatarr isn't allowed to delete files in this library. "
+            "Allow it in Settings → Cleanup, or replace it yourself"
         )
     blocklisted = None
     # One part of a release split in several files: the same release's other

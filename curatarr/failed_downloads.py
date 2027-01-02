@@ -140,7 +140,7 @@ def review():
                     None
                     if unmatched
                     else (
-                        "Dry run is on for this library"
+                        "Curatarr isn't allowed to delete files in this library"
                         if _dry_run_for(service, group)
                         else "A library file is already here; review this one by hand"
                         if _has_library_file(service, group)
@@ -281,7 +281,9 @@ def discard(service, queue_id, *, auto=False) -> str:
         raise ValueError("Nobody can tell what it was for")
     kind = "series" if service == "sonarr" else "movie"
     if effective_policy(kind, setting("global_policy", {}))[0]["dry_run"]:
-        raise ValueError("Dry run is on, so Curatarr won't delete the download files")
+        raise ValueError(
+            "Curatarr isn't allowed to delete files, so the downloaded files stay"
+        )
     arr.cancel_download(queue_id)
     title = selected.get("title") or "Unknown download"
     why = (
@@ -332,8 +334,9 @@ def retry(service, queue_id, *, auto=False):
             )
     if _dry_run_for(service, group):
         raise ValueError(
-            "Dry run is on for this library, so Curatarr won't remove the "
-            "download files. Turn dry run off, or handle it in Sonarr or Radarr"
+            "Curatarr isn't allowed to delete files in this library, so "
+            "the downloaded files stay. Allow it in Settings → Cleanup, or handle it "
+            "in Sonarr or Radarr"
         )
 
     arr.remove_failed_download(queue_id)

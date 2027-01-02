@@ -120,13 +120,13 @@ def pages():
             "name": "Cleanup",
             "icon": "shield",
             "href": url_for("main.rules", section="retention"),
-            "about": "When titles go, how much notice they get, and dry run.",
+            "about": "When titles go, how much notice they get, and a way to test it.",
             "now": (
-                "Dry run: nothing is deleted"
+                "Not allowed to delete files"
                 if not live
-                else "Deleting for real"
+                else "Allowed to delete files"
                 if not dry
-                else f"Dry run in {dry} of {dry + live} libraries"
+                else f"Allowed to delete files in {live} of {dry + live} libraries"
             )
             + (
                 f" · keeps {free_target_label(policy)}"
@@ -141,9 +141,9 @@ def pages():
                     "keep longer sooner rules points score director list genre order",
                 ),
                 (
-                    "Preview what cleanup would pick",
+                    "Test cleanup",
                     url_for("main.cleanup_preview"),
-                    "test try simulate",
+                    "test try simulate preview dry run pretend full disk what would go",
                 ),
             ],
         },

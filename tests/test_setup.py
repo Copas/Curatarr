@@ -46,7 +46,7 @@ def test_setup_steps_follow_stored_state(app, client):
     assert _done()["policy"]
     setup_page = client.get("/setup")
     assert setup_page.status_code == 200
-    assert b"Deletion is enabled for: Movies" in setup_page.data
+    assert b"Curatarr may delete files in: Movies" in setup_page.data
 
 
 def test_cleanup_is_listed_before_and_after_it_happens(app, client):
@@ -64,7 +64,7 @@ def test_cleanup_is_listed_before_and_after_it_happens(app, client):
     page = client.get("/history?show=cleanup")
     # A series is never deleted: cleanup removes its later episodes.
     assert candidate.media.media_type == "series"
-    assert b"Dry run: would reset" in page.data
+    assert b"Would have reset" in page.data
     assert b"Deleted" not in page.data
     assert b'id="leaving-heading"' not in client.get("/").data
 

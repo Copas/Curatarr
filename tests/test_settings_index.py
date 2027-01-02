@@ -44,6 +44,6 @@ def test_finds_a_setting_by_what_its_about(client):
 
 def test_says_how_things_stand(client):
     page = client.get("/settings/all").text
-    assert "Dry run: nothing is deleted" in page
+    assert "Not allowed to delete files" in page
     assert "Not connected: " in page
     assert f"of {len(autofix.KINDS)} on" in page

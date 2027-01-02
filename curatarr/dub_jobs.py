@@ -453,7 +453,7 @@ def _remove_others(state, part, path, result):
     # lock for all of it (the web app, webhooks and the worker wait and fail).
     db.session.commit()
     if _dry_run(part.media):
-        result["not_removed"] = "dry run is on for this library"
+        result["not_removed"] = "Curatarr isn't allowed to delete files in this library"
         return None
     info = probe(path)
     writable, reason = can_write(info)
@@ -565,8 +565,8 @@ def replace(state) -> str:
         raise ValueError("This film isn't in Radarr")
     if _dry_run(media):
         raise ValueError(
-            "dry run is on for this library, so Curatarr won't delete the file. "
-            "Turn dry run off, or replace it in Radarr yourself"
+            "Curatarr isn't allowed to delete files in this library. "
+            "Allow it in Settings → Cleanup, or replace it in Radarr yourself"
         )
     radarr = client("radarr")
     movie = radarr.movie(media.radarr_id)

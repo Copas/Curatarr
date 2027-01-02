@@ -128,7 +128,7 @@ def test_dry_run_keeps_download_files(monkeypatch):
     try:
         failed_downloads.retry("sonarr", 10)
     except ValueError as exc:
-        assert "Dry run" in str(exc)
+        assert "isn't allowed to delete files" in str(exc)
     else:
         assert False, "Expected the dry-run check"
     assert ("remove", 10) not in arr.calls
@@ -350,7 +350,7 @@ def test_a_matched_download_or_dry_run_is_never_deleted_this_way(sonarr):
     sonarr.rows = [lost()]
     set_setting("global_policy", {"dry_run": True})
     db.session.commit()
-    with pytest.raises(ValueError, match="Dry run"):
+    with pytest.raises(ValueError, match="isn't allowed to delete files"):
         failed_downloads.discard("sonarr", 10)
     assert sonarr.calls == []
 

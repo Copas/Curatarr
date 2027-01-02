@@ -28,8 +28,8 @@
   </ul>
 </div>
 <div class="card p-3">
-  <h2 class="h5">Dry run</h2>
-  {% if destructive %}<p class="mb-0 text-warning">Deletion is enabled for: {{ destructive|join(', ') }}. Every other library stays in dry run.</p>
-  {% else %}<p class="mb-0">Every library is in dry run: Curatarr goes through the whole process and records what it would remove in History, but never asks Sonarr or Radarr to delete anything. When you are ready, set Dry run to No on the Retention page, for one library or as the global default.</p>{% endif %}
+  <h2 class="h5">Deleting files</h2>
+  {% if destructive %}<p class="mb-0 text-warning">Curatarr may delete files in: {{ destructive|join(', ') }}. Nowhere else.</p>
+  {% else %}<p class="mb-0">Curatarr isn't allowed to delete files: it notes what it would delete in History, but never asks Sonarr or Radarr to. <a href="{{ url_for('main.cleanup_preview') }}">Test cleanup</a> shows what it would do. When you're ready, allow it in <a href="{{ url_for('main.rules', section='retention') }}#rule-dry_run">Cleanup</a>, for every library or for one.</p>{% endif %}
 </div>
 {% endblock %}
